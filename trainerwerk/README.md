@@ -12,6 +12,6 @@ Werkzeuge für Handball-Trainerinnen und -Trainer (bisher „Trainer-Cockpit“ 
 | `heimtraining/` | Heimtraining-Karten für Spieler (Link ohne Konto) |
 | `shared/` | `speicher.js` (alle Speicherzugriffe), `verein.js` (Vereinsdaten), `anleitung.js` (Anleitungen), `kalender.js` |
 
-Gespeicherte Daten (nur für den angemeldeten Trainer sichtbar, Tabelle `tw_dokument`):
-Kader mit Namen/Spitznamen, Trikotnummern, Positionen, Bewertungen und Spielnoten; Wurfgeschwindigkeiten; Technik-Auswertungen (keine Videos); Merkliste; Vereinsdaten mit Logo.
+Gespeicherte Daten (nur für den angemeldeten Trainer sichtbar, über `Lehrkram.speicher`):
+Mannschaft als Lerngruppe im lehrkram-Konto (Spieler nur mit Alias); Trikotnummern, Positionen, Bewertungen und Spielnoten; Wurfgeschwindigkeiten; Technik-Auswertungen (keine Videos); Merkliste; Vereinsdaten mit Logo.
 Ohne Anmeldung bleibt alles im Browser des Geräts. Heimtraining speichert nur den Fortschritt im Browser des Kindes.

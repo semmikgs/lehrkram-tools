@@ -2,11 +2,10 @@
    trainerwerk – gemeinsamer Speicher aller Module (TOOL-VORGABEN Abschnitt 8)
    Alle Zugriffe auf gespeicherte Daten laufen über diese Datei.
 
-   - Angemeldet (Konto von lehrkram.de, /konto/): Dokumente liegen auf lehrkram.de
-     (Tabelle public.tw_dokument, nur über die Funktionen tw_laden, tw_speichern, tw_liste, tw_loeschen).
+   - Angemeldet (Konto von lehrkram.de, /konto/): Lehrkram.speicher('trainerwerk') – offline zuerst,
+     Abgleich mit dem Konto im Hintergrund. Mannschaft = Lerngruppe (Welt handball), Namen nur als Alias.
    - Ohne Anmeldung: alles nur auf diesem Gerät. Beim späteren Anmelden werden
-     die lokalen Stände hochgeladen, wenn auf dem Server nichts Neueres liegt.
-   - Immer eine lokale Kopie, damit es in der Halle ohne Netz funktioniert.
+     die lokalen Stände ins Konto übernommen, wenn dort noch nichts liegt.
 
    Schnittstelle (wie das frühere shared/cloud.js, damit die Module gleich bleiben):
      Cloud.load(schluessel, ersatz) · Cloud.save(schluessel, daten) · Cloud.flush()
@@ -35,50 +34,190 @@
     if (ls.get(LOKAL_MODUS)) return { id: 'lokal', email: '', lokal: true };
     return null;
   }
-  const rpc = (fn, args) => L().lehrkraft.rpc(fn, args);
 
-  /* Dokument laden: Server gewinnt, außer lokal liegen ungesicherte neuere Änderungen */
+  /* ---------- Konto: Lehrkram.speicher('trainerwerk') (TOOL-VORGABEN Abschnitt 9) ----------
+     Dokument → Eintrag: art = Dokumentname, id = 'standard'.
+     technik → ein Eintrag je Wurf (art 'technik-wurf', id = Wurf-id) + 'technik'/'standard' mit den Einstellungen
+               (ein Eintrag darf höchstens 1 MB groß sein).
+     kader   → die Mannschaft ist eine Lerngruppe der Welt 'handball' (/konto/); Spielernamen stehen dort als Alias.
+               Im Eintrag stehen nur id, mid (= mitglied.id), Nummer, Positionen … ; Namen nur, solange noch kein Mitglied angelegt ist.
+     wurf    → Namen nur bei Gästen; bei Spielern genügt pid (Name kommt aus dem Kader). */
+  const STD = 'standard';
+  let sp = null, ersterAbgleich = null;
+  const mitZeit = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), ms))]);
+  const artVon = (key) => { const i = key.indexOf(':'); return i < 0 ? [key, STD] : [key.slice(0, i), key.slice(i + 1)]; };
+  function zusammenfuehren(art, id, lokal, server) {
+    // Listen mit ids vereinigen (lokale Fassung gewinnt bei gleicher id); sonst gilt die lokale Fassung
+    const vereinen = (a, b) => { const m = new Map(); (a || []).forEach((x) => x && m.set(x.id, x)); (b || []).forEach((x) => x && m.set(x.id, x)); return [...m.values()]; };
+    if (art === 'wurf' && server && lokal) return Object.assign({}, server, lokal, { wuerfe: vereinen(server.wuerfe, lokal.wuerfe),
+      gaeste: [...new Set([...(server.gaeste || []), ...(lokal.gaeste || [])])] });
+    if (art === 'todo' && server && lokal) return Object.assign({}, server, lokal, { items: vereinen(server.items, lokal.items) });
+    return lokal;
+  }
+  function spx() {
+    if (!sp && angemeldet()) sp = L().speicher('trainerwerk', { zusammenfuehren, beiAenderung: () => emit('aenderung') });
+    return sp;
+  }
+  function abgleich() {
+    if (!ersterAbgleich) ersterAbgleich = mitZeit(spx().abgleichen().catch(() => { emit('offline'); return null; }), 5000);
+    return ersterAbgleich;
+  }
+  let statusTimer = null;
+  function statusMelden() {
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(async () => {
+      if (!sp) return;
+      // Änderungen, die während eines laufenden Abgleichs kamen, gleich hinterherschicken
+      if (sp.status().offen && navigator.onLine !== false) { try { await sp.abgleichen(); } catch (e) {} }
+      emit(sp && sp.status().offen ? 'offline' : 'saved');
+    }, 1500);
+  }
+
+  /* Mannschaft = Lerngruppe (handball) */
+  const GRUPPEN = () => 'trainerwerk:gruppen:' + (user() || {}).id;
+  async function gruppen() {
+    try { const g = await L().lerngruppen({ bereiche: ['handball'] }); ls.set(GRUPPEN(), g); return g; }
+    catch (e) { return ls.get(GRUPPEN()) || []; }
+  }
+  function kaderMitNamen(d, gs) {
+    if (!d || !Array.isArray(d.kader)) return d;
+    const g = gs.find((x) => x.id === d.gruppe), alias = {};
+    ((g && g.mitglieder) || []).forEach((m) => { alias[m.id] = m.alias; });
+    d.kader.forEach((p) => { if (p.mid && alias[p.mid] != null) p.name = alias[p.mid]; else if (!p.name) p.name = p.nr ? '#' + p.nr : '?'; });
+    return d;
+  }
+  let kaderKette = Promise.resolve();
+  // Spieler ohne Mitglied anlegen, Umbenennungen übertragen; schreibt mid/gruppe in das Objekt des Kadertools zurück
+  async function mannschaftAbgleichen(d) {
+    if (!d || !Array.isArray(d.kader)) return;
+    const gs = await gruppen();
+    let g = d.gruppe && gs.find((x) => x.id === d.gruppe);
+    if (!g && navigator.onLine !== false) {
+      const v = (await sp.laden('verein', STD)) || {};
+      const name = String((window.Verein && Verein.eingerichtet() && Verein.get().mannschaft) || v.mannschaft || v.name || 'Mannschaft').trim() || 'Mannschaft';
+      const neu = d.kader.filter((p) => !p.mid);
+      const angelegt = await L().lerngruppeAnlegen(name, 'handball', neu.map((p) => ({ alias: String(p.name || '').trim() || '?' })));
+      d.gruppe = angelegt.id;
+      const m = [...(angelegt.mitglieder || [])].sort((a, b) => a.position - b.position);
+      neu.forEach((p, i) => { if (m[i]) p.mid = m[i].id; });
+      ls.set(GRUPPEN(), gs.concat([angelegt]));
+      return;
+    }
+    if (!g) return;
+    const alias = {}; (g.mitglieder || []).forEach((m) => { alias[m.id] = m; });
+    const neu = d.kader.filter((p) => !p.mid || !alias[p.mid]);
+    if (neu.length) {
+      const m = await L().mitgliederHinzufuegen(g.id, neu.map((p) => ({ alias: String(p.name || '').trim() || '?' })));
+      [...m].sort((a, b) => a.position - b.position).forEach((x, i) => { if (neu[i]) { neu[i].mid = x.id; (g.mitglieder = g.mitglieder || []).push(x); } });
+    }
+    for (const p of d.kader) {
+      const m = alias[p.mid];
+      if (m && p.name && m.alias !== p.name) { await L().mitgliedAendern(p.mid, { alias: p.name }); m.alias = p.name; }
+    }
+    ls.set(GRUPPEN(), gs);
+  }
+  function kaderOhneNamen(d) {
+    const x = JSON.parse(JSON.stringify(d));
+    (x.kader || []).forEach((p) => { if (p.mid) delete p.name; });
+    return x;
+  }
+  const wurfOhneNamen = (d) => {
+    const x = JSON.parse(JSON.stringify(d));
+    (x.wuerfe || []).forEach((w) => { if (w.pid) delete w.name; });
+    return x;
+  };
+
+  /* technik: Würfe einzeln speichern (je Eintrag höchstens 1 MB) */
+  let technikStand = {};   // Wurf-id -> JSON zuletzt gespeichert
+  async function technikLaden() {
+    const kopf = await sp.laden('technik', STD);
+    if (!kopf) return null;
+    const d = { daten: {}, e: kopf.e || {} };
+    (kopf.arten || []).forEach((a) => { d.daten[a] = []; });
+    technikStand = {};
+    for (const x of await sp.liste('technik-wurf')) {
+      const w = await sp.laden('technik-wurf', x.id); if (!w || !w.wurf) continue;
+      (d.daten[w.art] = d.daten[w.art] || []).push(w.wurf);
+      technikStand[x.id] = JSON.stringify(w);
+    }
+    for (const a in d.daten) d.daten[a].sort((a1, b1) => (a1.ts || 0) - (b1.ts || 0));
+    return d;
+  }
+  async function technikSpeichern(d) {
+    const jetzt = {};
+    for (const art in (d.daten || {})) for (const w of d.daten[art] || []) if (w && w.id) jetzt[w.id] = JSON.stringify({ art, wurf: w });
+    for (const id in jetzt) if (technikStand[id] !== jetzt[id]) await sp.speichern('technik-wurf', id, JSON.parse(jetzt[id]));
+    for (const id in technikStand) if (!(id in jetzt)) await sp.loeschen('technik-wurf', id);
+    technikStand = jetzt;
+    await sp.speichern('technik', STD, { e: d.e || {}, arten: Object.keys(d.daten || {}) }, { titel: 'Wurftechnik' });
+  }
+
+  async function kontoLaden(key) {
+    await abgleich();
+    const [art, id] = artVon(key);
+    if (art === 'technik' && id === STD) return technikLaden();
+    const d = await sp.laden(art, id);
+    if (art === 'kader' && d) return kaderMitNamen(d, await mitZeit(gruppen(), 4000) || ls.get(GRUPPEN()) || []);
+    return d;
+  }
+  async function kontoSpeichern(key, data) {
+    const [art, id] = artVon(key);
+    if (art === 'technik' && id === STD) return technikSpeichern(data);
+    if (art === 'kader') {
+      kaderKette = kaderKette.then(() => mannschaftAbgleichen(data)).catch((e) => { console.warn('Mannschaft später abgleichen', e); });
+      await kaderKette;
+      return sp.speichern(art, id, kaderOhneNamen(data), { titel: 'Kader' });
+    }
+    if (art === 'wurf') return sp.speichern(art, id, wurfOhneNamen(data));
+    return sp.speichern(art, id, data);
+  }
+
+  /* Dokument laden: angemeldet aus dem Konto (sofort aus dem Gerät, abgeglichen im Hintergrund), sonst lokal */
   async function load(key, ersatz) {
     const lokal = ls.get(P_DOK + key);
-    if (!angemeldet()) return lokal ? lokal.data : ersatz;
-    try {
-      const rows = await rpc('tw_laden', { p_schluessel: key });
-      const srv = Array.isArray(rows) ? rows[0] : rows;
-      if (lokal && lokal.dirty && (!srv || lokal.ts > Date.parse(srv.geaendert))) { await push(key, lokal.data); return lokal.data; }
-      if (srv) { ls.set(P_DOK + key, { data: srv.daten, ts: Date.parse(srv.geaendert), dirty: false }); return srv.daten; }
-      return lokal ? lokal.data : ersatz;
-    } catch (e) {
-      emit('offline');
-      return lokal ? lokal.data : ersatz;
-    }
+    if (!angemeldet() || !spx()) return lokal ? lokal.data : ersatz;
+    try { const d = await kontoLaden(key); return d == null ? ersatz : d; }
+    catch (e) { console.warn(e); emit('offline'); return ersatz; }
   }
-  async function push(key, data) {
-    const ts = await rpc('tw_speichern', { p_schluessel: key, p_daten: data });
-    ls.set(P_DOK + key, { data, ts: Date.parse(ts) || Date.now(), dirty: false });
-    emit('saved');
-  }
-  const timers = {};
+  const timers = {}, letzte = {};
   function save(key, data) {
-    if (!ls.set(P_DOK + key, { data, ts: Date.now(), dirty: true })) emit('voll');
-    if (!angemeldet()) { emit('saved'); return; }
-    emit('saving');
-    clearTimeout(timers[key]);
-    timers[key] = setTimeout(() => { push(key, data).catch(() => emit('offline')); }, 700);
-  }
-  async function flush() {
-    if (!angemeldet()) return;
-    for (const k of Object.keys(localStorage).filter((k) => k.startsWith(P_DOK))) {
-      const d = ls.get(k);
-      if (d && d.dirty) { try { await load(k.slice(P_DOK.length), null); } catch (e) { emit('offline'); return; } }
+    if (!angemeldet() || !spx()) {
+      if (!ls.set(P_DOK + key, { data, ts: Date.now(), dirty: true })) emit('voll');
+      emit('saved'); return;
     }
+    emit('saving');
+    letzte[key] = data;
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(() => {
+      kontoSpeichern(key, data).then(statusMelden).catch((e) => { console.warn(e); emit(/voll/i.test(e.message) ? 'voll' : 'offline'); });
+    }, 700);
   }
-  window.addEventListener('online', () => { flush(); });
+  /* Nach dem Anmelden: Dokumente, die bisher nur auf dem Gerät lagen, ins Konto übernehmen (wenn dort noch keins liegt) */
+  async function flush() {
+    if (!angemeldet() || !spx()) return;
+    await abgleich();
+    const reihe = (k) => (k.endsWith(':verein') ? 0 : k.endsWith(':kader') ? 1 : 2);   // Verein zuerst (Mannschaftsname)
+    for (const k of Object.keys(localStorage).filter((k) => k.startsWith(P_DOK)).sort((a, b) => reihe(a) - reihe(b))) {
+      const key = k.slice(P_DOK.length), [art, id] = artVon(key), d = ls.get(k);
+      if (!d || d.data == null) { ls.del(k); continue; }
+      const vorhanden = (await sp.liste(art)).some((x) => x.id === id);
+      try { if (!vorhanden) await kontoSpeichern(key, d.data); ls.del(k); }
+      catch (e) { console.warn('Übernahme später', key, e); }
+    }
+    for (const key in letzte) { try { await kontoSpeichern(key, letzte[key]); } catch (e) {} }
+    try { await sp.abgleichen(); } catch (e) { emit('offline'); }
+    statusMelden();
+  }
+  window.addEventListener('online', () => { if (angemeldet()) flush(); });
 
   /* Abmelden: lokale Kopien des Kontos vom Gerät entfernen (die Daten bleiben im Konto) */
   function logout() {
     if (!angemeldet()) return;
+    const u = user(), offen = sp ? sp.status().offen : 0;
     L().abmelden();
-    Object.keys(localStorage).filter((k) => k.startsWith(P_DOK)).forEach((k) => ls.del(k));
+    // Gerätekopie des Kontos entfernen – nur wenn alles hochgeladen ist (sonst bleibt sie bis zum nächsten Anmelden)
+    if (!offen && u) { ls.del('lehrkram.speicher.trainerwerk.' + u.id); ls.del('trainerwerk:gruppen:' + u.id); }
+    sp = null; ersterAbgleich = null;
     emit('logout');
   }
   /* „Nur dieses Gerät“ beenden: Daten bleiben, beim nächsten Öffnen erscheint die Anmeldung */
@@ -141,17 +280,22 @@
   };
 
   /* Form wie Lehrkram.speicher: art = Dokument, id = 'standard' */
-  const dokName = (art, id) => (id && id !== 'standard' ? art + ':' + id : art);
+  const DOKUMENTE = ['kader', 'wurf', 'technik', 'todo', 'verein'];
+  const dokName = (art, id) => (id && id !== STD ? art + ':' + id : art);
   const speicher = {
     async liste() {
-      if (angemeldet()) { try { return (await rpc('tw_liste', {})) || []; } catch (e) {} }
+      if (angemeldet() && spx()) {
+        await abgleich(); const out = [];
+        for (const d of DOKUMENTE) if ((await sp.liste(d)).length) out.push({ schluessel: d });
+        return out;
+      }
       return Object.keys(localStorage).filter((k) => k.startsWith(P_DOK)).map((k) => ({ schluessel: k.slice(P_DOK.length), geaendert: new Date((ls.get(k) || {}).ts || 0).toISOString() }));
     },
     laden: (art, id) => load(dokName(art, id), null),
-    async speichern(art, id, daten) { save(dokName(art, id), daten); return id || 'standard'; },
+    async speichern(art, id, daten) { save(dokName(art, id), daten); return id || STD; },
     async loeschen(art, id) {
       const k = dokName(art, id); ls.del(P_DOK + k);
-      if (angemeldet()) await rpc('tw_loeschen', { p_schluessel: k });
+      if (angemeldet() && spx()) { const [a, i] = artVon(k); await sp.loeschen(a, i); }
     },
     /* alle Dokumente als ein Objekt (Sicherung / Umzug) */
     async alles() {
