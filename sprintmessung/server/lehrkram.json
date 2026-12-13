@@ -1,0 +1,10 @@
+{
+  "name": "Sprintmessung",
+  "adresse": "/sport/sprintmessung/",
+  "welten": [
+    "handball",
+    "schule"
+  ],
+  "sql": [],
+  "hinweis": "Neues Tool ohne Datenbank: Speicher gebündelt (lib/speicher.js), eigener Offline-Speicher (sw.js), UMZUG.md angelegt."
+}

@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sprint-Zeitmessung mit Fotofinish</title>
+<meta name="description" content="iPad im Ziel: Start per Knall der Startklappe mit Schallkorrektur, Fotofinish-Zeitstrahl für bis zu 4 Bahnen, Klassenlisten und Leistungsverlauf. In Entwicklung.">
+<meta name="kgs-kategorie" content="in Entwicklung">
+<style>
+:root{
+  --bg:#2a2c8e;--karte:#fff;--tinte:#1f2430;--leise:#6b7280;--indigo:#312e91;--navy:#1e2a78;--navy-h:#16205c;
+  --linie:#e3e6ee;--chip:#eef0f5;--badge:#e6e8fb;--rot:#dc2626;--gruen:#16a34a;--gelb:#f59e0b;
+  --b1:#e11d48;--b2:#2563eb;--b3:#16a34a;--b4:#d97706;
+  --r:14px;--rk:8px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tinte);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:1.45;
+  padding:12px 12px 40px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+button,select,input{font:inherit}
+.karte{background:var(--karte);border-radius:var(--r);padding:16px 18px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,20,60,.12)}
+.kopf{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.kopf h1{margin:0;font-size:24px;color:var(--indigo);display:flex;align-items:center;gap:10px}
+.entw{font-size:12.5px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:999px;padding:3px 10px}
+.reiter{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.reiter button{border:0;background:var(--chip);color:var(--navy);padding:10px 16px;border-radius:var(--rk);font-weight:600;cursor:pointer}
+.reiter button[aria-pressed=true]{background:var(--navy);color:#fff}
+a.zurueck{color:var(--navy);font-weight:600;text-decoration:none;font-size:14px;border:1.5px solid var(--linie);padding:8px 12px;border-radius:var(--rk)}
+.knopf{border:0;background:var(--navy);color:#fff;padding:12px 16px;border-radius:var(--rk);font-weight:700;cursor:pointer;touch-action:manipulation}
+.knopf:active{background:var(--navy-h)}
+.knopf.hell{background:var(--chip);color:var(--navy)}
+.knopf.rot{background:var(--rot)}
+.knopf.gruen{background:var(--gruen)}
+.knopf.gelb{background:var(--gelb);color:#1f2430}
+.knopf.gross{font-size:19px;padding:16px 18px}
+.knopf:disabled{opacity:.4;cursor:default}
+.reihe{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:0;background:var(--chip);color:var(--tinte);padding:9px 13px;border-radius:999px;font-weight:600;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--indigo);color:#fff}
+.panel .chips{flex-wrap:nowrap;gap:4px}.panel .chips button{padding:8px 4px;flex:1;font-size:14.5px;white-space:nowrap}
+label.feld{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--leise);font-weight:600}
+input[type=number],input[type=text],select{padding:9px 10px;border:1.5px solid var(--linie);border-radius:var(--rk);background:#fff;color:var(--tinte);font-size:16px;min-width:0}
+h2{margin:0 0 10px;font-size:18px;color:var(--indigo)}
+h3{margin:14px 0 8px;font-size:15px;color:var(--indigo)}
+.leise{color:var(--leise);font-size:14px}
+[hidden]{display:none!important}
+
+/* Messen */
+.messen{display:grid;grid-template-columns:350px 1fr;gap:12px;align-items:start}
+.messen.zu{grid-template-columns:54px 1fr}
+.messen.zu .panel>*:not(.panelkopf){display:none}
+.messen.zu .panelkopf span{display:none}
+.panel{position:sticky;top:8px}
+.panelkopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.panelkopf button{border:0;background:var(--chip);border-radius:var(--rk);padding:6px 10px;font-weight:700;cursor:pointer;color:var(--navy)}
+.bahn{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;margin-bottom:6px}
+.punkt{width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+.status{border-radius:var(--rk);padding:8px 10px;text-align:center;background:var(--chip);margin:8px 0}
+.status .gross{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.status.warte{background:#fef3c7}.status.laeuft{background:#dcfce7}.status.aus{background:#e0e7ff}
+.meter{position:relative;height:22px;background:#e5e7eb;border-radius:6px;overflow:hidden;cursor:pointer;touch-action:none}
+.meter .pegel{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#22c55e,#eab308 70%,#ef4444);width:0}
+.meter .schwelle{position:absolute;top:-2px;bottom:-2px;width:3px;background:#111}
+.zuordnen{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.zuordnen button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;min-width:0}
+.zuordnen button .zn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.zuordnen button .zt{font-size:18px}
+.zuordnen button.gesetzt{background:#fff;outline:2px solid currentColor}
+.zuordnen.kalib{grid-template-columns:1fr}
+.bahnenkopf{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.bahnenzeile{font-size:13.5px;line-height:1.5;min-width:0}
+.bahnenzeile span{white-space:nowrap;margin-right:6px}
+body.ziel .nurStart{display:none!important}
+body.ziel .status{padding:4px 8px;margin:4px 0}
+body.ziel .status .gross{font-size:22px}
+body.ziel #streifen{height:calc(100vh - 360px);min-height:240px}
+body.ziel .hilfe{display:none}
+body.vollbild.ziel #streifen{height:calc(100vh - 230px)}
+.zuordnen .zt{font-variant-numeric:tabular-nums}
+.buehne{padding:10px;min-width:0}
+.buehnenkopf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cursorzeit{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--indigo);min-width:140px}
+.vorschau{position:relative;background:#111;border-radius:10px;overflow:hidden;touch-action:none}
+.vorschau video{display:block;width:100%;height:auto;max-height:calc(100vh - 190px);object-fit:contain}
+.ziellinie{position:absolute;top:0;bottom:0;width:0;border-left:3px dashed #facc15;pointer-events:none}
+.ziellinie::after{content:"Ziellinie";position:absolute;top:6px;left:6px;background:#facc15;color:#111;font-size:12px;font-weight:800;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.hinweisbox{position:absolute;left:8px;bottom:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:13.5px;padding:6px 10px;border-radius:6px}
+#uebersicht{width:100%;height:26px;display:block;border-radius:6px;background:#e5e7eb;touch-action:none;cursor:pointer}
+#streifen{width:100%;height:min(62vh,560px);display:block;background:#111;border-radius:8px;margin-top:6px;touch-action:none;cursor:crosshair}
+.leer{display:grid;place-items:center;min-height:300px;color:var(--leise);text-align:center;background:#f3f4f6;border-radius:10px;padding:20px}
+.laufliste{font-size:14px;max-height:220px;overflow:auto}
+.laufliste div{padding:5px 0;border-bottom:1px solid var(--linie)}
+
+/* Tabellen */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--linie);text-align:left}
+th{font-size:13px;color:var(--leise);font-weight:700}
+td.z{font-variant-numeric:tabular-nums;font-weight:700}
+tr.klick{cursor:pointer}tr.klick:hover{background:#f6f7fb}
+.zwei{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:12px;align-items:start}
+.klein{padding:5px 9px;font-size:13px}
+.besser{color:var(--gruen)}.schlechter{color:var(--rot)}
+.zwei.aw{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.hinweisleiste{background:#fef3c7;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:14px}
+.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.melden{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.melden.an{opacity:1}
+/* Vollbild */
+body.vollbild{padding:6px}
+body.vollbild>.kopf{display:none}
+body.vollbild .messen{gap:6px}
+body.vollbild .karte{margin-bottom:0;padding:10px 12px}
+body.vollbild .panel{top:0;max-height:calc(100vh - 12px);overflow:auto}
+body.vollbild .vorschau video{max-height:calc(100vh - 80px)}
+body.vollbild #streifen{height:calc(100vh - 140px)}
+body.vollbild .buehne .leise{display:none}
+/* Querformat (iPad): Messen füllt genau den Bildschirm, ohne Seitenscrollen */
+@media (orientation:landscape) and (min-width:861px){
+  body.mess{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
+  body.mess>.kopf{flex:none}
+  body.mess #v-messen{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  body.mess .panel{position:static;overflow:auto;margin-bottom:0;min-height:0}
+  body.mess .buehne{display:flex;flex-direction:column;min-height:0;margin-bottom:0}
+  body.mess .buehnenkopf{flex:none}
+  body.mess #leerBox{flex:1;min-height:0}
+  body.mess .vorschau{flex:1 1 0;min-height:0}
+  body.mess .vorschau video{width:100%;height:100%;max-height:none}
+  body.mess #fotofinish{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+  body.mess #uebersicht{flex:none}
+  body.mess #streifen{flex:1 1 0;height:0!important;min-height:120px}
+  body.mess #zielLeiste{flex:none}
+  body.mess .hilfe{flex:none}
+}
+@media (max-width:860px){.messen,.messen.zu{grid-template-columns:1fr}.panel{position:static}.zwei{grid-template-columns:1fr}.reiter{margin-left:0}}
+</style>
+</head>
+<body>
+
+<div class="karte kopf">
+  <h1>🏃 Sprint-Zeitmessung <span class="entw">in Entwicklung</span></h1>
+  <nav class="reiter" id="reiter">
+    <button data-v="messen" aria-pressed="true">Messen</button>
+    <button data-v="klassen">Klassen</button>
+    <button data-v="auswertung">Auswertung</button>
+    <button data-v="aufbau">Aufbau &amp; Einstellungen</button>
+  </nav>
+  <span id="offl" style="font-size:12px;color:#6b7a8c"></span>
+  <a class="zurueck" href="/">← lehrkram.de</a>
+</div>
+
+<!-- ===================== MESSEN ===================== -->
+<section class="ansicht messen" id="v-messen">
+  <aside class="karte panel">
+    <div class="panelkopf"><span><h2 style="margin:0">Lauf</h2></span><button id="panelZu" title="Seitenleiste ein-/ausklappen">◀</button></div>
+
+    <div class="status" id="status"><div class="gross" id="statusGross">–</div><div id="statusText">Kamera und Mikrofon starten</div></div>
+
+    <div class="nurStart">
+      <div class="reihe"><label class="leise" for="streckeWahl" style="font-weight:700">Strecke</label>
+        <select id="streckeWahl" style="flex:1;font-weight:700"></select></div>
+      <p class="leise" id="schallInfo" style="margin:6px 0 4px"></p>
+    </div>
+    <div id="bahnenBox" style="margin:6px 0 12px">
+      <div class="bahnenkopf" id="bahnenKopf">
+        <div id="bahnenZeile" class="bahnenzeile"></div>
+        <button class="knopf hell klein" id="bahnenUmschalten">✎ Bahnen</button>
+      </div>
+      <div id="bahnenOffen">
+        <div class="reihe" style="margin:8px 0">
+          <select id="laufKlasse" style="flex:1"></select>
+        </div>
+        <div class="reihe" style="margin:0 0 8px">
+          <select id="reihenModus" style="flex:1" title="Wie die Bahnen automatisch gefüllt werden">
+            <option value="">Bahnen von Hand wählen</option>
+            <optgroup label="Alphabet"><option value="abc">Alphabet – alle</option><option value="abc-m">Alphabet – Jungen</option><option value="abc-w">Alphabet – Mädchen</option></optgroup>
+            <optgroup label="Bestzeit (gleich Schnelle zusammen)"><option value="best">Bestzeit – alle</option><option value="best-m">Bestzeit – Jungen</option><option value="best-w">Bestzeit – Mädchen</option></optgroup>
+            <optgroup label="Zufall"><option value="zuf">Zufall – alle</option><option value="zuf-m">Zufall – Jungen</option><option value="zuf-w">Zufall – Mädchen</option></optgroup>
+          </select>
+        </div>
+        <div class="reihe" id="reihenSteuerung" style="margin:0 0 8px">
+          <button class="knopf hell klein" id="vorigeReihe" title="vorige Reihe">◀</button>
+          <span class="leise" id="reihenInfo" style="flex:1;text-align:center"></span>
+          <button class="knopf klein" id="naechsteGruppe" title="Nächste Reihe einsetzen">Nächste Reihe ▶</button>
+        </div>
+        <div id="bahnen"></div>
+        <button class="knopf klein" id="bahnenFertig" style="width:100%">✓ Bahnen fertig</button>
+      </div>
+    </div>
+
+
+    <button class="knopf gross" id="geraeteStart" style="width:100%">📷 Kamera &amp; Mikrofon starten</button>
+    <div id="laufKnoepfe" hidden>
+      <div class="nurStart">
+        <div class="meter" id="meter" title="Tippen setzt die Schwelle"><div class="pegel" id="pegel"></div><div class="schwelle" id="schwelleStrich"></div></div>
+        <div class="reihe" style="justify-content:space-between;margin:4px 0 6px"><span class="leise">Pegel <b id="pegelDb">–</b></span><span class="leise">Schwelle <b id="schwelleDb">–</b></span></div>
+        <input type="range" id="schwelle" min="-50" max="-1" step="1" style="width:100%;margin-bottom:8px">
+        <div class="reihe">
+          <button class="knopf gross gelb" id="scharf" style="flex:1">🔔 Scharf schalten</button>
+          <button class="knopf gross" id="handstart" style="flex:1">✋ Handstart</button>
+        </div>
+      </div>
+      <div class="reihe" style="margin-top:8px">
+        <button class="knopf rot nurStart" id="stopp" style="flex:1" disabled>■ Stopp</button>
+        <button class="knopf hell" id="reset" style="flex:1" title="Lauf verwerfen und neu beginnen – Bahnen bleiben">↺ Reset</button>
+      </div>
+    </div>
+
+    <h3>Heute gemessen</h3>
+    <div class="laufliste" id="laufliste"><span class="leise">Noch keine Läufe.</span></div>
+  </aside>
+
+  <div class="karte buehne">
+    <div class="buehnenkopf">
+      <div class="cursorzeit" id="cursorZeit">–</div>
+      <div class="reihe">
+        <button class="knopf hell" id="bildLinks" title="ein Bild zurück">◀ 1</button>
+        <button class="knopf hell" id="bildRechts" title="ein Bild vor">1 ▶</button>
+        <button class="knopf hell" id="zoomAus">−</button>
+        <button class="knopf hell" id="zoomEin">+</button>
+        <button class="knopf hell" id="ansichtWechsel">Kamera</button>
+        <button class="knopf" id="vollbild" title="Vollbild ein/aus">⛶ Vollbild</button>
+      </div>
+    </div>
+    <div id="leerBox" class="leer">Kamera starten, iPad im Ziel seitlich auf die Verlängerung der Ziellinie stellen<br>und die gelbe Linie auf die Ziellinie schieben.</div>
+    <div class="vorschau" id="vorschau" hidden>
+      <video id="video" playsinline muted autoplay></video>
+      <div class="ziellinie" id="ziellinie"></div>
+      <div class="hinweisbox" id="kameraInfo">Linie mit dem Finger auf die Ziellinie schieben.</div>
+    </div>
+    <div id="fotofinish" hidden>
+      <canvas id="uebersicht" title="Orange = deutliche Bewegung auf der Ziellinie (Einlauf), rotes Dreieck = Beginn"></canvas>
+      <canvas id="streifen"></canvas>
+      <div id="zielLeiste" hidden>
+        <div class="zuordnen" id="zuordnen"></div>
+        <div class="reihe" style="margin-top:6px">
+          <button class="knopf gruen" id="laufSpeichern" style="flex:2">✓ Lauf speichern</button>
+          <button class="knopf hell" id="laufVerwerfen" style="flex:1">Verwerfen</button>
+          <button class="knopf hell" id="bildSichern">Bild sichern</button>
+          <span class="leise" id="kalibHinweis"></span>
+        </div>
+      </div>
+      <p class="leise hilfe" style="margin:6px 0 0">Leiste oben: orange = Einlauf, antippen springt hin · gelbe Linie am Griff ziehen · daneben wischen = scrollen · Tippen = Cursor · zwei Finger = Zoom. Zeiten werden auf Hundertstel aufgerundet.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== KLASSEN ===================== -->
+<section class="ansicht zwei" id="v-klassen" hidden>
+  <div class="karte">
+    <h2>Klassen</h2>
+    <p class="leise" style="margin-top:0">Import aus WebUntis (CSV) oder Excel (.xlsx). Erkannt werden die Spalten Langname/Nachname, Vorname, Klasse, Geschlecht. Gleiche Schüler werden nicht doppelt angelegt.</p>
+    <div class="reihe">
+      <label class="knopf" style="display:inline-block">📄 Liste importieren<input type="file" id="importDatei" accept=".csv,.txt,.xlsx,text/csv" hidden></label>
+      <button class="knopf" id="textImport">📋 Text einfügen</button>
+      <button class="knopf hell" id="neueKlasse">+ Neue Klasse</button>
+    </div>
+    <div id="textBox" hidden style="margin-top:12px">
+      <p class="leise" style="margin:0 0 6px">WebUntis-Liste in Safari anzeigen, alles markieren, kopieren und hier einfügen. Zusätzliche Spalten und # hinter Namen werden ignoriert.</p>
+      <textarea id="textEingabe" rows="7" style="width:100%;font:inherit;font-size:14px;padding:8px;border:1.5px solid var(--linie);border-radius:8px" placeholder="Langname;Vorname;Klasse;Geschlecht;…&#10;Röpke;Anna;10R1;w;…"></textarea>
+      <div class="reihe" style="margin-top:6px">
+        <input type="text" id="textKlasse" placeholder="Klasse (nur nötig, wenn nicht im Text)" style="flex:1 1 100%">
+        <button class="knopf gruen" id="textUebernehmen" disabled>✓ Übernehmen</button>
+        <button class="knopf hell" id="textAbbrechen">Abbrechen</button>
+      </div>
+      <div id="textVorschau" style="margin-top:8px"></div>
+    </div>
+    <h3>Vorhandene Klassen</h3>
+    <div id="klassenListe"></div>
+  </div>
+  <div class="karte" id="klassenDetail"><p class="leise">Klasse auswählen.</p></div>
+</section>
+
+<!-- ===================== AUSWERTUNG ===================== -->
+<section class="ansicht" id="v-auswertung" hidden>
+  <div class="karte">
+    <div class="reihe" style="justify-content:space-between">
+      <h2 style="margin:0">Auswertung</h2>
+      <div class="reihe">
+        <select id="pdfSort" title="Sortierung im PDF"><option value="liste">PDF nach Klassenliste</option><option value="best">PDF nach Bestzeit</option><option value="entw">PDF nach Entwicklung</option></select>
+        <button class="knopf klein" id="pdfBericht">📄 PDF-Bericht</button>
+        <button class="knopf hell klein" id="exportCsv">Ergebnisse als CSV</button>
+        <button class="knopf hell klein" id="sicherungExport">Sicherung speichern</button>
+        <label class="knopf hell klein" style="display:inline-block">Sicherung laden<input type="file" id="sicherungImport" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+    <div class="reihe" style="margin-top:10px">
+      <select id="awKlasse"></select>
+      <select id="awStrecke" style="font-weight:700"></select>
+      <div class="chips" id="awMetrik"></div>
+      <div class="chips" id="awGeschlecht"></div>
+    </div>
+  </div>
+  <div class="zwei aw">
+    <div class="karte"><div id="awTabelle"></div></div>
+    <div class="karte" id="awDetail"></div>
+  </div>
+</section>
+
+<!-- ===================== AUFBAU ===================== -->
+<section class="ansicht zwei" id="v-aufbau" hidden>
+  <div class="karte">
+    <h2>Einstellungen</h2>
+    <div class="raster">
+      <label class="feld">Lufttemperatur (°C)<input type="number" id="eTemp" step="1"></label>
+      <label class="feld">Seitlicher Abstand iPad ↔ Klappe (m)<input type="number" id="eVersatz" step="0.5" min="0"></label>
+      <label class="feld">Knall-Schwelle (dBFS)<input type="number" id="eSchwelle" step="1" max="0" min="-60"></label>
+      <label class="feld">Impulsfilter (dB über Grundrauschen, 0 = aus)<input type="number" id="eImpuls" step="1" min="0" max="40"></label>
+      <label class="feld">Automatisch stoppen nach (s, 0 = aus)<input type="number" id="eAutoStopp" step="1" min="0" max="45"></label>
+      <label class="feld">Geräte-Versatz Ton/Bild (ms)<input type="number" id="eOffset" step="1"></label>
+    </div>
+    <p class="leise" id="eSchallText"></p>
+    <p class="reihe" id="eStrecken" style="gap:6px"></p>
+
+    <h3>Kalibrieren (einmal pro iPad)</h3>
+    <p class="leise" style="margin-top:0">Ton und Bild kommen im iPad mit unterschiedlicher Verzögerung an. So misst du den Versatz: Klappe direkt im Ziel <b>auf der Ziellinie vor der Kamera</b> zuschlagen. Danach im Fotofinish den Cursor auf das Bild setzen, in dem die Klappe zu ist, und „Als Nullpunkt übernehmen“ drücken.</p>
+    <button class="knopf gelb" id="kalibStart">Kalibrierlauf vorbereiten</button>
+
+    <h3>Kamera</h3>
+    <p class="leise" id="kameraDaten">Noch nicht gestartet.</p>
+
+    <h3>Daten</h3>
+    <p class="leise" style="margin-top:0">Alles bleibt nur auf diesem Gerät (im Browser gespeichert). Regelmäßig unter „Auswertung“ eine Sicherung speichern, z. B. bevor der Safari-Verlauf gelöscht wird.</p>
+    <button class="knopf rot klein" id="allesLoeschen">Alle Daten auf diesem Gerät löschen</button>
+  </div>
+  <div class="karte">
+    <h2>Aufbau</h2>
+    <svg viewBox="0 0 520 300" style="width:100%;height:auto" font-family="sans-serif" font-size="12">
+      <rect x="0" y="0" width="520" height="300" rx="10" fill="#f3f4f6"/>
+      <g fill="#fde7d4" stroke="#c2410c" stroke-width="1">
+        <rect x="40" y="60" width="400" height="160"/>
+      </g>
+      <g stroke="#fff" stroke-width="2"><line x1="40" y1="100" x2="440" y2="100"/><line x1="40" y1="140" x2="440" y2="140"/><line x1="40" y1="180" x2="440" y2="180"/></g>
+      <g fill="#7c2d12" font-weight="700"><text x="48" y="85">1</text><text x="48" y="125">2</text><text x="48" y="165">3</text><text x="48" y="205">4</text></g>
+      <line x1="70" y1="56" x2="70" y2="224" stroke="#111" stroke-width="3"/>
+      <text x="58" y="48" font-weight="700">Start</text>
+      <line x1="420" y1="56" x2="420" y2="224" stroke="#111" stroke-width="3"/>
+      <text x="402" y="48" font-weight="700">Ziel</text>
+      <circle cx="70" cy="245" r="9" fill="#f59e0b"/><text x="84" y="249">Klappe (Knall)</text>
+      <rect x="410" y="252" width="20" height="28" rx="3" fill="#1e2a78"/><text x="436" y="270">iPad</text>
+      <path d="M420 250 L420 230" stroke="#1e2a78" stroke-width="2" marker-end="url(#pf)"/>
+      <defs><marker id="pf" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#1e2a78"/></marker></defs>
+      <line x1="190" y1="250" x2="405" y2="264" stroke="#6b7280" stroke-dasharray="5 4"/>
+      <text x="200" y="272" fill="#374151">Schallweg = √(Strecke² + Versatz²)</text>
+      <text x="40" y="20" font-weight="700" fill="#312e91">iPad auf der Verlängerung der Ziellinie, Kamera blickt quer über alle Bahnen</text>
+    </svg>
+    <ul class="leise">
+      <li>iPad quer auf ein Stativ, etwa 2–4 m neben Bahn 1 (oder 4), Kamera genau entlang der Ziellinie.</li>
+      <li>Bahn, die dem iPad am nächsten ist, nicht zu dicht: Läufer sollten ganz ins Bild passen.</li>
+      <li>Klappe neben der Startlinie auf der iPad-Seite schlagen; den seitlichen Abstand oben eintragen.</li>
+      <li>Wind und Lärm: Schwelle so hoch stellen, dass Rufe nicht auslösen. Notfalls Handstart.</li>
+      <li>Gegenlicht vermeiden: Sonne möglichst im Rücken der Kamera.</li>
+    </ul>
+  </div>
+</section>
+
+<div class="melden" id="melden"></div>
+
+<script src="lib/speicher.js"></script>
+<script>
+"use strict";
+/* =========================================================
+   Sprint-Zeitmessung · KGS Schwarmstedt
+   Start: Knall per Mikrofon (AudioWorklet), Schalllaufzeit wird abgezogen.
+   Ziel: Fotofinish (Slit-Scan) – pro Kamerabild eine Pixelspalte an der Ziellinie.
+   Daten: über lib/speicher.js (vorerst nur auf diesem Gerät, ein Eintrag je Klasse).
+   ========================================================= */
+
+const $ = (id) => document.getElementById(id);
+const STANDARD_STRECKEN = [30, 50, 75, 100];
+// Standard + eigene + alle, zu denen schon Zeiten gespeichert sind
+function streckenListe() {
+  const m = new Set(STANDARD_STRECKEN.concat(daten.e.strecken || []));
+  daten.ergebnisse.forEach((r) => m.add(r.strecke));
+  return [...m].filter((x) => x > 0).sort((a, b) => a - b);
+}
+const autoStoppVorschlag = (m) => Math.round(8 + m * 0.22);
+function streckenOptionen(sel, aktuell, mitNeu) {
+  sel.innerHTML = streckenListe().map((m) => `<option value="${m}" ${m === aktuell ? "selected" : ""}>${String(m).replace(".", ",")} m</option>`).join("") +
+    (mitNeu ? `<option value="neu">+ eigene Strecke …</option>` : "");
+}
+function eigeneStrecke() {
+  const n = parseFloat((prompt("Eigene Strecke in Metern:") || "").replace(",", "."));
+  if (!(n > 0 && n <= 1000)) return null;
+  const m = Math.round(n * 10) / 10;
+  daten.e.strecken = [...new Set((daten.e.strecken || []).concat(m))]; speichern();
+  return m;
+}
+const BAHNFARBEN = ["#e11d48", "#2563eb", "#16a34a", "#d97706"];
+
+/* ---------- Daten (gespeichert über lib/speicher.js) ---------- */
+let daten = normalisieren({ e: SprintSpeicher.einstellungenLaden() });
+let klassenIds = {};          // Klassenname -> Eintrags-ID im Speicher
+let gespeichert = {};         // Eintrags-ID -> zuletzt gespeicherter Inhalt (JSON), um nur Geändertes zu schreiben
+let restGespeichert = "";
+function normalisieren(d) {
+  d = d || {};
+  d.klassen = d.klassen || {};           // name -> [{id, nn, vn, g}]
+  d.ergebnisse = d.ergebnisse || [];     // {id, sid, klasse, strecke, zeit, datum, start, lauf}
+  d.e = Object.assign({ temp: 15, versatz: 3, schwelle: -12, impuls: 18, autoStopp: 0, offset: 0,
+                        strecke: 50, linie: 0.5, klasse: "", gruppe: {} }, d.e || {});
+  return d;
+}
+async function datenLaden() {
+  const d = { klassen: {}, ergebnisse: [], e: SprintSpeicher.einstellungenLaden() };
+  klassenIds = {}; gespeichert = {}; restGespeichert = "";
+  for (const k of await SprintSpeicher.liste("klasse")) {
+    const inhalt = await SprintSpeicher.laden("klasse", k.id); if (!inhalt || !inhalt.name) continue;
+    d.klassen[inhalt.name] = inhalt.schueler || [];
+    d.ergebnisse.push(...(inhalt.ergebnisse || []));
+    klassenIds[inhalt.name] = k.id; gespeichert[k.id] = JSON.stringify(inhalt);
+  }
+  const rest = await SprintSpeicher.laden("rest", "ergebnisse");
+  if (rest && rest.ergebnisse) { d.ergebnisse.push(...rest.ergebnisse); restGespeichert = JSON.stringify(rest); }
+  return normalisieren(d);
+}
+let speicherKette = Promise.resolve();
+function speichern() {
+  SprintSpeicher.einstellungenSpeichern(daten.e);
+  speicherKette = speicherKette.then(klassenSpeichern)
+    .catch((e) => { console.error(e); melden("Speichern fehlgeschlagen – " + e.message); });
+  return speicherKette;
+}
+async function klassenSpeichern() {
+  const aktuell = new Set();
+  for (const name of Object.keys(daten.klassen)) {
+    const inhalt = { name, schueler: daten.klassen[name], ergebnisse: daten.ergebnisse.filter((r) => r.klasse === name) };
+    const j = JSON.stringify(inhalt); let id = klassenIds[name];
+    if (!id || gespeichert[id] !== j) { id = await SprintSpeicher.speichern("klasse", id || null, inhalt, { titel: name }); gespeichert[id] = j; }
+    klassenIds[name] = id; aktuell.add(id);
+  }
+  for (const id of Object.keys(gespeichert)) if (!aktuell.has(id)) { await SprintSpeicher.loeschen("klasse", id); delete gespeichert[id]; }
+  for (const n of Object.keys(klassenIds)) if (!daten.klassen[n]) delete klassenIds[n];
+  const rest = { ergebnisse: daten.ergebnisse.filter((r) => !daten.klassen[r.klasse]) }, j = JSON.stringify(rest);
+  if (j !== (restGespeichert || JSON.stringify({ ergebnisse: [] }))) {
+    if (rest.ergebnisse.length) await SprintSpeicher.speichern("rest", "ergebnisse", rest, { titel: "ohne Klasse" });
+    else await SprintSpeicher.loeschen("rest", "ergebnisse");
+    restGespeichert = j;
+  }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function melden(t) {
+  const m = $("melden"); m.textContent = t; m.classList.add("an");
+  clearTimeout(melden.t); melden.t = setTimeout(() => m.classList.remove("an"), 2600);
+}
+const fmt = (t) => t == null || !isFinite(t) ? "–" : (Math.ceil(t * 100 - 1e-6) / 100).toFixed(2).replace(".", ",");
+const fmtS = (t) => fmt(t) + " s";
+const heute = () => new Date().toISOString().slice(0, 10);
+const datumDe = (iso) => iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(2, 4) : "";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function schueler(sid) {
+  for (const k in daten.klassen) { const s = daten.klassen[k].find((x) => x.id === sid); if (s) return Object.assign({ klasse: k }, s); }
+  return null;
+}
+// Kurzname: „Vorname N.“ – aber eindeutig: fehlt der Vorname, kommt der ganze Nachname;
+// gäbe es in der Klasse eine Verwechslung, wird der Name ausgeschrieben.
+function nameKurz(s) {
+  if (!s) return "";
+  const vn = (s.vn || "").trim(), nn = (s.nn || "").trim();
+  const voll = (vn + " " + nn).trim() || "?";
+  if (!vn || !nn) return voll;
+  const kurz = vn + " " + nn[0] + ".";
+  const klasse = s.klasse ? daten.klassen[s.klasse] : Object.values(daten.klassen).find((k) => k.some((x) => x.id === s.id));
+  const gleich = (x) => { const v = (x.vn || "").trim(), n = (x.nn || "").trim(); return (v ? v + " " + n[0] + "." : n) === kurz; };
+  return (klasse || []).some((x) => x.id !== s.id && gleich(x)) ? voll : kurz;
+}
+
+/* ---------- Physik ---------- */
+const schallGeschw = () => 331.3 * Math.sqrt(1 + (Number(daten.e.temp) || 0) / 273.15);
+const schallWeg = (strecke) => Math.hypot(strecke, Number(daten.e.versatz) || 0);
+const schallZeit = (strecke) => schallWeg(strecke) / schallGeschw();
+
+/* ---------- Reiter ---------- */
+$("reiter").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#reiter button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  document.querySelectorAll(".ansicht").forEach((s) => s.hidden = s.id !== "v-" + b.dataset.v);
+  if (b.dataset.v === "klassen") klassenZeichnen();
+  if (b.dataset.v === "auswertung") auswertungZeichnen();
+  if (b.dataset.v === "aufbau") einstellungenZeigen();
+  document.body.classList.toggle("mess", b.dataset.v === "messen");
+  if (b.dataset.v === "messen") { laufPanelZeichnen(); setTimeout(() => { groesseAnpassen(); linieZeigen(); zeichneBald(); }, 30); }
+});
+$("panelZu").onclick = () => {
+  const m = $("v-messen"); m.classList.toggle("zu");
+  $("panelZu").textContent = m.classList.contains("zu") ? "▶" : "◀";
+  setTimeout(() => { groesseAnpassen(); zeichneBald(); }, 50);
+};
+
+/* =========================================================
+   LAUF-PANEL
+   ========================================================= */
+let bahnen = [null, null, null, null];   // {sid} | {gast:"Name"} | null
+let ausGruppe = false;                   // Bahnen kamen über „Nächste 4“
+let bahnenZu = false;                    // Bahnenbereich zugeklappt
+function bahnenAnzeigen() {
+  $("bahnenOffen").hidden = bahnenZu;
+  $("bahnenUmschalten").hidden = !bahnenZu;
+  $("bahnenZeile").innerHTML = bahnenZu
+    ? bahnen.map((b, i) => `<span><b style="color:${BAHNFARBEN[i]}">${i + 1}</b> ${b ? esc(b.gast || nameKurz(schueler(b.sid))) : '<span class="leise">frei</span>'}</span>`).join(" ")
+    : '<h3 style="margin:0">Bahnen</h3>';
+}
+function bahnenUebernehmen() {   // Änderungen nach dem Lauf gelten für den angezeigten Lauf
+  if (lauf && !lauf.kalib) { lauf.bahnen = bahnen.map((b) => b ? Object.assign({}, b) : null); zeichneBald(); }
+}
+$("bahnenUmschalten").onclick = () => { bahnenZu = false; bahnenAnzeigen(); };
+$("bahnenFertig").onclick = () => { bahnenZu = true; bahnenAnzeigen(); };
+
+function laufPanelZeichnen() {
+  const sw = $("streckeWahl");
+  streckenOptionen(sw, daten.e.strecke, true);
+  sw.disabled = zustand === "laeuft" || zustand === "warte";
+  $("schallInfo").textContent = `Schallweg ${schallWeg(daten.e.strecke).toFixed(1).replace(".", ",")} m · Korrektur ${(schallZeit(daten.e.strecke) * 1000).toFixed(0)} ms bei ${daten.e.temp} °C`;
+
+  const ks = $("laufKlasse"); const namen = Object.keys(daten.klassen).sort(sortDe);
+  if (daten.e.klasse && !daten.klassen[daten.e.klasse]) daten.e.klasse = "";
+  ks.innerHTML = `<option value="">– ohne Klasse (nur Bahnen) –</option>` + namen.map((k) => `<option ${k === daten.e.klasse ? "selected" : ""}>${esc(k)}</option>`).join("");
+  $("naechsteGruppe").disabled = !daten.e.klasse;
+  reihenInfoZeigen();
+
+  const bz = $("bahnen"); bz.innerHTML = "";
+  const liste = daten.e.klasse ? [...daten.klassen[daten.e.klasse]].sort(sortSchueler) : [];
+  for (let i = 0; i < 4; i++) {
+    const row = document.createElement("div"); row.className = "bahn";
+    const sel = document.createElement("select");
+    const akt = bahnen[i];
+    sel.innerHTML = `<option value="">Bahn ${i + 1} – frei</option><option value="#gast">Gast / ohne Liste…</option>` +
+      (akt && akt.gast ? `<option value="#g" selected>${esc(akt.gast)} (Gast)</option>` : "") +
+      liste.map((s) => `<option value="${s.id}" ${akt && akt.sid === s.id ? "selected" : ""}>${esc(s.nn)}, ${esc(s.vn)}</option>`).join("");
+    sel.onchange = () => {
+      if (sel.value === "#gast") { const n = prompt("Name für Bahn " + (i + 1) + ":"); bahnen[i] = n ? { gast: n.trim() } : null; }
+      else if (sel.value === "#g") {}
+      else bahnen[i] = sel.value ? { sid: sel.value } : null;
+      ausGruppe = false; bahnenUebernehmen(); laufPanelZeichnen();
+    };
+    row.innerHTML = `<span class="punkt" style="background:${BAHNFARBEN[i]}">${i + 1}</span>`;
+    row.appendChild(sel); bz.appendChild(row);
+  }
+  bahnenAnzeigen();
+  zuordnenZeichnen();
+}
+$("streckeWahl").onchange = (e) => {
+  if (e.target.value === "neu") { const m = eigeneStrecke(); if (m) daten.e.strecke = m; }
+  else daten.e.strecke = Number(e.target.value);
+  speichern(); laufPanelZeichnen();
+};
+const sortDe = (a, b) => a.localeCompare(b, "de", { numeric: true });
+const sortSchueler = (a, b) => (a.nn + " " + a.vn).localeCompare(b.nn + " " + b.vn, "de");
+$("laufKlasse").onchange = (e) => { daten.e.klasse = e.target.value; bahnen = [null, null, null, null]; speichern(); laufPanelZeichnen(); };
+/* ---------- Starterreihen automatisch füllen ---------- */
+// daten.e.reihe = { schluessel, ids: [Reihenfolge], pos: Index der aktuellen Reihe }
+function reihenSchluessel() {
+  const k = daten.e.klasse, m = daten.e.reihenModus || "";
+  return [k, m, m.startsWith("best") ? daten.e.strecke : "", (daten.klassen[k] || []).length].join("|");
+}
+function reihenfolgeBauen() {
+  const k = daten.e.klasse, m = daten.e.reihenModus || "";
+  const [art, g] = m.split("-");
+  let liste = [...(daten.klassen[k] || [])].filter((s) => !g || s.g === g);
+  if (art === "abc") liste.sort(sortSchueler);
+  if (art === "zuf") { liste.sort(sortSchueler); for (let i = liste.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [liste[i], liste[j]] = [liste[j], liste[i]]; } }
+  if (art === "best") {
+    const best = (s) => { const r = daten.ergebnisse.filter((x) => x.sid === s.id && x.strecke === daten.e.strecke); return r.length ? Math.min(...r.map((x) => x.zeit)) : null; };
+    const mit = liste.map((s) => ({ s, b: best(s) }));
+    mit.sort((a, b) => (a.b == null) - (b.b == null) || (a.b ?? 0) - (b.b ?? 0) || sortSchueler(a.s, b.s));
+    liste = mit.map((x) => x.s);
+  }
+  daten.e.reihe = { schluessel: reihenSchluessel(), ids: liste.map((s) => s.id), pos: 0 };
+}
+function reiheEinsetzen() {
+  const r = daten.e.reihe; if (!r) return;
+  bahnen = [0, 1, 2, 3].map((j) => r.ids[r.pos + j] ? { sid: r.ids[r.pos + j] } : null);
+  ausGruppe = true; speichern(); bahnenUebernehmen(); laufPanelZeichnen();
+}
+function reiheWechseln(richtung) {
+  const k = daten.e.klasse; if (!k) return;
+  if (!daten.e.reihenModus) { daten.e.reihenModus = "abc"; }
+  const r = daten.e.reihe;
+  if (!r || r.schluessel !== reihenSchluessel()) { reihenfolgeBauen(); reiheEinsetzen(); return; }
+  if (!r.ids.length) { melden("Keine passenden Schüler in dieser Klasse."); return; }
+  r.pos += 4 * richtung;
+  if (r.pos >= r.ids.length) {
+    if (daten.e.reihenModus.startsWith("zuf")) reihenfolgeBauen(); else r.pos = 0;
+    melden("Alle durch – es geht von vorne los");
+  }
+  if (r.pos < 0) r.pos = Math.max(0, Math.floor((r.ids.length - 1) / 4) * 4);
+  reiheEinsetzen();
+}
+function reihenInfoZeigen() {
+  const r = daten.e.reihe, aktiv = !!daten.e.reihenModus && !!daten.e.klasse;
+  $("reihenSteuerung").hidden = !daten.e.klasse;
+  $("vorigeReihe").disabled = !aktiv;
+  $("reihenModus").value = daten.e.reihenModus || "";
+  $("reihenModus").disabled = !daten.e.klasse;
+  $("reihenInfo").textContent = aktiv && r && r.schluessel === reihenSchluessel() && r.ids.length
+    ? `Reihe ${Math.floor(r.pos / 4) + 1}/${Math.ceil(r.ids.length / 4)} · ${r.ids.length} Sch.` : "";
+}
+$("naechsteGruppe").onclick = () => reiheWechseln(1);
+$("vorigeReihe").onclick = () => reiheWechseln(-1);
+$("reihenModus").onchange = (e) => {
+  daten.e.reihenModus = e.target.value;
+  if (daten.e.reihenModus) { reihenfolgeBauen(); reiheEinsetzen(); } else { speichern(); laufPanelZeichnen(); }
+};
+function bahnName(i) {
+  const b = bahnen[i]; if (!b) return "Bahn " + (i + 1);
+  if (b.gast) return b.gast;
+  const s = schueler(b.sid); return s ? s.vn + " " + s.nn : "Bahn " + (i + 1);
+}
+
+/* =========================================================
+   GERÄTE: Kamera + Mikrofon
+   ========================================================= */
+let videoStrom = null, audioCtx = null, audioQuelle = null, knallKnoten = null, wakeLock = null;
+const video = $("video");
+let kameraFps = 0;
+
+$("geraeteStart").onclick = geraeteStarten;
+async function geraeteStarten() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    melden("Kamera nicht verfügbar – Seite über https öffnen (z. B. GitHub Pages)."); return;
+  }
+  $("statusText").textContent = "Starte …";
+  try {
+    videoStrom = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 60, min: 24 }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+  } catch (e) {
+    try { videoStrom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
+    catch (e2) { melden("Kein Zugriff auf die Kamera: " + e2.message); $("statusText").textContent = "Kamera verweigert"; return; }
+  }
+  video.srcObject = videoStrom;
+  try { await video.play(); } catch (e) {}
+  const st = videoStrom.getVideoTracks()[0].getSettings();
+  kameraFps = st.frameRate || 0;
+  $("kameraDaten").textContent = `${st.width || "?"}×${st.height || "?"} Pixel · ${kameraFps ? Math.round(kameraFps) : "?"} Bilder/s` +
+    (kameraFps && kameraFps < 50 ? " – unter 60 Bilder/s wird die Messung gröber." : "");
+
+  try { await audioStarten(); }
+  catch (e) { melden("Mikrofon nicht verfügbar – nur Handstart möglich."); console.warn(e); }
+
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible" && "wakeLock" in navigator && videoStrom) { try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {} }
+  });
+
+  $("geraeteStart").hidden = true; $("laufKnoepfe").hidden = false;
+  ansicht = "kamera"; buehneZeigen();
+  setzeZustand("bereit");
+}
+
+const WORKLET = `
+class Knall extends AudioWorkletProcessor {
+  constructor(){ super(); this.scharf=false; this.schwelle=0.25; this.faktor=0; this.grund=0.002; this.spitze=0; this.n=0;
+    this.port.onmessage=(e)=>{ Object.assign(this,e.data); }; }
+  process(inputs){
+    const ch = inputs[0] && inputs[0][0]; if(!ch) return true;
+    let pk=0, qs=0;
+    for(let i=0;i<ch.length;i++){
+      const a = ch[i] < 0 ? -ch[i] : ch[i]; qs += a*a; if(a>pk) pk=a;
+      if(this.scharf && a>=this.schwelle && (this.faktor<=1 || a>=this.grund*this.faktor)){
+        this.scharf=false; this.port.postMessage({typ:"knall", t: currentTime + i/sampleRate, pk:a, grund:this.grund});
+      }
+    }
+    const rms = Math.sqrt(qs/ch.length);
+    if(pk < this.schwelle) this.grund = this.grund*0.99 + rms*0.01;
+    if(pk>this.spitze) this.spitze=pk;
+    if(++this.n>=16){ this.port.postMessage({typ:"pegel", pk:this.spitze, grund:this.grund}); this.spitze=0; this.n=0; }
+    return true;
+  }
+}
+registerProcessor("knall", Knall);`;
+
+async function audioStarten() {
+  const strom = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }, video: false
+  });
+  audioQuelle = strom;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC({ latencyHint: "interactive" });
+  if (audioCtx.state === "suspended") await audioCtx.resume();
+  const quelle = audioCtx.createMediaStreamSource(strom);
+  const stumm = audioCtx.createGain(); stumm.gain.value = 0; stumm.connect(audioCtx.destination);
+  if (audioCtx.audioWorklet) {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    await audioCtx.audioWorklet.addModule(url);
+    knallKnoten = new AudioWorkletNode(audioCtx, "knall");
+    knallKnoten.port.onmessage = (e) => audioNachricht(e.data);
+    quelle.connect(knallKnoten); knallKnoten.connect(stumm);
+  } else {
+    // Ersatz für sehr alte Browser
+    const sp = audioCtx.createScriptProcessor(512, 1, 1);
+    const z = { scharf: false, schwelle: .25, faktor: 0, grund: .002, spitze: 0, n: 0 };
+    knallKnoten = { port: { postMessage: (d) => Object.assign(z, d) } };
+    sp.onaudioprocess = (ev) => {
+      const ch = ev.inputBuffer.getChannelData(0), t0 = audioCtx.currentTime; let pk = 0, qs = 0;
+      for (let i = 0; i < ch.length; i++) {
+        const a = Math.abs(ch[i]); qs += a * a; if (a > pk) pk = a;
+        if (z.scharf && a >= z.schwelle && (z.faktor <= 1 || a >= z.grund * z.faktor)) { z.scharf = false; audioNachricht({ typ: "knall", t: t0 + i / audioCtx.sampleRate, pk: a }); }
+      }
+      const rms = Math.sqrt(qs / ch.length); if (pk < z.schwelle) z.grund = z.grund * .95 + rms * .05;
+      z.spitze = Math.max(z.spitze, pk); if (++z.n >= 4) { audioNachricht({ typ: "pegel", pk: z.spitze }); z.spitze = 0; z.n = 0; }
+    };
+    quelle.connect(sp); sp.connect(stumm);
+  }
+  schwelleSenden();
+}
+function schwelleSenden() {
+  if (!knallKnoten) return;
+  knallKnoten.port.postMessage({ schwelle: Math.pow(10, daten.e.schwelle / 20), faktor: daten.e.impuls > 0 ? Math.pow(10, daten.e.impuls / 20) : 0 });
+}
+// Zeitpunkt im Audio-Takt -> performance.now()-Zeitachse
+function audioZuPerf(t) {
+  if (audioCtx.getOutputTimestamp) {
+    const ts = audioCtx.getOutputTimestamp();
+    if (ts && ts.performanceTime > 0 && ts.contextTime > 0) return ts.performanceTime + (t - ts.contextTime) * 1000;
+  }
+  return performance.now() - (audioCtx.currentTime - t) * 1000;
+}
+
+/* ---------- Pegelanzeige ---------- */
+const dbVon = (a) => a > 0 ? 20 * Math.log10(a) : -99;
+const dbZuProzent = (db) => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+function pegelZeigen(pk) {
+  const db = dbVon(pk);
+  $("pegel").style.width = dbZuProzent(db) + "%";
+  $("pegelDb").textContent = (db < -60 ? "< -60" : db.toFixed(0)) + " dB";
+}
+function schwelleZeigen() {
+  $("schwelleStrich").style.left = "calc(" + dbZuProzent(daten.e.schwelle) + "% - 1px)";
+  $("schwelleDb").textContent = daten.e.schwelle + " dB";
+  $("schwelle").value = daten.e.schwelle;
+}
+$("schwelle").oninput = (e) => { daten.e.schwelle = Number(e.target.value); schwelleZeigen(); schwelleSenden(); speichern(); };
+$("meter").addEventListener("pointerdown", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  daten.e.schwelle = Math.round(Math.min(-1, Math.max(-50, (e.clientX - r.left) / r.width * 60 - 60)));
+  schwelleZeigen(); schwelleSenden(); speichern();
+});
+
+function audioNachricht(d) {
+  if (d.typ === "pegel") pegelZeigen(d.pk);
+  else if (d.typ === "knall" && zustand === "warte") {
+    const perf = audioZuPerf(d.t);
+    laufStarten(perf, "knall");
+  }
+}
+
+/* =========================================================
+   LAUF-ZUSTAND
+   ========================================================= */
+let zustand = "aus";   // aus | bereit | warte | laeuft | auswertung
+let lauf = null;       // aktueller Lauf
+let kalibModus = false;
+
+function setzeZustand(z) {
+  zustand = z;
+  const st = $("status"); st.className = "status " + ({ warte: "warte", laeuft: "laeuft", auswertung: "aus" }[z] || "");
+  const g = $("statusGross"), t = $("statusText");
+  if (z === "aus") { g.textContent = "–"; t.textContent = "Kamera und Mikrofon starten"; }
+  if (z === "bereit") { g.textContent = "Bereit"; t.textContent = kalibModus ? "Kalibrierlauf: scharf schalten, Klappe auf der Ziellinie schlagen" : "Bahnen wählen, dann scharf schalten"; }
+  if (z === "warte") { g.textContent = "🔔"; t.textContent = "Warte auf den Knall …"; }
+  if (z === "laeuft") { t.textContent = lauf.start === "hand" ? "Läuft (Handstart)" : "Läuft – Start per Knall"; }
+  if (z === "auswertung") { g.textContent = "Ziel"; t.textContent = "Zeiten zuordnen"; }
+  $("scharf").disabled = !(z === "bereit" || z === "warte");
+  $("scharf").textContent = z === "warte" ? "Entschärfen" : "🔔 Scharf schalten";
+  $("handstart").disabled = !(z === "bereit" || z === "warte");
+  $("stopp").disabled = z !== "laeuft";
+  $("zielLeiste").hidden = z !== "auswertung";
+  const warZiel = document.body.classList.contains("ziel");
+  document.body.classList.toggle("ziel", z === "auswertung");
+  if (warZiel !== (z === "auswertung")) setTimeout(() => { groesseAnpassen(); zeichneBald(); }, 30);
+  laufPanelZeichnen();
+}
+
+$("scharf").onclick = () => {
+  if (zustand === "warte") { knallKnoten && knallKnoten.port.postMessage({ scharf: false }); setzeZustand("bereit"); return; }
+  if (!knallKnoten) { melden("Kein Mikrofon – bitte Handstart nutzen."); return; }
+  bahnenZu = true;
+  setzeZustand("warte");
+  // kurze Sperrzeit, damit das Antippen selbst nicht auslöst
+  setTimeout(() => { if (zustand === "warte") knallKnoten.port.postMessage({ scharf: true }); }, 500);
+};
+$("handstart").addEventListener("pointerdown", (e) => {
+  if ($("handstart").disabled) return;
+  knallKnoten && knallKnoten.port.postMessage({ scharf: false });
+  laufStarten(e.timeStamp || performance.now(), "hand");
+});
+$("stopp").onclick = () => laufBeenden();
+$("reset").onclick = () => {
+  if (zustand === "auswertung" && lauf && lauf.zeiten.some(Boolean) && !confirm("Zugeordnete Zeiten verwerfen und neu beginnen?")) return;
+  resetLauf();
+};
+// Setzt den Lauf komplett zurück; Bahnen und Einstellungen bleiben erhalten.
+async function resetLauf() {
+  knallKnoten && knallKnoten.port.postMessage({ scharf: false });
+  if (aufnahme) aufnahme.laeuft = false;
+  lauf = null; aufnahme = null; kalibModus = false;
+  zeiger.clear(); gestik = null; cursor = 0; scroll = 0;
+  // Geräte prüfen und notfalls neu verbinden (z. B. nach Anruf, Sperrbildschirm, Tab-Wechsel)
+  try {
+    if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    const vt = videoStrom && videoStrom.getVideoTracks()[0];
+    const at = audioQuelle && audioQuelle.getAudioTracks()[0];
+    if ((vt && vt.readyState === "ended") || (at && at.readyState === "ended") || (audioCtx && audioCtx.state === "closed")) {
+      geraeteStoppen(); await geraeteStarten(); melden("Kamera und Mikrofon neu verbunden"); return;
+    }
+    if (video.paused && videoStrom) await video.play();
+  } catch (e) { console.warn(e); }
+  ansicht = videoStrom ? "kamera" : "leer"; buehneZeigen();
+  setzeZustand(videoStrom ? "bereit" : "aus");
+  melden("Zurückgesetzt – bereit für den nächsten Lauf");
+}
+function geraeteStoppen() {
+  try { videoStrom && videoStrom.getTracks().forEach((t) => t.stop()); } catch (e) {}
+  try { audioQuelle && audioQuelle.getTracks().forEach((t) => t.stop()); } catch (e) {}
+  try { audioCtx && audioCtx.close(); } catch (e) {}
+  videoStrom = null; audioQuelle = null; audioCtx = null; knallKnoten = null;
+}
+
+function laufStarten(perfKnall, art) {
+  const strecke = kalibModus ? 0 : daten.e.strecke;
+  const korrektur = art === "knall" ? schallZeit(strecke) * 1000 : 0;
+  lauf = {
+    id: uid(), start: art, strecke: daten.e.strecke, kalib: kalibModus,
+    knallPerf: perfKnall,
+    startPerf: perfKnall - korrektur,
+    offset: art === "knall" && !kalibModus ? Number(daten.e.offset) || 0 : 0,
+    bahnen: bahnen.map((b) => b ? Object.assign({}, b) : null),
+    zeiten: [null, null, null, null]
+  };
+  aufnahmeStarten();
+  bahnenZu = true;
+  setzeZustand("laeuft");
+  ansicht = "streifen"; buehneZeigen();
+  uhrTick();
+}
+function uhrTick() {
+  if (zustand !== "laeuft" || !lauf) return;
+  const t = (performance.now() - lauf.startPerf - lauf.offset) / 1000;
+  $("statusGross").textContent = t.toFixed(1).replace(".", ",") + " s";
+  const grenze = kalibModus ? 3 : Number(daten.e.autoStopp) || 0;
+  if (grenze > 0 && t > grenze) { laufBeenden(); return; }
+  if (aufnahme && aufnahme.n >= aufnahme.max - 1) { laufBeenden(); melden("Maximale Aufnahmelänge erreicht."); return; }
+  requestAnimationFrame(uhrTick);
+}
+function laufBeenden() {
+  if (!lauf) return;
+  aufnahmeStoppen();
+  setzeZustand("auswertung");
+  // Cursor an die erste Bewegung setzen
+  const erste = ersteBewegung();
+  zoom = 4; cursor = erste != null ? erste : 0;
+  scroll = Math.max(0, cursor - sichtbareSpalten() * 0.3);
+  zeichneBald();
+  $("kalibHinweis").textContent = lauf.kalib ? "Kalibrierlauf" : "";
+}
+
+/* ---------- Zuordnen ---------- */
+function zuordnenZeichnen() {
+  const box = $("zuordnen"); if (!box || !lauf) return;
+  box.innerHTML = ""; box.classList.toggle("kalib", !!lauf.kalib);
+  if (lauf.kalib) {
+    const b = document.createElement("button"); b.className = "knopf gelb";
+    b.innerHTML = `<span>Als Nullpunkt übernehmen</span><span class="zt">${aufnahme && aufnahme.n ? fmtS(cursorZeit()) : ""}</span>`;
+    b.onclick = () => {
+      const t = cursorZeit(); if (t == null) return;
+      daten.e.offset = Math.round((Number(daten.e.offset) || 0) + t * 1000);
+      speichern(); kalibModus = false; melden("Geräte-Versatz gespeichert: " + daten.e.offset + " ms");
+      lauf = null; aufnahme = null; ansicht = "kamera"; buehneZeigen(); setzeZustand("bereit"); einstellungenZeigen();
+    };
+    box.appendChild(b); return;
+  }
+  for (let i = 0; i < 4; i++) {
+    const belegt = lauf.bahnen[i];
+    const b = document.createElement("button"); b.className = "knopf hell" + (lauf.zeiten[i] ? " gesetzt" : "");
+    b.style.borderLeft = "6px solid " + BAHNFARBEN[i]; b.style.color = BAHNFARBEN[i];
+    const name = belegt ? (belegt.gast || nameKurz(schueler(belegt.sid))) : "Bahn " + (i + 1);
+    b.innerHTML = `<span class="zn" style="color:var(--tinte)">${i + 1} · ${esc(name)}</span><span class="zt">${lauf.zeiten[i] ? fmtS(lauf.zeiten[i].t) : "Zeit setzen"}</span>`;
+    b.onclick = () => {
+      const t = cursorZeit(); if (t == null) return;
+      if (lauf.zeiten[i] && Math.abs(lauf.zeiten[i].c - cursor) < 0.01) lauf.zeiten[i] = null;   // nochmal tippen = entfernen
+      else lauf.zeiten[i] = { c: cursor, t };
+      zuordnenZeichnen(); zeichneBald();
+    };
+    box.appendChild(b);
+  }
+}
+$("laufSpeichern").onclick = () => {
+  if (!lauf) return;
+  const datum = heute(); let n = 0; const zeile = [];
+  lauf.zeiten.forEach((z, i) => {
+    if (!z) return;
+    const b = lauf.bahnen[i];
+    zeile.push(`<span style="color:${BAHNFARBEN[i]}">●</span> ${esc(b ? (b.gast || nameKurz(schueler(b.sid))) : "Bahn " + (i + 1))} ${fmtS(z.t)} <span class="leise">(${fmtTempo(lauf.strecke / z.t * 3.6)} km/h)</span>`);
+    if (b && b.sid) {
+      const s = schueler(b.sid);
+      daten.ergebnisse.push({ id: uid(), sid: b.sid, klasse: s ? s.klasse : "", strecke: lauf.strecke, zeit: Math.ceil(z.t * 100 - 1e-6) / 100, datum, ts: Date.now(), start: lauf.start, lauf: lauf.id });
+      n++;
+    }
+  });
+  speichern();
+  laufListe.unshift(`<div><b>${lauf.strecke} m</b> ${lauf.start === "hand" ? "(Hand)" : ""} · ${zeile.join(" · ") || "ohne Zeiten"}</div>`);
+  $("laufliste").innerHTML = laufListe.join("");
+  melden(n ? n + " Zeit(en) gespeichert" : "Lauf notiert (keine Schüler zugeordnet)");
+  lauf = null; aufnahme = null; ansicht = "kamera"; buehneZeigen(); setzeZustand("bereit");
+  if (daten.e.klasse && ausGruppe) $("naechsteGruppe").click();
+};
+$("laufVerwerfen").onclick = () => {
+  if (!confirm("Lauf verwerfen?")) return;
+  lauf = null; aufnahme = null; ansicht = "kamera"; buehneZeigen(); setzeZustand("bereit");
+};
+const laufListe = [];
+
+$("bildSichern").onclick = () => {
+  const c = $("streifen");
+  c.toBlob((blob) => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `fotofinish_${heute()}_${lauf ? lauf.strecke : ""}m.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }, "image/png");
+};
+
+/* =========================================================
+   AUFNAHME (Slit-Scan)
+   ========================================================= */
+let aufnahme = null;
+const spalte = document.createElement("canvas");
+const spalteCtx = spalte.getContext("2d", { willReadFrequently: true });
+
+function aufnahmeStarten() {
+  const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const H = Math.min(vh, 720);
+  const max = Math.round(Math.max(30, kameraFps || 60) * 50);   // 50 Sekunden
+  const streifen = document.createElement("canvas");
+  streifen.width = max; streifen.height = H;
+  spalte.width = 1; spalte.height = H;
+  aufnahme = {
+    vw, vh, H, max, n: 0, streifen, sctx: streifen.getContext("2d"),
+    zeiten: new Float64Array(max), aktiv: new Float32Array(max), ref: null, laeuft: true, letzterFrame: -1
+  };
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(bildNeu);
+  else requestAnimationFrame(bildNeuRaf);
+}
+function aufnahmeStoppen() { if (aufnahme) aufnahme.laeuft = false; }
+
+function bildNeu(now, meta) {
+  if (!aufnahme || !aufnahme.laeuft) return;
+  const t = typeof meta.captureTime === "number" && meta.captureTime > 0 ? meta.captureTime
+          : typeof meta.presentationTime === "number" && meta.presentationTime > 0 ? meta.presentationTime : now;
+  spalteAufnehmen(t);
+  video.requestVideoFrameCallback(bildNeu);
+}
+let letzteVideoZeit = -1;
+function bildNeuRaf(now) {
+  if (!aufnahme || !aufnahme.laeuft) return;
+  if (video.currentTime !== letzteVideoZeit) { letzteVideoZeit = video.currentTime; spalteAufnehmen(now); }
+  requestAnimationFrame(bildNeuRaf);
+}
+function spalteAufnehmen(t) {
+  const a = aufnahme; if (a.n >= a.max) return;
+  const sx = Math.min(a.vw - 1, Math.max(0, Math.round(daten.e.linie * a.vw)));
+  spalteCtx.drawImage(video, sx, 0, 1, a.vh, 0, 0, 1, a.H);
+  const img = spalteCtx.getImageData(0, 0, 1, a.H);
+  a.sctx.putImageData(img, a.n, 0);
+  // Bewegung = Abweichung von der leeren Ziellinie (Mittel der ersten Bilder)
+  const p = img.data;
+  if (a.n < 6) {
+    if (!a.ref) a.ref = new Float32Array(a.H * 3);
+    for (let y = 0; y < a.H; y++) for (let k = 0; k < 3; k++) a.ref[y * 3 + k] += p[y * 4 + k] / 6;
+    a.aktiv[a.n] = 0;
+  } else {
+    let s = 0;
+    for (let y = 0; y < a.H; y++) {
+      const d = Math.abs(p[y * 4] - a.ref[y * 3]) + Math.abs(p[y * 4 + 1] - a.ref[y * 3 + 1]) + Math.abs(p[y * 4 + 2] - a.ref[y * 3 + 2]);
+      if (d > 60) s++;
+    }
+    a.aktiv[a.n] = s / a.H;
+  }
+  a.zeiten[a.n] = t;
+  a.n++;
+  if (ansicht === "streifen" && zustand === "laeuft") { scroll = Math.max(0, a.n - sichtbareSpalten()); zeichneBald(); }
+}
+// Ab welcher Aktivität gilt eine Spalte als „deutlich“ (Läufer auf der Linie)?
+// Bezug ist das Grundrauschen dieser Aufnahme (Median), damit Wind/Schatten nicht alles einfärben.
+function starkeGrenze(a) {
+  if (a._gN === a.n) return a._g;
+  const werte = Array.from(a.aktiv.subarray(6, a.n)).sort((x, y) => x - y);
+  const median = werte.length ? werte[Math.floor(werte.length / 2)] : 0;
+  const max = werte.length ? werte[werte.length - 1] : 0;
+  a._g = Math.max(0.06, median + Math.max(0.05, (max - median) * 0.35)); a._gN = a.n;
+  return a._g;
+}
+function ersteBewegung() {
+  const a = aufnahme; if (!a || a.n < 8) return null;
+  const g = starkeGrenze(a);
+  for (let i = 6; i < a.n; i++) if (a.aktiv[i] >= g) return i;
+  return null;
+}
+
+/* ---------- Zeitachse ---------- */
+// Zeit der Spalte (Bruchteil erlaubt), in Sekunden ab Start
+function spaltenZeit(c) {
+  const a = aufnahme; if (!a || !a.n) return null;
+  c = Math.max(0, Math.min(a.n - 1, c));
+  const i = Math.floor(c), f = c - i;
+  const t0 = a.zeiten[i], t1 = i + 1 < a.n ? a.zeiten[i + 1] : t0;
+  return (t0 + (t1 - t0) * f - lauf.startPerf - lauf.offset) / 1000;
+}
+function zeitZuSpalte(t) {
+  const a = aufnahme; if (!a || a.n < 2) return null;
+  const ziel = t * 1000 + lauf.startPerf + lauf.offset;
+  let lo = 0, hi = a.n - 1;
+  if (ziel <= a.zeiten[0]) return 0; if (ziel >= a.zeiten[hi]) return hi;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a.zeiten[m] <= ziel) lo = m; else hi = m; }
+  return lo + (ziel - a.zeiten[lo]) / (a.zeiten[hi] - a.zeiten[lo] || 1);
+}
+const cursorZeit = () => spaltenZeit(cursor);
+
+/* =========================================================
+   BÜHNE: Kamera-Vorschau / Fotofinish-Ansicht
+   ========================================================= */
+let ansicht = "leer";   // leer | kamera | streifen
+let zoom = 4, scroll = 0, cursor = 0;
+const cv = $("streifen"), ctx = cv.getContext("2d");
+const ov = $("uebersicht"), octx = ov.getContext("2d");
+
+function buehneZeigen() {
+  $("leerBox").hidden = ansicht !== "leer";
+  $("vorschau").hidden = ansicht !== "kamera";
+  $("fotofinish").hidden = ansicht !== "streifen";
+  $("ansichtWechsel").textContent = ansicht === "kamera" ? "Fotofinish" : "Kamera";
+  $("ansichtWechsel").disabled = !videoStrom || !aufnahme;
+  linieZeigen();
+  groesseAnpassen(); zeichneBald();
+}
+$("ansichtWechsel").onclick = () => { ansicht = ansicht === "kamera" ? "streifen" : "kamera"; buehneZeigen(); };
+
+// Ziellinie über dem tatsächlich sichtbaren Videobild platzieren (object-fit: contain)
+function videoFlaeche() {
+  const r = video.getBoundingClientRect(), ar = (video.videoWidth || 16) / (video.videoHeight || 9);
+  let w = r.width, h = r.height, x0 = r.left;
+  if (h && w / h > ar) { w = h * ar; x0 = r.left + (r.width - w) / 2; }
+  return { x0, w, r };
+}
+function linieZeigen() {
+  const f = videoFlaeche(), c = $("vorschau").getBoundingClientRect();
+  $("ziellinie").style.left = f.w ? (f.x0 - c.left + daten.e.linie * f.w) + "px" : (daten.e.linie * 100) + "%";
+}
+video.addEventListener("loadedmetadata", () => setTimeout(linieZeigen, 50));
+// Ziellinie verschieben – nur in der Kamera-Ansicht und nicht während der Aufnahme
+$("vorschau").addEventListener("pointerdown", (e) => {
+  if (zustand === "laeuft") return;
+  const el = $("vorschau"); el.setPointerCapture(e.pointerId);
+  const setzen = (ev) => {
+    const { x0, w } = videoFlaeche();
+    daten.e.linie = Math.max(0.01, Math.min(0.99, (ev.clientX - x0) / w));
+    linieZeigen();
+  };
+  setzen(e);
+  const mv = (ev) => setzen(ev);
+  const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); speichern(); };
+  el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up);
+});
+
+function groesseAnpassen() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const c of [cv, ov]) {
+    const r = c.getBoundingClientRect(); if (!r.width) continue;
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  }
+}
+window.addEventListener("resize", () => { groesseAnpassen(); linieZeigen(); zeichneBald(); });
+const sichtbareSpalten = () => (cv.getBoundingClientRect().width || 800) / zoom;
+
+let zeichnenGeplant = false;
+function zeichneBald() { if (!zeichnenGeplant) { zeichnenGeplant = true; requestAnimationFrame(zeichnen); } }
+function zeichnen() {
+  zeichnenGeplant = false;
+  const a = aufnahme;
+  $("cursorZeit").textContent = a && a.n && zustand === "auswertung" ? fmtS(cursorZeit()) : "–";
+  if (ansicht !== "streifen" || !a) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (!cv.width) groesseAnpassen();
+  const W = cv.width, H = cv.height, z = zoom * dpr;
+  const spalten = W / z;
+  scroll = Math.max(0, Math.min(scroll, Math.max(0, a.n - spalten * 0.5)));
+  ctx.fillStyle = "#111"; ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = false;
+  const achseH = 26 * dpr, bildH = H - achseH;
+  const s0 = Math.floor(scroll), sw = Math.min(Math.ceil(spalten) + 1, a.n - s0);
+  if (sw > 0) ctx.drawImage(a.streifen, s0, 0, sw, a.H, (s0 - scroll) * z, 0, sw * z, bildH);
+
+  // Zeitachse
+  ctx.fillStyle = "#f9fafb"; ctx.fillRect(0, bildH, W, achseH);
+  const tl = spaltenZeit(scroll), tr = spaltenZeit(scroll + spalten);
+  if (tl != null && tr != null && tr > tl) {
+    const proPx = (tr - tl) / W;
+    const schritte = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
+    const st = schritte.find((s) => s / proPx >= 70 * dpr) || 10;
+    ctx.fillStyle = "#374151"; ctx.strokeStyle = "rgba(255,255,255,.25)";
+    ctx.font = `${12 * dpr}px -apple-system,sans-serif`; ctx.textAlign = "center";
+    for (let t = Math.ceil(tl / st) * st; t <= tr; t += st) {
+      const c = zeitZuSpalte(t); if (c == null) continue;
+      const x = (c - scroll) * z;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, bildH); ctx.stroke();
+      ctx.fillRect(x - 0.5 * dpr, bildH, 1 * dpr, 6 * dpr);
+      ctx.fillText(t.toFixed(st < 0.1 ? 2 : st < 1 ? 1 : 0).replace(".", ","), x, bildH + 19 * dpr);
+    }
+  }
+
+  // Marker der zugeordneten Zeiten
+  if (lauf) lauf.zeiten.forEach((m, i) => {
+    if (!m) return;
+    const x = (m.c - scroll) * z; if (x < -50 || x > W + 50) return;
+    ctx.strokeStyle = BAHNFARBEN[i]; ctx.lineWidth = 3 * dpr;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, bildH); ctx.stroke();
+    const b = lauf.bahnen[i];
+    const txt = (i + 1) + " " + (b ? (b.gast || nameKurz(schueler(b.sid))) : "") + " " + fmt(m.t);
+    ctx.font = `bold ${13 * dpr}px -apple-system,sans-serif`; ctx.textAlign = "left";
+    const tw = ctx.measureText(txt).width + 10 * dpr, y = (8 + i * 22) * dpr;
+    ctx.fillStyle = BAHNFARBEN[i]; ctx.fillRect(x + 3 * dpr, y, tw, 19 * dpr);
+    ctx.fillStyle = "#fff"; ctx.fillText(txt, x + 8 * dpr, y + 14 * dpr);
+  });
+
+  // Cursor
+  if (zustand === "auswertung") {
+    const x = (cursor - scroll) * z;
+    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2 * dpr;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, bildH); ctx.stroke();
+    // Griff zum Ziehen
+    const gw = 44 * dpr, gh = 30 * dpr, gy = bildH - gh - 8 * dpr;
+    ctx.fillStyle = "#facc15"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - gw / 2, gy, gw, gh, 8 * dpr); else ctx.rect(x - gw / 2, gy, gw, gh);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#111"; ctx.font = `bold ${16 * dpr}px -apple-system,sans-serif`; ctx.textAlign = "center";
+    ctx.fillText("◀ ▶", x, gy + 20 * dpr);
+  }
+
+  // Übersicht
+  const OW = ov.width, OH = ov.height;
+  octx.fillStyle = "#e5e7eb"; octx.fillRect(0, 0, OW, OH);
+  if (a.n > 1) {
+    const grenze = starkeGrenze(a);
+    let vorher = false;
+    for (let x = 0; x < OW; x++) {
+      const i0 = Math.floor(x / OW * a.n), i1 = Math.max(i0 + 1, Math.floor((x + 1) / OW * a.n));
+      let m = 0; for (let i = i0; i < i1 && i < a.n; i++) m = Math.max(m, a.aktiv[i]);
+      const stark = m >= grenze;
+      if (m > 0.01) { const h = Math.min(1, m * 3) * OH; octx.fillStyle = stark ? "#f97316" : "#312e91"; octx.fillRect(x, OH - h, 1, h); }
+      if (stark && !vorher) {   // Beginn eines Einlaufs: kleines Dreieck oben
+        octx.fillStyle = "#dc2626"; octx.beginPath();
+        octx.moveTo(x - 5 * dpr, 0); octx.lineTo(x + 5 * dpr, 0); octx.lineTo(x, 8 * dpr); octx.fill();
+      }
+      vorher = stark;
+    }
+    octx.strokeStyle = "#facc15"; octx.lineWidth = 2 * dpr;
+    octx.strokeRect(scroll / a.n * OW, 1, Math.max(4, spalten / a.n * OW), OH - 2);
+  }
+  if (zustand === "auswertung") zuordnenTexte();
+}
+function zuordnenTexte() {
+  // nur die Zeit im Kalibrier-Knopf aktualisieren
+  if (lauf && lauf.kalib) { const zt = document.querySelector("#zuordnen .zt"); if (zt) zt.textContent = fmtS(cursorZeit()); }
+}
+
+/* ---------- Bedienung Fotofinish ---------- */
+const zeiger = new Map(); let gestik = null;
+cv.addEventListener("pointerdown", (e) => {
+  cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 1) {
+    gestik = { art: "tipp", x0: e.clientX, scroll0: scroll };
+    if (zustand === "auswertung" && aufnahme) {
+      const r = cv.getBoundingClientRect(); const cx = r.left + (cursor - scroll) * zoom;
+      if (Math.abs(e.clientX - cx) < 30) gestik.art = "cursor";   // Linie bzw. Griff gefasst
+    }
+  }
+  if (zeiger.size === 2) { const p = [...zeiger.values()]; gestik = { art: "zoom", d0: Math.abs(p[0].x - p[1].x) || 1, zoom0: zoom, mitte: (p[0].x + p[1].x) / 2 }; }
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!zeiger.has(e.pointerId) || !gestik) return;
+  zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (gestik.art === "zoom" && zeiger.size === 2) {
+    const p = [...zeiger.values()]; const d = Math.abs(p[0].x - p[1].x) || 1;
+    const r = cv.getBoundingClientRect(); const mx = gestik.mitte - r.left;
+    const anker = scroll + mx / zoom;
+    zoom = Math.max(0.25, Math.min(24, gestik.zoom0 * d / gestik.d0));
+    scroll = anker - mx / zoom; zeichneBald(); return;
+  }
+  if (gestik.art === "cursor") {
+    const r = cv.getBoundingClientRect(); const x = e.clientX - r.left;
+    if (x < 30) scroll -= 2 / zoom * 4; else if (x > r.width - 30) scroll += 2 / zoom * 4;   // am Rand mitscrollen
+    cursor = Math.max(0, Math.min(aufnahme.n - 1, scroll + x / zoom)); zeichneBald(); return;
+  }
+  const dx = e.clientX - gestik.x0;
+  if (gestik.art === "tipp" && Math.abs(dx) > 8) gestik.art = "schieben";
+  if (gestik.art === "schieben") { scroll = gestik.scroll0 - dx / zoom; zeichneBald(); }
+});
+const zeigerEnde = (e) => {
+  if (!zeiger.has(e.pointerId)) return;
+  zeiger.delete(e.pointerId);
+  if (gestik && gestik.art === "tipp" && zustand === "auswertung") {
+    const r = cv.getBoundingClientRect();
+    cursor = Math.max(0, Math.min(aufnahme.n - 1, scroll + (e.clientX - r.left) / zoom));
+    zeichneBald();
+  }
+  if (zeiger.size === 0) gestik = null;
+};
+cv.addEventListener("pointerup", zeigerEnde);
+cv.addEventListener("pointercancel", (e) => { zeiger.delete(e.pointerId); gestik = null; });
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (e.ctrlKey) { zoomUm(e.deltaY < 0 ? 1.15 : 1 / 1.15); return; }
+  scroll += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / zoom; zeichneBald();
+}, { passive: false });
+ov.addEventListener("pointerdown", (e) => {
+  if (!aufnahme) return;
+  const r = ov.getBoundingClientRect();
+  scroll = (e.clientX - r.left) / r.width * aufnahme.n - sichtbareSpalten() / 2; zeichneBald();
+});
+function zoomUm(f) {
+  const mitte = zustand === "auswertung" ? cursor : scroll + sichtbareSpalten() / 2;
+  const pos = (mitte - scroll) * zoom;
+  zoom = Math.max(0.25, Math.min(24, zoom * f));
+  scroll = mitte - pos / zoom; zeichneBald();
+}
+$("zoomEin").onclick = () => zoomUm(1.5);
+$("zoomAus").onclick = () => zoomUm(1 / 1.5);
+function bildSchritt(d) {
+  if (!aufnahme || zustand !== "auswertung") return;
+  cursor = Math.max(0, Math.min(aufnahme.n - 1, Math.round(cursor) + d));
+  const sp = sichtbareSpalten();
+  if (cursor < scroll || cursor > scroll + sp) scroll = cursor - sp / 2;
+  zeichneBald();
+}
+$("bildLinks").onclick = () => bildSchritt(-1);
+$("bildRechts").onclick = () => bildSchritt(1);
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input,select,textarea")) return;
+  if (e.key === "ArrowLeft") bildSchritt(-1);
+  if (e.key === "ArrowRight") bildSchritt(1);
+  if (e.key === "+") zoomUm(1.5);
+  if (e.key === "-") zoomUm(1 / 1.5);
+});
+
+/* =========================================================
+   KLASSEN & IMPORT
+   ========================================================= */
+let klasseAktiv = null;
+function klassenZeichnen() {
+  const namen = Object.keys(daten.klassen).sort(sortDe);
+  $("klassenListe").innerHTML = namen.length ? `<table>${namen.map((k) =>
+    `<tr class="klick" data-k="${esc(k)}"><td><b>${esc(k)}</b></td><td>${daten.klassen[k].length} Schüler</td><td>${daten.ergebnisse.filter((r) => r.klasse === k).length} Zeiten</td></tr>`).join("")}</table>`
+    : `<p class="leise">Noch keine Klasse. Liste importieren oder neue Klasse anlegen.</p>`;
+  $("klassenListe").querySelectorAll("tr").forEach((tr) => tr.onclick = () => { klasseAktiv = tr.dataset.k; klasseDetail(); });
+  klasseDetail();
+}
+function klasseDetail() {
+  const box = $("klassenDetail");
+  if (!klasseAktiv || !daten.klassen[klasseAktiv]) { box.innerHTML = `<p class="leise">Klasse auswählen.</p>`; return; }
+  const liste = [...daten.klassen[klasseAktiv]].sort(sortSchueler);
+  box.innerHTML = `
+    <div class="reihe" style="justify-content:space-between"><h2 style="margin:0">${esc(klasseAktiv)}</h2>
+      <div class="reihe"><button class="knopf hell klein" id="kUmbenennen">Umbenennen</button><button class="knopf rot klein" id="kLoeschen">Klasse löschen</button></div></div>
+    <div class="reihe" style="margin:12px 0">
+      <input type="text" id="nNn" placeholder="Nachname" style="flex:1"><input type="text" id="nVn" placeholder="Vorname" style="flex:1">
+      <select id="nG"><option value="">–</option><option value="m">m</option><option value="w">w</option><option value="d">d</option></select>
+      <button class="knopf klein" id="nPlus">+ hinzufügen</button></div>
+    <table><tr><th>Name</th><th>Vorname</th><th>G</th><th>Zeiten</th><th></th></tr>
+    ${liste.map((s) => `<tr><td>${esc(s.nn)}</td><td>${esc(s.vn)}</td><td>${esc(s.g)}</td><td>${daten.ergebnisse.filter((r) => r.sid === s.id).length}</td>
+      <td><button class="knopf hell klein" data-del="${s.id}">entfernen</button></td></tr>`).join("")}</table>`;
+  $("nPlus").onclick = () => {
+    const nn = $("nNn").value.trim(), vn = $("nVn").value.trim(); if (!nn && !vn) return;
+    daten.klassen[klasseAktiv].push({ id: uid(), nn, vn, g: $("nG").value }); speichern(); klassenZeichnen();
+  };
+  box.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => {
+    const s = schueler(b.dataset.del);
+    if (!confirm(`${s.vn} ${s.nn} entfernen? Gespeicherte Zeiten werden ebenfalls gelöscht.`)) return;
+    daten.klassen[klasseAktiv] = daten.klassen[klasseAktiv].filter((x) => x.id !== b.dataset.del);
+    daten.ergebnisse = daten.ergebnisse.filter((r) => r.sid !== b.dataset.del); speichern(); klassenZeichnen();
+  });
+  $("kLoeschen").onclick = () => {
+    if (!confirm(`Klasse ${klasseAktiv} mit allen Zeiten löschen?`)) return;
+    const ids = new Set(daten.klassen[klasseAktiv].map((s) => s.id));
+    daten.ergebnisse = daten.ergebnisse.filter((r) => !ids.has(r.sid));
+    delete daten.klassen[klasseAktiv]; klasseAktiv = null; speichern(); klassenZeichnen();
+  };
+  $("kUmbenennen").onclick = () => {
+    const n = (prompt("Neuer Name der Klasse:", klasseAktiv) || "").trim(); if (!n || n === klasseAktiv) return;
+    if (daten.klassen[n]) { melden("Diese Klasse gibt es schon."); return; }
+    daten.klassen[n] = daten.klassen[klasseAktiv]; delete daten.klassen[klasseAktiv];
+    if (klassenIds[klasseAktiv]) { klassenIds[n] = klassenIds[klasseAktiv]; delete klassenIds[klasseAktiv]; }
+    daten.ergebnisse.forEach((r) => { if (r.klasse === klasseAktiv) r.klasse = n; });
+    if (daten.e.klasse === klasseAktiv) daten.e.klasse = n;
+    klasseAktiv = n; speichern(); klassenZeichnen();
+  };
+}
+$("neueKlasse").onclick = () => {
+  const n = (prompt("Name der Klasse (z. B. 7a):") || "").trim(); if (!n) return;
+  if (!daten.klassen[n]) daten.klassen[n] = [];
+  klasseAktiv = n; speichern(); klassenZeichnen();
+};
+
+$("importDatei").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    const zeilen = /\.xlsx$/i.test(f.name) ? await xlsxZeilen(buf) : csvZeilen(textDekodieren(buf));
+    const r = listeUebernehmen(zeilen);
+    melden(`${r.neu} neu, ${r.da} schon vorhanden – ${r.klassen.join(", ")}`);
+    klasseAktiv = r.klassen[0] || klasseAktiv; klassenZeichnen();
+  } catch (err) { console.error(err); melden("Import fehlgeschlagen: " + err.message); }
+};
+function textDekodieren(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf).replace(/^﻿/, ""); }
+  catch (e) { return new TextDecoder("windows-1252").decode(buf); }
+}
+function csvZeilen(text) {
+  const erste = text.split(/\r?\n/)[0] || "";
+  const zaehl = (c) => erste.split(c).length - 1;
+  const trenn = ["\t", ";", ","].sort((a, b) => zaehl(b) - zaehl(a))[0];
+  const zeilen = []; let zeile = [], feld = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) { if (c === '"') { if (text[i + 1] === '"') { feld += '"'; i++; } else inQ = false; } else feld += c; }
+    else if (c === '"' && feld === "") inQ = true;
+    else if (c === trenn) { zeile.push(feld); feld = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; zeile.push(feld); zeilen.push(zeile); zeile = []; feld = ""; }
+    else feld += c;
+  }
+  if (feld !== "" || zeile.length) { zeile.push(feld); zeilen.push(zeile); }
+  return zeilen.filter((z) => z.some((x) => x.trim() !== ""));
+}
+// Tabellenzeilen (mit oder ohne Kopfzeile) -> [{nn, vn, k, g}]
+function zeilenAuswerten(zeilen, ersatzKlasse, fragen) {
+  if (!zeilen.length) throw new Error("keine Daten gefunden");
+  const kopf = zeilen[0].map((h) => String(h).trim().toLowerCase().replace(/[^a-zäöüß]/g, ""));
+  const finde = (...n) => kopf.findIndex((h) => n.includes(h));
+  let iNn = finde("langname", "nachname", "name", "familienname"), iVn = finde("vorname", "vornamen", "rufname"),
+      iK = finde("klasse", "klassen", "class"), iG = finde("geschlecht", "g", "sex");
+  let start = 1;
+  if (iNn < 0 && iVn < 0) {   // ohne Kopfzeile: Reihenfolge wie WebUntis – Langname, Vorname, Klasse, Geschlecht
+    iNn = 0; iVn = 1; start = 0;
+    if (zeilen[0].length > 2) iK = 2;
+    if (zeilen[0].length > 3 && /^[mwdf]$/i.test(String(zeilen[0][3]).trim())) iG = 3;
+  }
+  if (iK < 0 && !ersatzKlasse) {
+    if (!fragen) throw new Error("keine Klassenspalte – bitte Klassenname eintragen");
+    ersatzKlasse = (prompt("Die Liste enthält keine Klassenspalte. Name der Klasse:", klasseAktiv || "") || "").trim();
+    if (!ersatzKlasse) throw new Error("keine Klasse angegeben");
+  }
+  const sauber = (t) => String(t || "").replace(/#/g, "").replace(/\s+/g, " ").trim();
+  const ergebnis = [];
+  for (const z of zeilen.slice(start)) {
+    const nn = sauber(z[iNn]), vn = iVn >= 0 ? sauber(z[iVn]) : "";
+    if (!nn && !vn) continue;
+    let g = iG >= 0 ? sauber(z[iG]).toLowerCase() : ""; g = g.startsWith("m") ? "m" : g.startsWith("w") || g.startsWith("f") ? "w" : g.startsWith("d") ? "d" : "";
+    ergebnis.push({ nn, vn, k: (iK >= 0 && sauber(z[iK])) || ersatzKlasse || "ohne Klasse", g });
+  }
+  return ergebnis;
+}
+function eintraegeUebernehmen(eintraege) {
+  let neu = 0, da = 0; const kl = new Set();
+  for (const { nn, vn, k, g } of eintraege) {
+    if (!daten.klassen[k]) daten.klassen[k] = [];
+    kl.add(k);
+    const vorh = daten.klassen[k].find((s) => s.nn.toLowerCase() === nn.toLowerCase() && s.vn.toLowerCase() === vn.toLowerCase());
+    if (vorh) { if (g && !vorh.g) vorh.g = g; da++; }
+    else { daten.klassen[k].push({ id: uid(), nn, vn, g }); neu++; }
+  }
+  speichern();
+  return { neu, da, klassen: [...kl].sort(sortDe) };
+}
+const listeUebernehmen = (zeilen) => eintraegeUebernehmen(zeilenAuswerten(zeilen, null, true));
+
+// Eingefügter Text (z. B. aus der WebUntis-Anzeige kopiert)
+function textAuswerten(text, klasseVorgabe) {
+  text = text.replace(/\r/g, "");
+  if (/[;\t]/.test(text)) {
+    // Kopfzeile ggf. mitten im Text? Nur Zeilen mit Trennzeichen verwenden
+    const zeilen = csvZeilen(text.split("\n").filter((l) => /[;\t]/.test(l)).join("\n")).map((z) => z.map((x) => x.trim()));
+    return zeilenAuswerten(zeilen, klasseVorgabe, false);
+  }
+  // Nur Leerzeichen: Langname = erstes Wort, dann Vornamen bis zur Klasse (z. B. 10R1, 7a), danach m/w/d
+  const istKlasse = (t) => (klasseVorgabe && t.toLowerCase() === klasseVorgabe.toLowerCase()) || /^\d{1,2}[A-Za-z]{0,3}\d{0,2}$/.test(t);
+  const erg = [];
+  text.split("\n").map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    if (/langname|vorname/i.test(l)) return;
+    const w = l.split(/\s+/);
+    let ki = w.findIndex((t, i) => i >= 1 && istKlasse(t));
+    let rest = ki >= 0 ? w.slice(1, ki) : w.slice(1);
+    let g = "";
+    const nach = ki >= 0 ? w[ki + 1] : rest[rest.length - 1];
+    if (nach && /^[mwdf]$/i.test(nach)) { g = nach.toLowerCase() === "f" ? "w" : nach.toLowerCase(); if (ki < 0) rest = rest.slice(0, -1); }
+    const nn = w[0].replace(/#/g, ""), vn = rest.join(" ").replace(/#/g, "").trim();
+    erg.push({ nn, vn, k: ki >= 0 ? w[ki] : klasseVorgabe || "ohne Klasse", g });
+  });
+  if (!erg.length) throw new Error("keine Namen gefunden");
+  return erg;
+}
+$("textImport").onclick = () => { $("textBox").hidden = false; $("textEingabe").focus(); };
+$("textAbbrechen").onclick = () => { $("textBox").hidden = true; };
+function textVorschau() {
+  const box = $("textVorschau"); $("textUebernehmen").disabled = true;
+  const t = $("textEingabe").value.trim(); if (!t) { box.innerHTML = ""; return; }
+  try {
+    const e = textAuswerten(t, $("textKlasse").value.trim());
+    box.innerHTML = `<p class="leise">${e.length} Schüler erkannt – bitte prüfen. Falls ein Doppelname falsch getrennt ist, im Text ein ; zwischen Nachname und Vorname setzen.</p>
+      <div style="max-height:260px;overflow:auto"><table><tr><th>Nachname</th><th>Vorname(n)</th><th>Klasse</th><th>G</th></tr>
+      ${e.map((x) => `<tr><td>${esc(x.nn)}</td><td>${esc(x.vn)}</td><td>${esc(x.k)}</td><td>${esc(x.g)}</td></tr>`).join("")}</table></div>`;
+    $("textUebernehmen").disabled = false;
+  } catch (err) { box.innerHTML = `<p class="hinweisleiste">${esc(err.message)}</p>`; }
+}
+$("textEingabe").addEventListener("input", textVorschau);
+$("textKlasse").addEventListener("input", textVorschau);
+$("textUebernehmen").onclick = () => {
+  try {
+    const r = eintraegeUebernehmen(textAuswerten($("textEingabe").value.trim(), $("textKlasse").value.trim()));
+    melden(`${r.neu} neu, ${r.da} schon vorhanden – ${r.klassen.join(", ")}`);
+    $("textEingabe").value = ""; $("textVorschau").innerHTML = ""; $("textBox").hidden = true;
+    klasseAktiv = r.klassen[0] || klasseAktiv; klassenZeichnen();
+  } catch (err) { melden("Übernehmen fehlgeschlagen: " + err.message); }
+};
+// Kleiner .xlsx-Leser ohne Fremdbibliothek (erstes Tabellenblatt)
+async function xlsxZeilen(buf) {
+  if (typeof DecompressionStream === "undefined") throw new Error("Excel-Import braucht ein aktuelles iPadOS – bitte als CSV speichern");
+  const dv = new DataView(buf);
+  let e = buf.byteLength - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("keine gültige Excel-Datei");
+  const anz = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const dateien = {}; const td = new TextDecoder();
+  for (let k = 0; k < anz; k++) {
+    const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
+          xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    dateien[td.decode(new Uint8Array(buf, p + 46, nl))] = { meth, csz, off }; p += 46 + nl + xl + cl;
+  }
+  const lies = async (name) => {
+    const f = dateien[name]; if (!f) return null;
+    const lnl = dv.getUint16(f.off + 26, true), lxl = dv.getUint16(f.off + 28, true);
+    const roh = new Uint8Array(buf, f.off + 30 + lnl + lxl, f.csz);
+    if (f.meth === 0) return td.decode(roh);
+    return await new Response(new Blob([roh]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  };
+  const xml = (t) => new DOMParser().parseFromString(t, "application/xml");
+  const ssT = await lies("xl/sharedStrings.xml");
+  const ss = ssT ? [...xml(ssT).getElementsByTagName("si")].map((si) => [...si.getElementsByTagName("t")].map((t) => t.textContent).join("")) : [];
+  const blatt = Object.keys(dateien).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))[0];
+  if (!blatt) throw new Error("kein Tabellenblatt gefunden");
+  const doc = xml(await lies(blatt));
+  const spIdx = (r) => { const m = /^[A-Z]+/.exec(r || "A"); let n = 0; for (const ch of m[0]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  return [...doc.getElementsByTagName("row")].map((row) => {
+    const z = [];
+    [...row.getElementsByTagName("c")].forEach((c) => {
+      const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
+      let w = "";
+      if (t === "s" && v) w = ss[Number(v.textContent)] || "";
+      else if (t === "inlineStr") w = [...c.getElementsByTagName("t")].map((x) => x.textContent).join("");
+      else if (v) w = v.textContent;
+      z[spIdx(c.getAttribute("r"))] = w;
+    });
+    for (let i = 0; i < z.length; i++) if (z[i] == null) z[i] = "";
+    return z;
+  }).filter((z) => z.some((x) => String(x).trim() !== ""));
+}
+
+/* =========================================================
+   AUSWERTUNG
+   ========================================================= */
+let aw = { klasse: "", strecke: 50, g: "", sid: null, modus: "einzel", auswahl: new Set(), tag: "", metrik: "zeit" };
+const SERIENFARBEN = ["#312e91", "#e11d48", "#16a34a", "#d97706", "#0891b2", "#9333ea", "#db2777", "#65a30d", "#0f766e", "#b91c1c"];
+
+/* ---------- Messgröße: Zeit (kleiner = besser) oder Tempo in km/h (größer = besser) ---------- */
+const istTempo = () => aw.metrik === "tempo" || aw.strecke === 0;
+const kmh = (strecke, zeit) => strecke / zeit * 3.6;
+const wert = (r) => istTempo() ? kmh(r.strecke, r.zeit) : r.zeit;
+const bestVon = (werte) => istTempo() ? Math.max(...werte) : Math.min(...werte);
+const besserZuerst = (a, b) => istTempo() ? b - a : a - b;
+const istBesser = (d) => istTempo() ? d > 0 : d < 0;        // d = neuer minus alter Wert
+const fmtTempo = (v) => v == null || !isFinite(v) ? "–" : v.toFixed(1).replace(".", ",");
+const fmtW = (v) => istTempo() ? fmtTempo(v) + " km/h" : fmtS(v);
+const fmtWkurz = (v) => istTempo() ? fmtTempo(v) : fmt(v);
+const einheit = () => istTempo() ? "km/h" : "s";
+const streckeText = () => aw.strecke === 0 ? "alle Strecken" : String(aw.strecke).replace(".", ",") + " m";
+
+const zeitstempel = (r) => r.ts || parseInt(r.id.slice(0, Math.max(1, r.id.length - 5)), 36) || 0;
+function ergebnisseVon(sid, tag) {
+  return daten.ergebnisse.filter((x) => x.sid === sid && (aw.strecke === 0 || x.strecke === aw.strecke) && (!tag || x.datum === tag))
+    .sort((a, b) => a.datum.localeCompare(b.datum) || zeitstempel(a) - zeitstempel(b));
+}
+// Über Tage: bester Wert je Tag
+function tageswerte(sid) {
+  const proTag = {};
+  ergebnisseVon(sid).forEach((x) => { const v = wert(x); if (proTag[x.datum] == null || besserZuerst(v, proTag[x.datum]) < 0) proTag[x.datum] = v; });
+  return Object.keys(proTag).sort().map((d) => ({ datum: d, zeit: proTag[d] }));
+}
+// Innerhalb eines Tages: jeder Lauf in Reihenfolge (1., 2., 3. Lauf)
+const laufwerte = (sid, tag) => ergebnisseVon(sid, tag).map((x, i) => ({ nr: i + 1, zeit: wert(x), datum: x.datum }));
+const verlauf = (sid) => aw.tag ? laufwerte(sid, aw.tag) : tageswerte(sid);
+function awListe() { return (daten.klassen[aw.klasse] || []).filter((s) => !aw.g || s.g === aw.g); }
+function klassenErgebnisse() {
+  const ids = new Set((daten.klassen[aw.klasse] || []).map((s) => s.id));
+  return daten.ergebnisse.filter((r) => ids.has(r.sid));
+}
+function awTage() {
+  return [...new Set(klassenErgebnisse().filter((r) => aw.strecke === 0 || r.strecke === aw.strecke).map((r) => r.datum))].sort().reverse();
+}
+function zeilenDaten(liste) {
+  return liste.map((s) => {
+    const r = ergebnisseVon(s.id, aw.tag), w = r.map(wert);
+    return { s, r, n: r.length, best: r.length ? bestVon(w) : null, erste: r.length ? w[0] : null, letzte: r.length ? w[w.length - 1] : null,
+             d: r.length > 1 ? w[w.length - 1] - w[0] : null };
+  });
+}
+
+function auswertungZeichnen() {
+  const namen = Object.keys(daten.klassen).sort(sortDe);
+  if (!aw.klasse || !daten.klassen[aw.klasse]) aw.klasse = daten.e.klasse && daten.klassen[daten.e.klasse] ? daten.e.klasse : namen[0] || "";
+  $("awKlasse").innerHTML = namen.map((k) => `<option ${k === aw.klasse ? "selected" : ""}>${esc(k)}</option>`).join("") || "<option>keine Klasse</option>";
+  streckenOptionen($("awStrecke"), aw.strecke, false);
+  $("awStrecke").insertAdjacentHTML("beforeend", `<option value="0" ${aw.strecke === 0 ? "selected" : ""}>alle Strecken (Tempo)</option>`);
+  $("awStrecke").onchange = (e) => { aw.strecke = Number(e.target.value); auswertungZeichnen(); };
+  $("awGeschlecht").innerHTML = [["", "alle"], ["m", "Jungen"], ["w", "Mädchen"]].map(([v, t]) => `<button data-g="${v}" aria-pressed="${aw.g === v}">${t}</button>`).join("");
+  $("awGeschlecht").querySelectorAll("button").forEach((b) => b.onclick = () => { aw.g = b.dataset.g; auswertungZeichnen(); });
+  $("awMetrik").innerHTML = [["zeit", "Zeit"], ["tempo", "Tempo km/h"]].map(([v, t]) =>
+    `<button data-me="${v}" aria-pressed="${(v === "tempo") === istTempo()}" ${aw.strecke === 0 && v === "zeit" ? "disabled" : ""}>${t}</button>`).join("");
+  $("awMetrik").querySelectorAll("button").forEach((b) => b.onclick = () => { aw.metrik = b.dataset.me; auswertungZeichnen(); });
+  const tage = awTage();
+  if (aw.tag && !tage.includes(aw.tag)) aw.tag = tage[0] || "";
+
+  const liste = awListe();
+  const ids = new Set(liste.map((s) => s.id));
+  [...aw.auswahl].forEach((id) => { if (!ids.has(id)) aw.auswahl.delete(id); });
+  const zeilen = zeilenDaten(liste).sort((a, b) => (a.best == null) - (b.best == null) || (a.best != null && besserZuerst(a.best, b.best)) || sortSchueler(a.s, b.s));
+
+  // Hinweis, wenn für diese Strecke nichts da ist
+  let hinweis = "";
+  if (!zeilen.some((z) => z.n) && aw.strecke !== 0) {
+    const andere = [...new Set(klassenErgebnisse().map((r) => r.strecke))].sort((a, b) => a - b);
+    if (andere.length) hinweis = `<p class="hinweisleiste">Keine Zeiten über ${streckeText()}${aw.tag ? " an diesem Tag" : ""}. Zeiten gibt es für: ${andere.map((m) => `<button class="knopf hell klein" data-hs="${m}">${m} m</button>`).join(" ")}</p>`;
+  }
+  let platz = 0;
+  const auswahlSpalte = aw.modus === "auswahl";
+  const mitStrecke = aw.strecke === 0;
+  $("awTabelle").innerHTML = hinweis + (aw.tag ? `<p class="leise" style="margin:0 0 6px">Nur ${datumDe(aw.tag)} · Entwicklung = letzter minus erster Lauf des Tages</p>` : "") +
+    (liste.length ? `<table><tr>${auswahlSpalte ? "<th>✓</th>" : ""}<th>#</th><th>Name</th><th>Läufe</th><th>${istTempo() ? "Bestes Tempo" : "Bestzeit"}</th><th>${istTempo() ? (mitStrecke ? "Strecke" : "Zeit") : "Tempo"}</th><th>Letzte</th><th>Entwicklung</th></tr>
+    ${zeilen.map((z) => {
+      const markiert = auswahlSpalte ? aw.auswahl.has(z.s.id) : z.s.id === aw.sid;
+      // Tempo-Spalte: bei Zeit-Ansicht km/h der Bestzeit, bei Tempo-Ansicht Strecke des besten Laufs
+      let neben = "";
+      if (z.best != null) {
+        const bestLauf = z.r.find((x) => wert(x) === z.best);
+        neben = istTempo() ? (bestLauf ? (mitStrecke ? bestLauf.strecke + " m" : fmtS(bestLauf.zeit)) : "") : fmtTempo(kmh(aw.strecke, z.best)) + " km/h";
+      }
+      return `<tr class="klick" data-sid="${z.s.id}" ${markiert ? 'style="background:#eef0fb"' : ""}>
+        ${auswahlSpalte ? `<td><input type="checkbox" ${aw.auswahl.has(z.s.id) ? "checked" : ""} style="width:20px;height:20px" tabindex="-1"></td>` : ""}
+        <td>${z.best != null ? ++platz : ""}</td><td>${esc(z.s.nn)}${z.s.vn ? ", " + esc(z.s.vn) : ""}</td><td>${z.n || ""}</td>
+        <td class="z">${z.best != null ? fmtW(z.best) : "–"}</td><td class="leise">${neben}</td><td class="z">${z.letzte != null ? fmtWkurz(z.letzte) : ""}</td>
+        <td class="z ${z.d == null ? "" : istBesser(z.d) ? "besser" : z.d !== 0 ? "schlechter" : ""}">${z.d == null ? "" : (z.d > 0 ? "+" : "−") + fmtWkurz(Math.abs(z.d)) + " " + einheit()}</td></tr>`;
+    }).join("")}</table>` : `<p class="leise">Keine Schüler in dieser Auswahl.</p>`);
+  $("awTabelle").querySelectorAll("[data-hs]").forEach((b) => b.onclick = () => { aw.strecke = Number(b.dataset.hs); auswertungZeichnen(); });
+  $("awTabelle").querySelectorAll("tr[data-sid]").forEach((tr) => tr.onclick = () => {
+    const id = tr.dataset.sid;
+    if (aw.modus === "auswahl") { aw.auswahl.has(id) ? aw.auswahl.delete(id) : aw.auswahl.add(id); }
+    else { aw.sid = id; if (aw.modus === "klasse") aw.modus = "einzel"; }
+    auswertungZeichnen();
+  });
+  detailZeichnen(tage);
+}
+$("awKlasse").onchange = (e) => { aw.klasse = e.target.value; aw.sid = null; aw.auswahl.clear(); auswertungZeichnen(); };
+
+function detailZeichnen(tage) {
+  const box = $("awDetail");
+  const kopf = `<div class="chips" style="margin-bottom:8px">${[["einzel", "Einzel"], ["auswahl", "Auswahl"], ["klasse", "Klasse"]]
+      .map(([v, t]) => `<button data-m="${v}" aria-pressed="${aw.modus === v}">${t}</button>`).join("")}</div>
+    <div class="reihe" style="margin-bottom:12px">
+      <div class="chips"><button data-z="" aria-pressed="${!aw.tag}">Über alle Tage</button><button data-z="tag" aria-pressed="${!!aw.tag}">Ein Tag</button></div>
+      ${aw.tag ? `<select id="awTag">${tage.map((d) => `<option value="${d}" ${d === aw.tag ? "selected" : ""}>${datumDe(d)}</option>`).join("")}</select>` : ""}
+    </div>`;
+  let inhalt = "";
+  if (aw.modus === "einzel") inhalt = einzelInhalt();
+  if (aw.modus === "auswahl") inhalt = auswahlInhalt();
+  if (aw.modus === "klasse") inhalt = klassenInhalt();
+  box.innerHTML = kopf + inhalt;
+  box.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { aw.modus = b.dataset.m; auswertungZeichnen(); });
+  box.querySelectorAll("[data-z]").forEach((b) => b.onclick = () => {
+    if (b.dataset.z && !tage.length) { melden("Noch keine Läufe für diese Auswahl."); return; }
+    aw.tag = b.dataset.z ? (aw.tag || tage[0]) : ""; auswertungZeichnen();
+  });
+  const ts = $("awTag"); if (ts) ts.onchange = () => { aw.tag = ts.value; auswertungZeichnen(); };
+  box.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => {
+    if (!confirm("Diese Zeit löschen?")) return;
+    daten.ergebnisse = daten.ergebnisse.filter((x) => x.id !== b.dataset.rm); speichern(); auswertungZeichnen();
+  });
+  box.querySelectorAll("[data-ed]").forEach((b) => b.onclick = () => {
+    const x = daten.ergebnisse.find((y) => y.id === b.dataset.ed);
+    const n = parseFloat((prompt("Zeit in Sekunden:", fmt(x.zeit)) || "").replace(",", "."));
+    if (!(n > 0)) return; x.zeit = Math.round(n * 100) / 100; speichern(); auswertungZeichnen();
+  });
+  const alle = $("awAlle"), keine = $("awKeine");
+  if (alle) alle.onclick = () => { awListe().forEach((s) => { if (verlauf(s.id).length) aw.auswahl.add(s.id); }); auswertungZeichnen(); };
+  if (keine) keine.onclick = () => { aw.auswahl.clear(); auswertungZeichnen(); };
+}
+const zeitraumText = () => aw.tag ? `am ${datumDe(aw.tag)}` : "über alle Tage";
+const diagrammOpt = (o = {}) => Object.assign({ xLauf: !!aw.tag }, o);
+
+function einzelInhalt() {
+  const s = aw.sid && schueler(aw.sid);
+  if (!s) return `<p class="leise">Schüler in der Tabelle antippen, um den Verlauf zu sehen.</p>`;
+  const alle = daten.ergebnisse.filter((r) => r.sid === s.id);
+  const proStrecke = streckenListe().map((st) => {
+    const r = alle.filter((x) => x.strecke === st); if (!r.length) return "";
+    const b = Math.min(...r.map((x) => x.zeit));
+    return `<td>${st} m</td><td class="z">${fmtS(b)}</td><td>${fmtTempo(kmh(st, b))} km/h</td><td>${r.length}</td>`;
+  }).filter(Boolean);
+  const r = ergebnisseVon(s.id, aw.tag);
+  return `<h2>${esc(nameKurz(s) === (s.vn + " " + s.nn).trim() ? nameKurz(s) : (s.vn + " " + s.nn).trim())} <span class="leise">· ${esc(s.klasse)}</span></h2>
+    ${!aw.tag && proStrecke.length ? `<table><tr><th>Strecke</th><th>Bestzeit</th><th>Tempo</th><th>Läufe</th></tr>${proStrecke.map((x) => `<tr>${x}</tr>`).join("")}</table>` : ""}
+    <h3>${streckeText()} ${zeitraumText()}${aw.tag ? "" : " (Bestwert je Tag)"}</h3>
+    ${liniendiagramm([{ name: nameKurz(s), farbe: "#312e91", punkte: verlauf(s.id) }], diagrammOpt({ bestlinie: true }))}
+    ${r.length ? `<table><tr><th>${aw.tag ? "Lauf" : "Datum"}</th>${aw.strecke === 0 ? "<th>Strecke</th>" : ""}<th>Zeit</th><th>Tempo</th><th>Start</th><th></th></tr>${r.map((x, i) => ({ x, i })).reverse().map(({ x, i }) =>
+      `<tr><td>${aw.tag ? (i + 1) + "." : datumDe(x.datum)}</td>${aw.strecke === 0 ? `<td>${x.strecke} m</td>` : ""}<td class="z">${fmtS(x.zeit)}</td><td>${fmtTempo(kmh(x.strecke, x.zeit))} km/h</td><td>${x.start === "hand" ? "Hand" : "Knall"}</td>
+       <td style="white-space:nowrap"><button class="knopf hell klein" data-ed="${x.id}">ändern</button> <button class="knopf hell klein" data-rm="${x.id}">löschen</button></td></tr>`).join("")}</table>` : ""}`;
+}
+
+function auswahlInhalt() {
+  const ids = [...aw.auswahl];
+  const kopf = `<div class="reihe" style="justify-content:space-between"><h2 style="margin:0">Vergleich ${streckeText()} ${zeitraumText()}</h2>
+    <div class="reihe"><button class="knopf hell klein" id="awAlle">alle mit Zeiten</button><button class="knopf hell klein" id="awKeine">keine</button></div></div>
+    <p class="leise">Schüler links in der Tabelle an- und abhaken. ${aw.tag ? "Jeder Lauf des Tages ist ein Punkt." : "Pro Tag zählt der beste Wert."}</p>`;
+  if (!ids.length) return kopf + `<p class="leise">Noch niemand ausgewählt.</p>`;
+  const serien = ids.map((id, i) => { const s = schueler(id); return { name: s ? nameKurz(s) : "?", farbe: SERIENFARBEN[i % SERIENFARBEN.length], punkte: verlauf(id) }; });
+  const ohne = serien.filter((x) => !x.punkte.length).map((x) => x.name);
+  return kopf + liniendiagramm(serien.filter((x) => x.punkte.length), diagrammOpt({ legende: true })) +
+    (ohne.length ? `<p class="leise">Ohne Werte ${zeitraumText()}: ${esc(ohne.join(", "))}</p>` : "");
+}
+
+// Kennzahlen und Diagramme für die Klassenansicht (auch für den PDF-Bericht)
+function klassenDaten() {
+  const liste = awListe();
+  const gruppen = {};
+  liste.forEach((s) => verlauf(s.id).forEach((p) => { const k = aw.tag ? p.nr : p.datum; (gruppen[k] = gruppen[k] || []).push(p.zeit); }));
+  const schluessel = Object.keys(gruppen).sort(aw.tag ? (a, b) => a - b : undefined);
+  const punkt = (k, extra) => Object.assign(aw.tag ? { nr: Number(k) } : { datum: k }, extra);
+  const schnitt = schluessel.map((k) => punkt(k, { zeit: gruppen[k].reduce((a, b) => a + b, 0) / gruppen[k].length }));
+  const band = schluessel.map((k) => punkt(k, { min: Math.min(...gruppen[k]), max: Math.max(...gruppen[k]) }));
+  const besten = liste.map((s) => { const p = verlauf(s.id); return p.length ? { s, best: bestVon(p.map((x) => x.zeit)) } : null; })
+    .filter(Boolean).sort((a, b) => besserZuerst(a.best, b.best));
+  const gesamt = besten.length ? besten.reduce((a, b) => a + b.best, 0) / besten.length : null;
+  const linie = schluessel.length ? liniendiagramm([{ name: aw.tag ? "Schnitt je Lauf" : "Klassenschnitt", farbe: "#312e91", punkte: schnitt }],
+    diagrammOpt({ band, legende: true, anzahl: schluessel.map((k) => gruppen[k].length) })) : "";
+  return { liste, besten, gesamt, linie, balken: besten.length ? balkendiagramm(besten, gesamt) : "" };
+}
+function klassenInhalt() {
+  const titel = `${esc(aw.klasse)}${aw.g === "m" ? " · Jungen" : aw.g === "w" ? " · Mädchen" : ""} · ${streckeText()} ${zeitraumText()}`;
+  const k = klassenDaten();
+  if (!k.besten.length) return `<h2>${titel}</h2><p class="leise">Noch keine Werte.</p>`;
+  return `<h2>${titel}</h2>
+    <p class="leise" style="margin-top:0">${k.besten.length} von ${k.liste.length} Schülern gemessen · Schnitt der Bestwerte <b>${fmtW(k.gesamt)}</b></p>
+    <h3>${aw.tag ? "Entwicklung über die Läufe des Tages" : "Entwicklung der Klasse"}</h3>${k.linie}
+    <h3>${istTempo() ? "Bestes Tempo" : "Bestzeiten"} ${zeitraumText()}</h3>${k.balken}`;
+}
+
+// Liniendiagramm: x = Datum (über Tage) oder Lauf-Nummer (ein Tag); oben = schneller
+function liniendiagramm(serien, opt = {}) {
+  const pkte = serien.flatMap((s) => s.punkte);
+  if (!pkte.length) return `<p class="leise">Noch keine Läufe für diese Auswahl.</p>`;
+  const W = 560, H = 230, L = 50, R = 14, T = 14, B = 34;
+  const zs = pkte.map((p) => p.zeit).concat(opt.band ? opt.band.flatMap((b) => [b.min, b.max]) : []);
+  let lo = Math.min(...zs), hi = Math.max(...zs); const pad = Math.max(istTempo() ? 0.5 : 0.1, (hi - lo) * 0.12); lo -= pad; hi += pad;
+  const alleP = pkte.concat(opt.band || []);
+  let X, achse;
+  if (opt.xLauf) {
+    const max = Math.max(...alleP.map((p) => p.nr));
+    X = (p) => max === 1 ? (L + W - R) / 2 : L + (W - L - R) * (p.nr - 1) / (max - 1);
+    achse = Array.from({ length: max }, (_, i) => ({ p: { nr: i + 1 }, t: (i + 1) + "." }));
+  } else {
+    const tage = [...new Set(alleP.map((p) => p.datum))].sort();
+    const ms = (d) => new Date(d + "T12:00:00").getTime();
+    const t0 = ms(tage[0]), t1 = ms(tage[tage.length - 1]);
+    X = (p) => tage.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * (ms(p.datum) - t0) / (t1 - t0);
+    achse = tage.map((d) => ({ p: { datum: d }, t: datumDe(d).slice(0, 5) }));
+  }
+  const tempo = istTempo();
+  const Y = (z) => T + (H - T - B) * (tempo ? (hi - z) : (z - lo)) / (hi - lo);   // schneller immer oben
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto" font-family="Helvetica,Arial,sans-serif" font-size="11">`;
+  for (let k = 0; k <= 4; k++) { const z = lo + (hi - lo) * k / 4, y = Y(z);
+    s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e5e7eb"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" fill="#6b7280">${tempo ? z.toFixed(1).replace(".", ",") : z.toFixed(2).replace(".", ",")}</text>`; }
+  s += `<text x="4" y="${T + 2}" fill="#6b7280" font-size="10">${einheit()}</text>`;
+  const schritt = Math.ceil(achse.length / 10);
+  achse.forEach((a, i) => { if (i % schritt === 0 || i === achse.length - 1) s += `<text x="${X(a.p)}" y="${H - 14}" text-anchor="middle" fill="#6b7280">${a.t}</text>`; });
+  if (opt.band) {
+    if (opt.band.length > 1) s += `<polygon fill="#c7d2fe" fill-opacity=".6" points="${opt.band.map((b) => X(b) + "," + Y(b.min)).concat([...opt.band].reverse().map((b) => X(b) + "," + Y(b.max))).join(" ")}"/>`;
+    opt.band.forEach((b, i) => { s += `<line x1="${X(b)}" x2="${X(b)}" y1="${Y(b.min)}" y2="${Y(b.max)}" stroke="#818cf8" stroke-width="2"/>`;
+      if (opt.anzahl) s += `<text x="${X(b)}" y="${Math.max(Y(b.max), Y(b.min)) + 13}" text-anchor="middle" fill="#6366f1" font-size="10">n=${opt.anzahl[i]}</text>`; });
+  }
+  if (opt.bestlinie) { const best = bestVon(pkte.map((p) => p.zeit)); s += `<line x1="${L}" x2="${W - R}" y1="${Y(best)}" y2="${Y(best)}" stroke="#16a34a" stroke-dasharray="4 3"/>`; }
+  serien.forEach((se) => {
+    if (se.punkte.length > 1) s += `<polyline fill="none" stroke="${se.farbe}" stroke-width="2.5" points="${se.punkte.map((p) => X(p) + "," + Y(p.zeit)).join(" ")}"/>`;
+    se.punkte.forEach((p) => { s += `<circle cx="${X(p)}" cy="${Y(p.zeit)}" r="4.5" fill="${se.farbe}"><title>${esc(se.name)} · ${opt.xLauf ? p.nr + ". Lauf" : datumDe(p.datum)} · ${fmtW(p.zeit)}</title></circle>`; });
+  });
+  s += `<text x="${L}" y="${H - 1}" fill="#9ca3af" font-size="10">${opt.xLauf ? "waagerecht: 1., 2., 3. … Lauf des Tages · " : ""}oben = schneller${opt.bestlinie ? " · grün gestrichelt = Bestwert" : ""}${opt.band ? " · Fläche = Spanne schnellster bis langsamster" : ""}</text></svg>`;
+  if (opt.legende) s += `<div class="reihe" style="gap:4px 14px;font-size:13.5px">${serien.map((se) => `<span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${se.farbe};vertical-align:-1px"></span> ${esc(se.name)}</span>`).join("")}</div>`;
+  return s;
+}
+
+// Waagerechte Balken: Bestwert je Schüler, Linie = Klassenschnitt
+function balkendiagramm(besten, schnitt) {
+  const zeile = 22, L = 140, R = 70, W = 560, H = besten.length * zeile + 20;
+  const werte = besten.map((b) => b.best);
+  const lo = Math.min(...werte), hi = Math.max(...werte), tempo = istTempo();
+  // Zeit: kürzerer Balken = schneller; Tempo: längerer Balken = schneller
+  const basis = tempo ? Math.max(0, lo * 0.85) : Math.max(0, lo * 0.9);
+  const B = (z) => (W - L - R) * (0.1 + 0.9 * (z - basis) / ((hi - basis) || 1));
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto" font-family="Helvetica,Arial,sans-serif" font-size="12">`;
+  besten.forEach((b, i) => { const y = 4 + i * zeile, w = B(b.best), gut = tempo ? b.best >= schnitt : b.best <= schnitt;
+    s += `<text x="${L - 6}" y="${y + 14}" text-anchor="end" fill="#374151">${i + 1}. ${esc(nameKurz(b.s))}</text>
+      <rect x="${L}" y="${y + 2}" width="${w}" height="${zeile - 6}" rx="3" fill="${gut ? "#16a34a" : "#6366f1"}"/>
+      <text x="${L + w + 5}" y="${y + 14}" fill="#111" font-weight="700">${fmtWkurz(b.best)}</text>`; });
+  const xs = L + B(schnitt);
+  s += `<line x1="${xs}" x2="${xs}" y1="0" y2="${H - 14}" stroke="#d97706" stroke-dasharray="4 3" stroke-width="2"/>
+    <text x="${xs}" y="${H - 2}" text-anchor="middle" fill="#d97706" font-size="11">Schnitt ${fmtWkurz(schnitt)} ${einheit()}</text></svg>
+    <p class="leise" style="margin:4px 0 0">${tempo ? "längerer Balken = schneller" : "kürzerer Balken = schneller"} · grün = besser als der Schnitt</p>`;
+  return s;
+}
+
+/* =========================================================
+   PDF-BERICHT
+   ========================================================= */
+async function jsPdfLaden() {
+  if (window.jspdf) return window.jspdf.jsPDF;
+  await new Promise((ok, fehl) => {
+    const sc = document.createElement("script"); sc.src = "lib/jspdf.umd.min.js";
+    sc.onload = ok; sc.onerror = () => fehl(new Error("PDF-Baustein (lib/jspdf.umd.min.js) nicht gefunden"));
+    document.head.appendChild(sc);
+  });
+  return window.jspdf.jsPDF;
+}
+async function svgZuBild(html) {
+  const m = /<svg[\s\S]*?<\/svg>/.exec(html); if (!m) return null;
+  const svg = m[0].replace(/<title>[\s\S]*?<\/title>/g, "");
+  const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(svg); const w = Number(vb[1]), h = Number(vb[2]);
+  const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await new Promise((ok, fehl) => { img.onload = ok; img.onerror = () => fehl(new Error("Diagramm konnte nicht gezeichnet werden")); });
+  const c = document.createElement("canvas"); c.width = w * 2.5; c.height = h * 2.5;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return { data: c.toDataURL("image/png"), w, h };
+}
+const dateiTeil = (t) => String(t).normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^A-Za-z0-9.-]+/g, "-").replace(/^-+|-+$/g, "");
+const SORTIERUNGEN = { liste: "Klassenliste", best: "Bestzeit", entw: "Entwicklung" };
+
+async function pdfBericht() {
+  if (!aw.klasse || !daten.klassen[aw.klasse]) { melden("Erst eine Klasse wählen."); return; }
+  const sort = $("pdfSort").value;
+  let jsPDF;
+  try { jsPDF = await jsPdfLaden(); } catch (e) { melden(e.message); return; }
+  melden("PDF wird erstellt …");
+  const merk = { strecke: aw.strecke, metrik: aw.metrik };
+  // Strecken: gewählte oder alle mit Werten
+  const strecken = aw.strecke === 0
+    ? [...new Set(klassenErgebnisse().filter((r) => !aw.tag || r.datum === aw.tag).map((r) => r.strecke))].sort((a, b) => a - b)
+    : [aw.strecke];
+  const gText = aw.g === "m" ? "Jungen" : aw.g === "w" ? "Mädchen" : "";
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const RAND = 15, BREITE = 210 - 2 * RAND, UNTEN = 282;
+  let y = 0, seite = 0;
+  const neueSeite = () => {
+    if (seite++) doc.addPage();
+    doc.setFillColor(42, 44, 142); doc.rect(0, 0, 210, 14, "F");
+    doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+    doc.text("KGS Schwarmstedt · Sprint-Zeitmessung", RAND, 9);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+    doc.text(`${aw.klasse} · ${aw.tag ? "Tagesbericht " + datumDe(aw.tag) : "Gesamtbericht"}`, 210 - RAND, 9, { align: "right" });
+    doc.setTextColor(30); y = 22;
+  };
+  const platz = (h) => { if (y + h > UNTEN) neueSeite(); };
+  neueSeite();
+
+  try {
+    for (const st of strecken) {
+      aw.strecke = st; aw.metrik = "zeit";
+      const liste = awListe();
+      const zeilen = zeilenDaten(liste);
+      // persönliche Bestzeit vor diesem Tag (nur Tagesbericht)
+      const vorher = (sid) => {
+        const r = daten.ergebnisse.filter((x) => x.sid === sid && x.strecke === st && aw.tag && x.datum < aw.tag);
+        return r.length ? Math.min(...r.map((x) => x.zeit)) : null;
+      };
+      if (sort === "liste") zeilen.sort((a, b) => sortSchueler(a.s, b.s));
+      if (sort === "best") zeilen.sort((a, b) => (a.best == null) - (b.best == null) || (a.best ?? 0) - (b.best ?? 0) || sortSchueler(a.s, b.s));
+      if (sort === "entw") zeilen.sort((a, b) => (a.d == null) - (b.d == null) || (a.d ?? 0) - (b.d ?? 0) || sortSchueler(a.s, b.s));
+      const gemessen = zeilen.filter((z) => z.n);
+      const rangfolge = [...gemessen].sort((a, b) => a.best - b.best);
+      const rang = new Map(rangfolge.map((z, i) => [z.s.id, i + 1]));
+
+      // Überschrift
+      platz(40);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(49, 46, 145);
+      doc.text(`${aw.klasse}${gText ? " · " + gText : ""} · ${String(st).replace(".", ",")} m`, RAND, y); y += 7;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(90);
+      const laeufe = gemessen.reduce((a, z) => a + z.n, 0);
+      const schnitt = gemessen.length ? gemessen.reduce((a, z) => a + z.best, 0) / gemessen.length : null;
+      doc.text(`${aw.tag ? "Datum: " + datumDe(aw.tag) : "Zeitraum: alle Messtage"} · ${gemessen.length} von ${liste.length} gemessen · ${laeufe} Läufe · ` +
+        (gemessen.length ? `schnellste ${fmtS(rangfolge[0].best)} (${nameKurz(rangfolge[0].s)}) · Schnitt ${fmtS(schnitt)} / ${fmtTempo(kmh(st, schnitt))} km/h` : "keine Zeiten"), RAND, y, { maxWidth: BREITE });
+      y += 5; doc.text(`Sortierung: ${SORTIERUNGEN[sort]} · Zeiten auf Hundertstel aufgerundet · Tempo = Strecke / Zeit`, RAND, y); y += 7;
+
+      // Tabelle
+      const spalten = aw.tag
+        ? [["Rang", 12], ["Name", 44], ["Läufe des Tages (in Reihenfolge)", 54], ["Best", 16], ["km/h", 14], ["Entw.", 16], ["PB vorher", 24]]
+        : [["Rang", 12], ["Name", 48], ["Läufe", 13], ["Erste", 18], ["Letzte", 18], ["Best", 18], ["km/h", 15], ["Entw.", 18]];
+      const kopfzeile = () => {
+        doc.setFillColor(230, 232, 251); doc.rect(RAND, y - 4.2, BREITE, 6, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(49, 46, 145);
+        let x = RAND + 1; spalten.forEach(([t, w]) => { doc.text(t, x, y); x += w; }); y += 6;
+        doc.setFont("helvetica", "normal"); doc.setTextColor(30);
+      };
+      platz(14); kopfzeile();
+      zeilen.forEach((z, i) => {
+        if (y + 6 > UNTEN) { neueSeite(); kopfzeile(); }
+        if (i % 2) { doc.setFillColor(246, 247, 251); doc.rect(RAND, y - 4.2, BREITE, 6, "F"); }
+        doc.setFontSize(9);
+        const name = (z.s.nn + (z.s.vn ? ", " + z.s.vn : "")).slice(0, 28);
+        const entw = z.d == null ? "" : (z.d > 0 ? "+" : "-") + fmt(Math.abs(z.d));   // PDF-Standardschrift kennt kein „−“
+        let zellen;
+        if (aw.tag) {
+          const pb = vorher(z.s.id);
+          const neu = z.best != null && (pb == null || z.best < pb);
+          zellen = [rang.get(z.s.id) || "", name, z.r.map((x) => fmt(x.zeit)).join("  ") || "–",
+            z.best != null ? fmt(z.best) : "–", z.best != null ? fmtTempo(kmh(st, z.best)) : "", entw,
+            pb != null ? fmt(pb) + (neu && z.best != null ? "  neue PB" : "") : (z.best != null ? "erste Messung" : "")];
+        } else {
+          zellen = [rang.get(z.s.id) || "", name, z.n || "", z.erste != null ? fmt(z.erste) : "", z.letzte != null ? fmt(z.letzte) : "",
+            z.best != null ? fmt(z.best) : "–", z.best != null ? fmtTempo(kmh(st, z.best)) : "", entw];
+        }
+        let x = RAND + 1;
+        zellen.forEach((t, k) => {
+          const w = spalten[k][1];
+          if (spalten[k][0] === "Entw." && z.d) doc.setTextColor(z.d < 0 ? 22 : 220, z.d < 0 ? 163 : 38, z.d < 0 ? 74 : 38);
+          if (spalten[k][0] === "Best") doc.setFont("helvetica", "bold");
+          doc.text(String(t), x, y, { maxWidth: w - 1.5 });
+          doc.setTextColor(30); doc.setFont("helvetica", "normal"); x += w;
+        });
+        y += 6;
+      });
+      y += 4;
+
+      // Diagramme
+      if (gemessen.length) {
+        const k = klassenDaten();
+        for (const [titel, html] of [[aw.tag ? "Klassenschnitt je Lauf des Tages" : "Entwicklung der Klasse (Bestwert je Tag)", k.linie], ["Bestzeiten", k.balken]]) {
+          const bild = await svgZuBild(html); if (!bild) continue;
+          const bw = BREITE, bh = bw * bild.h / bild.w;
+          platz(bh + 8);
+          doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(49, 46, 145); doc.text(titel, RAND, y); y += 2;
+          doc.addImage(bild.data, "PNG", RAND, y, bw, bh); y += bh + 6;
+        }
+      }
+      y += 4;
+    }
+  } finally { aw.strecke = merk.strecke; aw.metrik = merk.metrik; }
+
+  // Fußzeile mit Seitenzahlen
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140);
+    doc.text(`erstellt ${new Date().toLocaleString("de-DE")} · Seite ${i}/${n}`, 210 - RAND, 292, { align: "right" });
+  }
+  const name = ["Sprint", aw.tag || "gesamt", dateiTeil(aw.klasse), strecken.length === 1 ? String(strecken[0]).replace(".", ",") + "m" : "alle-Strecken",
+                gText ? dateiTeil(gText) : "", "nach-" + dateiTeil(SORTIERUNGEN[sort])].filter(Boolean).join("_") + ".pdf";
+  doc.save(name);
+  melden("Gespeichert: " + name);
+}
+
+/* ---------- Export / Sicherung ---------- */
+function herunterladen(name, inhalt, typ) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+$("pdfBericht").onclick = () => pdfBericht().catch((e) => { console.error(e); melden("PDF fehlgeschlagen: " + e.message); });
+$("exportCsv").onclick = () => {
+  const z = [["Klasse", "Nachname", "Vorname", "Geschlecht", "Strecke (m)", "Datum", "Zeit (s)", "Tempo (km/h)", "Tempo (m/s)", "Start"]];
+  [...daten.ergebnisse].sort((a, b) => a.klasse.localeCompare(b.klasse) || a.datum.localeCompare(b.datum)).forEach((r) => {
+    const s = schueler(r.sid) || {};
+    z.push([r.klasse, s.nn || "", s.vn || "", s.g || "", r.strecke, datumDe(r.datum), fmt(r.zeit), fmtTempo(r.strecke / r.zeit * 3.6), (r.strecke / r.zeit).toFixed(2).replace(".", ","), r.start === "hand" ? "Hand" : "Knall"]);
+  });
+  herunterladen(`sprintzeiten_${heute()}.csv`, "﻿" + z.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv");
+};
+$("sicherungExport").onclick = () => herunterladen(`sprint-sicherung_${heute()}.json`, JSON.stringify({ format: "kgs-sprint", version: 1, daten }, null, 1), "application/json");
+$("sicherungImport").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); const d = j.daten || j;
+    if (!d.klassen || !d.ergebnisse) throw new Error("keine Sicherung dieses Werkzeugs");
+    if (!confirm("Sicherung laden? Die aktuellen Daten auf diesem Gerät werden ersetzt.")) return;
+    daten = normalisieren(d); await speichern(); melden("Sicherung geladen"); auswertungZeichnen();
+  } catch (err) { melden("Laden fehlgeschlagen: " + err.message); }
+};
+
+/* =========================================================
+   EINSTELLUNGEN
+   ========================================================= */
+const EFELDER = { eTemp: "temp", eVersatz: "versatz", eSchwelle: "schwelle", eImpuls: "impuls", eAutoStopp: "autoStopp", eOffset: "offset" };
+function einstellungenZeigen() {
+  for (const id in EFELDER) $(id).value = daten.e[EFELDER[id]];
+  const c = schallGeschw();
+  $("eSchallText").innerHTML = `Schallgeschwindigkeit bei ${daten.e.temp} °C: <b>${c.toFixed(1).replace(".", ",")} m/s</b>. Korrektur: ` +
+    streckenListe().map((s) => `${s} m → ${(schallZeit(s) * 1000).toFixed(0)} ms`).join(" · ") +
+    (daten.e.autoStopp ? "" : `<br>Vorschlag Auto-Stopp: ${autoStoppVorschlag(daten.e.strecke)} s für ${daten.e.strecke} m.`);
+  const eig = (daten.e.strecken || []);
+  $("eStrecken").innerHTML = "Eigene Strecken: " + (eig.length ? eig.map((m) => `<button class="knopf hell klein" data-weg="${m}" title="entfernen">${m} m ✕</button>`).join(" ") : "keine") +
+    ` <button class="knopf hell klein" id="eStreckeNeu">+ hinzufügen</button>`;
+  $("eStrecken").querySelectorAll("[data-weg]").forEach((b) => b.onclick = () => {
+    daten.e.strecken = eig.filter((m) => m !== Number(b.dataset.weg)); speichern(); einstellungenZeigen(); laufPanelZeichnen();
+  });
+  $("eStreckeNeu").onclick = () => { if (eigeneStrecke()) { einstellungenZeigen(); laufPanelZeichnen(); } };
+}
+for (const id in EFELDER) $(id).addEventListener("change", (e) => {
+  const v = Number(e.target.value); if (!isFinite(v)) return;
+  daten.e[EFELDER[id]] = v; speichern(); einstellungenZeigen(); schwelleZeigen(); schwelleSenden();
+});
+$("kalibStart").onclick = () => {
+  kalibModus = true;
+  document.querySelector('#reiter button[data-v="messen"]').click();
+  if (zustand === "bereit") setzeZustand("bereit");
+  melden(videoStrom ? "Kalibrierlauf: scharf schalten und Klappe auf der Ziellinie schlagen" : "Erst Kamera & Mikrofon starten");
+};
+$("allesLoeschen").onclick = () => {
+  if (!confirm("Wirklich ALLE Klassen und Zeiten auf diesem Gerät löschen?")) return;
+  if (!confirm("Sicher? Das lässt sich nicht rückgängig machen.")) return;
+  daten = normalisieren({}); speichern(); melden("Alle Daten gelöscht"); einstellungenZeigen();
+};
+
+/* ---------- Vollbild ---------- */
+function vollbildAktiv() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+$("vollbild").onclick = async () => {
+  const an = !document.body.classList.contains("vollbild");
+  const el = document.documentElement;
+  try {
+    if (an) { if (el.requestFullscreen) await el.requestFullscreen(); else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen(); }
+    else if (vollbildAktiv()) { if (document.exitFullscreen) await document.exitFullscreen(); else if (document.webkitExitFullscreen) document.webkitExitFullscreen(); }
+  } catch (e) {}   // ohne Vollbild-Unterstützung bleibt die kompakte Ansicht
+  vollbildSetzen(an);
+};
+function vollbildSetzen(an) {
+  document.body.classList.toggle("vollbild", an);
+  $("vollbild").textContent = an ? "✕ Vollbild" : "⛶ Vollbild";
+  setTimeout(() => { groesseAnpassen(); zeichneBald(); }, 120);
+}
+["fullscreenchange", "webkitfullscreenchange"].forEach((ev) => document.addEventListener(ev, () => {
+  if (!vollbildAktiv() && document.body.classList.contains("vollbild") && vollbildWarAktiv) vollbildSetzen(false);
+  vollbildWarAktiv = vollbildAktiv();
+}));
+let vollbildWarAktiv = false;
+
+/* ---------- Start ---------- */
+document.body.classList.add("mess");
+(async () => {
+  try { daten = await datenLaden(); } catch (e) { console.error(e); melden("Daten konnten nicht geladen werden"); }
+  if (!streckenListe().includes(daten.e.strecke)) daten.e.strecke = 50;
+  schwelleZeigen();
+  laufPanelZeichnen();
+  buehneZeigen();
+})();
+/* ================= Offline: eigener Speicher im Tool-Ordner (sw.js) ================= */
+let offlineOk = false, offlineInfo = null;
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  (async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js').catch(() => navigator.serviceWorker.ready);
+      const frage = () => {
+        const w = reg.active || reg.waiting || reg.installing; if (!w) { setTimeout(frage, 1500); return; }
+        const ch = new MessageChannel();
+        ch.port1.onmessage = (e) => { offlineInfo = e.data || {}; offlineOk = !!offlineInfo.ok; { const o = document.getElementById('offl'); o.textContent = offlineOk ? 'offline bereit ✓' : `Offline-Speicher lädt ${offlineInfo.n || 0}/${offlineInfo.total || '…'}`; o.style.color = offlineOk ? '#1f9d55' : '#e07b00'; o.style.fontWeight = '700'; }; if (!offlineOk) setTimeout(frage, 2000); };
+        w.postMessage('status', [ch.port2]);
+      };
+      frage();
+    } catch (e) {}
+  })();
+}
+</script>
+<footer style="text-align:center;font-size:12px;margin-top:16px"><a href="/impressum/" style="color:#cfd3ff">Impressum</a> · <a href="/datenschutz/" style="color:#cfd3ff">Datenschutz</a></footer>
+</body>
+</html>
