@@ -41,8 +41,9 @@ Angemeldet (`Lehrkram.angemeldet()`) arbeitet das Tool mit dem Konto, sonst wie 
   Neue Gruppe / neues Mitglied über `lerngruppeAnlegen` / `mitgliederHinzufuegen` (nur Alias + Geschlecht).
   Umbenennen, Löschen, Archivieren nur unter `/konto/`. Bei schwachem Netz: zuletzt geladene Gruppen (Kopie `sprintmessung-gruppen.<nutzer>`).
 - **Ergebnisse** = `Lehrkram.speicher('sprintmessung')`, Art `ergebnisse`, id = Lerngruppen-ID,
-  `daten = { ergebnisse: [{ id, sid = mitglied.id, strecke, zeit, datum, ts, start, lauf }] }`.
-  Konflikt: `zusammenfuehren` vereinigt beide Fassungen nach Lauf-`id` (gelöschte Zeiten können dabei zurückkommen).
+  `daten = { ergebnisse: [{ id, sid = mitglied.id, strecke, zeit, datum, ts, start, lauf }], geloescht: [{ id, am }] }`.
+  `geloescht: [{ id, am }]` merkt gelöschte Zeiten (90 Tage). Konflikt: `zusammenfuehren` vereinigt beide Fassungen nach `id`
+  und beide `geloescht`-Listen; gelöschte Zeiten bleiben gelöscht.
 - **Import** (WebUntis/Excel/Text) im Konto: Namen werden zu Alias „Vorname N.“ gekürzt (Rückfrage vorher).
 - **Übernahme beim ersten Anmelden:** Box unter „Gruppen“ listet die lokalen Klassen; Aliasnamen vorbelegt und änderbar.
   Je Klasse `lerngruppeAnlegen` + Ergebnisse auf die neuen `mitglied.id` umschlüsseln + `speichern`.

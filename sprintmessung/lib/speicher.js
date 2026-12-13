@@ -94,14 +94,24 @@ window.SprintKonto = (function () {
   const GRUPPEN = () => "sprintmessung-gruppen." + ((L().lehrkraft.get() || {}).id || "");
   const UEBERNAHME = () => "sprintmessung-uebernahme." + ((L().lehrkraft.get() || {}).id || "");
 
-  // Konflikt zweier Geräte: beide Fassungen vereinigen (Läufe nach id), lokale gewinnt bei gleicher id
+  // Gelöschte Zeiten werden im Eintrag gemerkt (geloescht: [{id, am}]), damit sie beim Zusammenführen
+  // nicht wiederkommen. Merker älter als 90 Tage fallen weg.
+  const GELOESCHT_TAGE = 90;
+  function geloeschtKuerzen(liste) {
+    const grenze = new Date(Date.now() - GELOESCHT_TAGE * 864e5).toISOString().slice(0, 10), m = new Map();
+    (liste || []).forEach((g) => { if (g && g.id && (g.am || "") >= grenze) { const alt = m.get(g.id); if (!alt || alt.am < g.am) m.set(g.id, g); } });
+    return [...m.values()];
+  }
+  // Konflikt zweier Geräte: beide Fassungen vereinigen (Zeiten nach id, lokale gewinnt bei gleicher id),
+  // gelöschte Zeiten beider Seiten bleiben gelöscht
   async function zusammenfuehren(art, id, lokal, server) {
     if (art !== "ergebnisse") return lokal;
     if (nachAenderung) setTimeout(() => nachAenderung(art, id), 0);   // Anzeige mit der vereinigten Fassung auffrischen
-    const m = new Map();
+    const geloescht = geloeschtKuerzen([...((server && server.geloescht) || []), ...((lokal && lokal.geloescht) || [])]);
+    const weg = new Set(geloescht.map((g) => g.id)), m = new Map();
     ((server && server.ergebnisse) || []).forEach((r) => m.set(r.id, r));
     ((lokal && lokal.ergebnisse) || []).forEach((r) => m.set(r.id, r));
-    return { ergebnisse: [...m.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)) };
+    return { ergebnisse: [...m.values()].filter((r) => !weg.has(r.id)).sort((a, b) => (a.ts || 0) - (b.ts || 0)), geloescht };
   }
 
   return {
@@ -141,6 +151,8 @@ window.SprintKonto = (function () {
       return bereiche;
     },
     abmelden() { L().abmelden(); },
+    geloeschtKuerzen,
+    zusammenfuehren,
     // Merker: welche lokalen Klassen schon übernommen bzw. abgelehnt wurden (je Konto, nur auf dem Gerät)
     uebernahme() { try { return JSON.parse(localStorage.getItem(UEBERNAHME()) || "{}"); } catch (e) { return {}; } },
     uebernahmeMerken(m) { try { localStorage.setItem(UEBERNAHME(), JSON.stringify(m)); } catch (e) {} }

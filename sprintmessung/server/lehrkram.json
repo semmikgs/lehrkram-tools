@@ -7,5 +7,5 @@
   ],
   "sql": [],
   "speicher": true,
-  "hinweis": "Speichert jetzt im lehrkram-Konto (Lehrkram.speicher, Art ergebnisse je Lerngruppe) und nutzt die Lerngruppen aus /konto/; keine eigene Datenbank, ohne Anmeldung weiter lokal."
+  "hinweis": "Gelöschte Zeiten werden im Konto-Eintrag gemerkt, damit sie beim Abgleich zweier Geräte nicht wiederkommen; keine Datenbank-Änderung."
 }

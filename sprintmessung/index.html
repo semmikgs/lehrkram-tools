@@ -410,6 +410,7 @@ function normalisieren(d) {
 let konto = false;            // true = angemeldet, Daten im lehrkram-Konto
 let gruppenInfo = {};         // Anzeigename -> { id, bereich, archiv }
 let kontoGespeichert = {};    // Lerngruppen-ID -> JSON des zuletzt gespeicherten Stands
+let kontoGeloescht = {};      // Lerngruppen-ID -> [{id, am}] gelöschte Zeiten (damit sie beim Abgleich nicht wiederkommen)
 const kontoSp = () => SprintKonto.sp();
 
 async function datenLaden() {
@@ -435,7 +436,7 @@ async function lokalLaden() {
 const BEREICH_NAME = { schule: "Schule", handball: "Handball" };
 async function kontoLaden() {
   const d = { klassen: {}, ergebnisse: [], e: SprintSpeicher.einstellungenLaden() };
-  gruppenInfo = {}; kontoGespeichert = {};
+  gruppenInfo = {}; kontoGespeichert = {}; kontoGeloescht = {};
   const gruppen = await SprintKonto.gruppen();
   for (const g of gruppen) {
     let n = g.name;
@@ -449,7 +450,8 @@ async function kontoLaden() {
     const x = await kontoSp().laden("ergebnisse", e.id); if (!x) continue;
     let n = nameVon(e.id);
     if (!n) { n = (e.titel || "Gruppe") + " (archiviert)"; gruppenInfo[n] = { id: e.id, archiv: true }; }
-    kontoGespeichert[e.id] = JSON.stringify({ ergebnisse: x.ergebnisse || [] });
+    kontoGeloescht[e.id] = SprintKonto.geloeschtKuerzen(x.geloescht);
+    kontoGespeichert[e.id] = JSON.stringify({ ergebnisse: x.ergebnisse || [], geloescht: kontoGeloescht[e.id] });
     d.ergebnisse.push(...(x.ergebnisse || []).map((r) => Object.assign({}, r, { klasse: n })));
   }
   return normalisieren(d);
@@ -467,7 +469,13 @@ async function kontoSpeichern() {
   for (const n of Object.keys(gruppenInfo)) {
     const id = gruppenInfo[n].id;
     const rs = daten.ergebnisse.filter((r) => r.klasse === n).map((r) => { const x = Object.assign({}, r); delete x.klasse; return x; });
-    const j = JSON.stringify({ ergebnisse: rs });
+    // Zeiten, die seit dem letzten Speichern verschwunden sind, als gelöscht merken
+    if (kontoGespeichert[id]) {
+      const jetzt = new Set(rs.map((r) => r.id)), am = heute();
+      const weg = (JSON.parse(kontoGespeichert[id]).ergebnisse || []).filter((r) => !jetzt.has(r.id)).map((r) => ({ id: r.id, am }));
+      if (weg.length) kontoGeloescht[id] = SprintKonto.geloeschtKuerzen([...(kontoGeloescht[id] || []), ...weg]);
+    }
+    const j = JSON.stringify({ ergebnisse: rs, geloescht: kontoGeloescht[id] || [] });
     if (kontoGespeichert[id] === j || (!rs.length && kontoGespeichert[id] === undefined)) continue;
     await kontoSp().speichern("ergebnisse", id, JSON.parse(j), { titel: n });
     kontoGespeichert[id] = j;
