@@ -1,0 +1,7 @@
+{
+  "name": "trainerwerk",
+  "adresse": "/handball/trainerwerk/",
+  "welten": ["handball"],
+  "sql": ["server/setup.sql"],
+  "hinweis": "Neu: Tabelle tw_dokument (ein JSON-Dokument je Trainer und Schlüssel, nur eigene sichtbar) mit den Funktionen tw_laden, tw_speichern, tw_liste, tw_loeschen; Schreiben nur mit Freigabe (kern.hat_freigabe)."
+}

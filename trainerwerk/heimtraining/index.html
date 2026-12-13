@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Heimtraining</title>
+<link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e2e0d8;--red:#c8102e;--ball:#ffd166;
+--c1:#1d9e75;--c1l:#e1f5ee;--c1d:#085041;
+--c2:#d85a30;--c2l:#faece7;--c2d:#712b13;
+--c3:#7f77dd;--c3l:#eeedfe;--c3d:#3c3489;
+--c4:#378add;--c4l:#e6f1fb;--c4d:#0c447c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--red);color:#fff;padding:18px 16px 14px;padding-top:calc(18px + env(safe-area-inset-top))}
+header h1{margin:0;font-size:21px;font-weight:600}
+header p{margin:4px 0 10px;font-size:13px;opacity:.9}
+.prog{height:8px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+.progtxt{font-size:12px;margin-top:5px;opacity:.9}
+main{max-width:900px;margin:0 auto;padding:12px}
+.ex{margin:14px 0 22px}
+.exhead{display:flex;align-items:center;justify-content:space-between;margin:0 4px 8px}
+.exhead h2{margin:0;font-size:17px}
+.exhead small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.badge{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--line);color:var(--muted);white-space:nowrap}
+.badge.got{color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;position:relative;display:flex;flex-direction:column}
+.card .top{padding:7px 10px;display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.card .dots{letter-spacing:2px;font-size:11px}
+.card .body{padding:6px 10px 10px;flex:1;display:flex;flex-direction:column}
+.card h3{margin:0;font-size:14px}
+.card .stage{font-size:11px;color:var(--muted);margin-bottom:4px}
+.card svg{width:100%;height:auto;background:#faf9f6;border-radius:8px}
+.card .short{font-size:12px;margin:6px 0 4px;line-height:1.35;flex:1}
+.card .vals{font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px}
+.card.locked{opacity:.5}
+.card.locked::after{content:"🔒";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;background:rgba(255,255,255,.35)}
+.card.done .top::after{content:"✓";font-size:14px}
+.chip{display:inline-block;font-size:11px;padding:2px 7px;border-radius:10px;background:var(--bg);color:var(--muted);margin:2px 4px 0 0}
+.hint{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;line-height:1.45}
+footer{text-align:center;padding:20px;font-size:12px;color:var(--muted)}
+footer button{background:none;border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:8px;font-size:12px}
+/* Detail */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.ov.show{display:flex}
+.sheet{background:#fff;width:100%;max-width:520px;max-height:88vh;max-height:88dvh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:620px){.ov{align-items:center}.sheet{border-radius:18px}}
+.sheet .top{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.sheet .close{background:none;border:0;font-size:24px;line-height:1;color:inherit;padding:0 4px}
+.sheet .in{padding:12px 16px}
+.sheet h3{margin:0 0 2px;font-size:20px}
+.sheet svg{width:100%;height:auto;background:#faf9f6;border-radius:12px;margin:8px 0}
+.sheet ol{padding-left:20px;margin:8px 0;line-height:1.5;font-size:15px}
+.goal{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.btns{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:0;background:#fff;padding:10px 0 calc(6px + env(safe-area-inset-bottom))}
+.btn{flex:1;padding:13px;border-radius:12px;border:0;font-size:15px;font-weight:600;color:#fff}
+.btn.sec{background:var(--bg);color:var(--ink)}
+.legend{font-size:13px;margin:8px 0;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;line-height:1.5}
+/* Signal */
+#sig{position:fixed;inset:0;background:#111;color:#fff;display:none;flex-direction:column;z-index:20;padding-top:env(safe-area-inset-top)}
+#sig.show{display:flex}
+#sigbar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:15px}
+#sigbar button{background:#333;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:14px}
+#sigmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background .15s}
+#sigbig{font-size:min(30vw,26vh);font-weight:700;line-height:1}
+#sigdemo{display:none;background:#fff;border-radius:18px;width:min(86vw,420px);margin-top:14px;padding:6px}
+#sigdemo svg{width:100%;height:auto;max-height:32vh}
+#siglab{font-size:24px;margin-top:10px;font-weight:600;text-align:center;padding:0 16px}
+#sigset{padding:16px;display:flex;flex-direction:column;gap:12px;align-items:center}
+#sigset .row{display:flex;gap:8px}
+#sigset .opt{background:#333;color:#fff;border:2px solid transparent;border-radius:10px;padding:10px 16px;font-size:15px}
+#sigset .opt.on{border-color:#fff}
+#sigstart{background:var(--red);color:#fff;border:0;border-radius:14px;padding:16px 40px;font-size:18px;font-weight:700}
+#sigleg{font-size:14px;color:#ccc;text-align:center;line-height:1.6;max-width:420px}
+</style>
+</head>
+<body>
+<header>
+  <a href="../" id="zumCockpit" style="color:#fff;font-size:13px;text-decoration:none;opacity:.9">← Cockpit</a> <span id="hilfe"></span>
+  <h1>Heimtraining</h1>
+  <p><span data-verein="zeile"></span> · 4 Übungen · je 4 Karten</p>
+  <div class="prog"><i id="progbar"></i></div>
+  <div class="progtxt" id="progtxt">0 von 16 Karten geschafft</div>
+</header>
+<main>
+  <div class="hint">So geht's: Fang bei Karte <b>A</b> an. Wenn du sie schaffst, tippe auf „Geschafft“, dann wird die nächste Karte frei. Alle 4 Karten einer Übung = Quartett komplett! <br>Alle Übungen sind <b>leise</b>: Ball wird nur gehalten, geführt oder gerollt. Am besten auf Teppich oder Matte.</div>
+  <div id="list"></div>
+</main>
+<footer><button id="reset">Fortschritt zurücksetzen</button></footer>
+
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+
+<div id="sig">
+  <div id="sigbar"><span id="sigtime"></span><button id="sigstop">Beenden</button></div>
+  <div id="sigmain">
+    <div id="sigset">
+      <div id="sigleg"></div>
+      <div>Dauer</div>
+      <div class="row" id="durrow">
+        <button class="opt" data-d="30">30 s</button>
+        <button class="opt on" data-d="60">1 min</button>
+        <button class="opt" data-d="120">2 min</button>
+      </div>
+      <div>Tempo</div>
+      <div class="row" id="temporow">
+        <button class="opt" data-t="slow">ruhig</button>
+        <button class="opt on" data-t="mid">mittel</button>
+        <button class="opt" data-t="fast">schnell</button>
+      </div>
+      <div class="row"><button class="opt" id="sndbtn">Ton: aus</button></div>
+      <button id="sigstart">Start</button>
+    </div>
+    <div id="sigbig"></div>
+    <div id="sigdemo"></div>
+    <div id="siglab"></div>
+  </div>
+</div>
+
+<script src="/lib/lehrkram.js"></script>
+<script src="../shared/speicher.js?v=20261213"></script>
+<script src="../shared/verein.js?v=20261213"></script>
+<script src="../shared/anleitung.js?v=20261213"></script>
+<script>
+/* Link für Spieler: ?verein=…&team=…&farbe=… bringt Vereinsname, Mannschaft und Farbe mit (ohne Konto) */
+(function () {
+  const q = new URLSearchParams(location.search), v = q.get('verein');
+  if (v) {
+    const f = (q.get('farbe') || '').replace(/[^0-9a-f]/gi, '');
+    Verein.vorschau({ name: v.slice(0, 60), mannschaft: (q.get('team') || '').slice(0, 30), farbe: f.length === 6 ? '#' + f : Verein.get().farbe });
+    document.getElementById('zumCockpit').hidden = true;
+  } else Anleitung.knopf(document.getElementById('hilfe'), 'heimtraining');
+})();
+</script>
+<script>
+/* ---------- Strichfiguren ---------- */
+const B='#1d1d1b',AR=Verein.get().farbe||'#c8102e';
+function L(a,b,w){return `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${B}" stroke-width="${w||5}" stroke-linecap="round"/>`}
+function figInner(p){
+  let s='';
+  [[p.h,p.kL,p.fL],[p.h,p.kR,p.fR],[p.s,p.eL,p.hL],[p.s,p.eR,p.hR]].forEach(c=>{if(c[1]&&c[2]){s+=L(c[0],c[1]);s+=L(c[1],c[2]);}});
+  s+=L(p.s,p.h,6);
+  s+=`<circle cx="${p.hd[0].toFixed(1)}" cy="${p.hd[1].toFixed(1)}" r="9" fill="#fff" stroke="${B}" stroke-width="4"/>`;
+  if(p.ball) s+=`<circle cx="${p.ball[0].toFixed(1)}" cy="${p.ball[1].toFixed(1)}" r="8" fill="#ffd166" stroke="#a87c00" stroke-width="2"/>`;
+  return s;
+}
+const DEFS=`<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${AR}"/></marker></defs>`;
+function arr(d){return `<path d="${d}" fill="none" stroke="${AR}" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#ah)"/>`}
+function txt(x,y,t){return `<text x="${x}" y="${y}" font-size="12" font-family="sans-serif" fill="${AR}" font-weight="600">${t}</text>`}
+const mat=`<rect x="10" y="147" width="180" height="5" rx="2" fill="#d9e7d0"/>`;
+const chair=`<path d="M30,108 L72,108 M34,108 L34,148 M70,108 L70,148 M30,108 L30,66" stroke="#8a857a" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+function svgShell(pre,post){return `<svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg">${DEFS}<line x1="5" y1="150" x2="195" y2="150" stroke="#cfccc2" stroke-width="2"/>${pre||''}<g class="fg"></g>${post||''}</svg>`}
+
+/* ---------- Animation ---------- */
+const TRANS=650;
+function mix(p,q,t){
+  const r={},ks=new Set([...Object.keys(p),...Object.keys(q)]);
+  ks.forEach(k=>{const a=p[k],b=q[k];
+    if(a&&b) r[k]=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    else r[k]=t<.5?a:b;});
+  return r;
+}
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function poseAt(frames,ms){
+  // frames: [[pose,hold],...] als Schleife
+  const segs=frames.map(f=>TRANS+(f[1]||450));
+  const tot=segs.reduce((a,b)=>a+b,0);let t=ms%tot,i=0;
+  while(t>segs[i]){t-=segs[i];i++;}
+  const cur=frames[i][0],nxt=frames[(i+1)%frames.length][0],hold=frames[i][1]||450;
+  if(t<=hold) return cur;
+  return mix(cur,nxt,ease((t-hold)/TRANS));
+}
+const ANIMS=[];
+const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{e.target._vis=e.isIntersecting}),{rootMargin:'50px'}):null;
+function mount(container,anim,always){
+  container.insertAdjacentHTML('beforeend',svgShell(anim.pre,anim.post));
+  const svg=container.lastElementChild,g=svg.querySelector('.fg');
+  const a={svg,g,frames:anim.frames,t0:performance.now(),always};
+  g.innerHTML=figInner(anim.frames[0][0]);
+  if(io&&!always){svg._vis=true;io.observe(svg);} else svg._vis=true;
+  ANIMS.push(a);return a;
+}
+let lastT=0;
+function loop(now){
+  if(now-lastT>40){lastT=now;
+    for(let i=ANIMS.length-1;i>=0;i--){const a=ANIMS[i];
+      if(!a.svg.isConnected){ANIMS.splice(i,1);continue;}
+      if(!a.svg._vis||a.frames.length<2) continue;
+      a.g.innerHTML=figInner(poseAt(a.frames,now-a.t0));}
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- Posen ---------- */
+const P=(...o)=>Object.assign({},...o);
+function hb(x,y,s){s=s||[100,45];const mx=(s[0]+x)/2,my=(s[1]+y)/2+4;return{eL:[mx-10,my],hL:[x-5,y],eR:[mx+10,my],hR:[x+5,y],ball:[x,y]}}
+const ST={hd:[100,30],s:[100,45],h:[100,90],kL:[98,119],fL:[98,148],kR:[102,119],fR:[102,148]};
+const CH={eL:[88,60],hL:[96,64],eR:[112,60],hR:[104,64],ball:[100,64]};
+const LR={kR:[114,100],fR:[106,124]};
+const LL={kL:[86,100],fL:[94,124],kR:[100,119],fR:[100,148]};
+const stand=P(ST,CH);
+// 1 Gleichgewicht
+const g_lift=P(ST,CH,LR), g_liftL=P(ST,CH,LL);
+const g_tap=P({hd:[118,50],s:[110,62],h:[100,94],kL:[100,121],fL:[100,148],kR:[84,110],fR:[72,116]},hb(128,140,[110,62]));
+const g_over=P(ST,LR,{eL:[90,34],hL:[97,14],eR:[110,34],hR:[103,14],ball:[100,8]});
+const g_preT=P(ST,{eL:[116,54],hL:[134,56],eR:[116,58],hR:[134,60],ball:[144,58]});
+const g_T={hd:[154,84],s:[140,88],h:[100,92],eL:[158,92],hL:[174,94],eR:[158,96],hR:[174,98],ball:[184,96],kL:[98,120],fL:[98,146],kR:[70,91],fR:[40,89]};
+// 2 Rumpf
+const r_lie={hd:[42,138],s:[56,141],h:[110,143],eL:[56,146],hL:[78,146],kL:[138,145],fL:[166,146]};
+const r_up={hd:[42,110],s:[56,118],h:[110,126],eL:[56,146],hL:[78,146],kL:[138,136],fL:[166,146]};
+const r_base={hd:[42,94],s:[56,102],h:[110,118],kL:[138,132],fL:[166,146]};
+const r_A=P(r_base,{eL:[60,124],hL:[64,146],eR:[48,120],hR:[40,132],ball:[40,141]});
+const r_B=P(r_base,{eR:[52,124],hR:[48,146],eL:[66,120],hL:[82,132],ball:[82,141]});
+const r_side={hd:[50,94],s:[62,104],h:[112,124],eL:[62,126],hL:[62,146],kL:[140,135],fL:[168,146]};
+const r_sUp=P(r_side,{eR:[62,80],hR:[62,58],ball:[62,50]}), r_sOver=P(r_side,{eR:[46,84],hR:[30,76],ball:[22,72]});
+// 3 Beweglichkeit
+const b_sit={hd:[112,90],s:[100,100],h:[70,142],kL:[115,143],fL:[160,143]};
+const b_sb=(x,y)=>P(b_sit,{eL:[(100+x)/2,(100+y)/2-4],hL:[x-4,y],ball:[x,y]});
+const b_lunge={hd:[110,54],s:[106,70],h:[100,112],kL:[132,118],fL:[132,148],kR:[78,140],fR:[56,146]};
+const b_L1=P(b_lunge,{eL:[110,98],hL:[114,128],eR:[118,98],hR:[122,128],ball:[118,130]});
+const b_L2=P(b_lunge,{eL:[118,98],hL:[124,130],eR:[126,98],hR:[134,130],ball:[129,132]});
+const lungeUp={hd:[100,52],s:[100,68],h:[100,112],kL:[132,118],fL:[132,148],kR:[78,140],fR:[56,146]};
+const lc=P(lungeUp,{eL:[90,82],hL:[96,86],eR:[110,82],hR:[104,86],ball:[100,86]});
+const lRight=P(lungeUp,{eL:[120,74],hL:[140,72],eR:[122,66],hR:[142,64],ball:[152,68]});
+const lLeft=P(lungeUp,{eL:[80,74],hL:[60,72],eR:[78,66],hR:[58,64],ball:[48,68]});
+const b_sq={hd:[100,76],s:[100,92],h:[100,132],kL:[70,116],fL:[80,148],kR:[130,116],fR:[120,148]};
+const b_sqb=(x,y)=>P(b_sq,hb(x,y,[100,92]));
+// 4 Beinkraft
+const k_standF=P(ST,{eL:[118,48],hL:[136,50],eR:[118,52],hR:[136,54],ball:[146,52],kR:[98,119],fR:[98,148]});
+const k_squatF={hd:[104,56],s:[98,70],h:[80,112],kL:[114,114],fL:[104,148],kR:[114,114],fR:[104,148],eL:[120,72],hL:[140,74],eR:[120,76],hR:[140,78],ball:[150,76]};
+const k_squatC=P(k_squatF,{eL:[112,84],hL:[118,78],eR:[112,88],hR:[118,82],ball:[124,78]});
+const k_tall={hd:[100,42],s:[100,56],h:[100,98],eL:[94,38],hL:[98,20],eR:[106,38],hR:[102,20],kL:[98,124],fL:[98,146],kR:[104,124],fR:[104,146],ball:[100,12]};
+const k_one={hd:[100,30],s:[100,45],h:[100,90],eL:[118,50],hL:[136,52],eR:[118,54],hR:[136,56],ball:[146,54],kL:[100,119],fL:[100,148],kR:[122,104],fR:[146,110]};
+const k_sit={hd:[98,50],s:[90,64],h:[74,104],eL:[114,68],hL:[136,70],eR:[114,72],hR:[136,74],ball:[146,72],kL:[106,110],fL:[100,148],kR:[110,100],fR:[146,98]};
+
+/* ---------- Inhalte ---------- */
+const YEL='#efb321',RED='#e24b4a',BLU='#378add',GRN='#639922';
+const EX=[
+{id:1,name:'Gleichgewicht',sub:'Koordination',col:'c1',cards:[
+ {lvl:'A',stage:'Hinführung',title:'Storch',short:'Auf einem Bein stehen, Ball vor der Brust.',
+  steps:['Stell dich gerade hin, Ball mit beiden Händen vor der Brust.','Heb ein Knie an, bis der Oberschenkel waagerecht ist.','Halte die Position ruhig, Blick nach vorn. Dann Bein wechseln.'],
+  goal:'Du stehst 20 Sekunden pro Bein, ohne abzusetzen.',vals:['20 s je Bein','1 m²'],
+  anim:{frames:[[stand,500],[g_lift,1600],[stand,500],[g_liftL,1600]]}},
+ {lvl:'B',stage:'Bewegung',title:'Storch mit Ballkreis',short:'Auf einem Bein, Ball um den Bauch herum geben.',
+  steps:['Stell dich auf ein Bein wie bei Karte A.','Gib den Ball um deinen Bauch herum – von der einen Hand in die andere.','Nach 5 Runden: andersherum. Dann Bein wechseln.'],
+  goal:'Je Bein 5 Runden in jede Richtung, ohne abzusetzen.',vals:['2×5 Runden je Bein','1 m²'],
+  anim:{frames:[[P(ST,LR,hb(128,90)),100],[P(ST,LR,hb(100,100)),100],[P(ST,LR,hb(72,90)),100],[P(ST,LR,hb(100,80)),100]]}},
+ {lvl:'C',stage:'Bewegung + Kopf',title:'Storch auf Signal',short:'Auf einem Bein stehen – die Farbe sagt dir, was du tun musst.',
+  steps:['Starte den Signal-Modus und leg das Handy vor dich.','Steh auf einem Bein, Ball vor der Brust.','GELB: Ball vor dir auf den Boden tippen · BLAU: Ball hoch über den Kopf · ROT: Bein wechseln.'],
+  goal:'1 Minute schaffen, ohne mit dem freien Fuß abzusetzen.',vals:['1–2 min','2 m²','Signal'],
+  signal:{legend:'GELB = Ball auf den Boden tippen · BLAU = Ball hoch über den Kopf · ROT = Bein wechseln',items:[
+    {c:YEL,l:'Ball auf den Boden tippen',demo:[[g_lift,500],[g_tap,500]]},
+    {c:BLU,l:'Ball hoch über den Kopf',demo:[[g_lift,500],[g_over,700]]},
+    {c:RED,l:'Bein wechseln',demo:[[g_lift,600],[g_liftL,600]]}]},
+  anim:{frames:[[g_lift,500],[g_tap,400],[g_lift,500],[g_over,600],[g_lift,500],[g_liftL,900]]}},
+ {lvl:'D',stage:'Profi',title:'Standwaage blind',short:'Standwaage mit gestrecktem Ball – Augen zu oder auf einem Kissen.',
+  steps:['Halte den Ball mit gestreckten Armen vor dir.','Kipp den Oberkörper nach vorn und streck ein Bein nach hinten, bis du aussiehst wie ein „T“.','Profi: Augen schließen ODER auf einem Kissen stehen.'],
+  goal:'15 Sekunden pro Bein ruhig halten.',vals:['15 s je Bein','2 m²'],
+  anim:{pre:`<rect x="84" y="144" width="34" height="7" rx="3" fill="#b5d4f4"/>`,post:txt(10,22,'Augen zu?'),frames:[[g_preT,600],[g_T,1800]]}}
+]},
+{id:2,name:'Rumpfkraft',sub:'Stütz',col:'c2',cards:[
+ {lvl:'A',stage:'Hinführung',title:'Unterarmstütz',short:'Auf Unterarmen und Zehen stützen, Körper gerade wie ein Brett.',
+  steps:['Leg dich auf den Bauch, Ellbogen unter den Schultern.','Heb den Körper an, nur Unterarme und Zehen berühren den Boden.','Bauch fest, Po nicht nach oben, Rücken gerade.'],
+  goal:'20 Sekunden ein gerades Brett halten.',vals:['3×20 s','Matte'],
+  anim:{pre:mat,frames:[[r_lie,600],[r_up,2200]]}},
+ {lvl:'B',stage:'Bewegung',title:'Ball-Rollen im Stütz',short:'Arme gestreckt stützen, Ball von einer Hand zur anderen rollen.',
+  steps:['Geh in den Liegestütz (Arme gestreckt).','Roll den Ball mit einer Hand rüber zur anderen Hand.','Die andere Hand rollt ihn zurück. Hüfte bleibt ruhig!'],
+  goal:'10 Mal hin und her, ohne die Knie abzulegen.',vals:['2×10','Matte'],
+  anim:{pre:mat,frames:[[r_A,350],[r_B,350]]}},
+ {lvl:'C',stage:'Bewegung + Kopf',title:'Stütz auf Signal',short:'Im Stütz rollen – der Pfeil zeigt die Richtung, die Zahl wie oft.',
+  steps:['Handy vor dich legen, Signal-Modus starten.','Geh in den Liegestütz, Ball unter dir.','PFEIL: Roll den Ball in diese Richtung · ZAHL: so oft hin und her rollen.'],
+  goal:'1 Minute im Stütz bleiben, ohne die Knie abzulegen.',vals:['1 min','Matte','Signal'],
+  signal:{legend:'PFEIL = Ball in diese Richtung rollen · ZAHL = so oft hin und her',items:[
+    {a:'←',l:'Ball nach links rollen',demo:[[r_B,600],[r_A,600]],pre:mat},
+    {a:'→',l:'Ball nach rechts rollen',demo:[[r_A,600],[r_B,600]],pre:mat},
+    {n:'2',l:'2× hin und her',demo:[[r_A,250],[r_B,250]],pre:mat},
+    {n:'3',l:'3× hin und her',demo:[[r_A,200],[r_B,200]],pre:mat}]},
+  anim:{pre:mat,frames:[[r_A,300],[r_B,300],[r_A,300],[r_B,900]]}},
+ {lvl:'D',stage:'Profi',title:'Seitstütz mit Ball',short:'Seitlich stützen, Ball in der oberen Hand über den Kopf führen.',
+  steps:['Stütz dich seitlich auf eine Hand, Füße übereinander.','Ball in der oberen Hand, Arm nach oben gestreckt.','Führ den Ball langsam über den Kopf und zurück. Hüfte bleibt oben!'],
+  goal:'8 Mal pro Seite, ohne dass die Hüfte absinkt.',vals:['8 je Seite','Matte'],
+  anim:{pre:mat,frames:[[r_sUp,500],[r_sOver,600]]}}
+]},
+{id:3,name:'Beweglichkeit',sub:'Dehnen & Mobilität',col:'c3',cards:[
+ {lvl:'A',stage:'Hinführung',title:'Ball-Fußkreis',short:'Im Sitzen mit gestreckten Beinen den Ball um die Füße rollen.',
+  steps:['Setz dich hin, Beine gestreckt und zusammen.','Beug dich nach vorn und roll den Ball um deine Füße herum.','Knie bleiben gestreckt – so weit es geht.'],
+  goal:'5 Runden in jede Richtung, Knie bleiben gerade.',vals:['2×5 Runden','Matte'],
+  anim:{pre:mat,frames:[[b_sb(150,132),100],[b_sb(162,124),100],[b_sb(176,138),100],[b_sb(164,142),100]]}},
+ {lvl:'B',stage:'Bewegung',title:'Ausfallschritt-Tunnel',short:'Großer Schritt nach vorn, Ball unter dem vorderen Bein durchgeben.',
+  steps:['Mach einen großen Schritt nach vorn, das hintere Knie geht Richtung Boden.','Gib den Ball unter dem vorderen Bein von einer Hand in die andere.','Aufstehen, mit dem anderen Bein vor.'],
+  goal:'10 Ausfallschritte (5 pro Bein) ohne Wackeln.',vals:['2×10','2 m'],
+  anim:{frames:[[stand,500],[b_L1,300],[b_L2,300],[b_L1,300]]}},
+ {lvl:'C',stage:'Bewegung + Kopf',title:'Ausfallschritt mit Drehung',short:'Rot heißt Ausfallschritt, der Pfeil sagt, wohin du dich drehst.',
+  steps:['Signal-Modus starten, Ball vor der Brust.','ROT: großer Ausfallschritt nach vorn, Ball vor der Brust (Beine abwechseln).','PFEIL: Im Ausfallschritt den Oberkörper mit gestrecktem Ball zu dieser Seite drehen.'],
+  goal:'1 Minute ohne Fehler reagieren.',vals:['1–2 min','2 m','Signal'],
+  signal:{legend:'ROT = Ausfallschritt · PFEIL = mit Ball zu dieser Seite drehen',items:[
+    {c:RED,l:'Ausfallschritt',demo:[[stand,600],[lc,700]]},
+    {a:'←',l:'zur linken Seite drehen',demo:[[lc,500],[lLeft,700]]},
+    {a:'→',l:'zur rechten Seite drehen',demo:[[lc,500],[lRight,700]]}]},
+  anim:{frames:[[stand,400],[lc,300],[lRight,500],[lc,300],[lLeft,500],[lc,300]]}},
+ {lvl:'D',stage:'Profi',title:'Tiefe Hocke',short:'Tief hocken, Ball als „8“ um die Füße führen, ohne Hände aufstehen.',
+  steps:['Geh in die tiefe Hocke, Fersen bleiben am Boden.','Führe den Ball als „8“ um deine Füße.','Am Ende aufstehen, ohne die Hände aufzustützen.'],
+  goal:'3 Achten, Fersen bleiben unten, Aufstehen ohne Hände.',vals:['3×3 Achten','1 m²'],
+  anim:{frames:[[b_sqb(64,140),150],[b_sqb(100,144),50],[b_sqb(136,140),150],[b_sqb(100,144),50],[b_sqb(64,140),150],[stand,800]]}}
+]},
+{id:4,name:'Beinkraft',sub:'Athletik',col:'c4',cards:[
+ {lvl:'A',stage:'Hinführung',title:'Kniebeuge',short:'Kniebeuge, Ball mit gestreckten Armen vor dem Körper.',
+  steps:['Füße schulterbreit, Ball mit gestreckten Armen vor dir.','Po nach hinten unten, als ob du dich auf einen Stuhl setzt.','Knie zeigen nach vorn, Rücken gerade, Fersen am Boden.'],
+  goal:'10 saubere Kniebeugen, Fersen bleiben am Boden.',vals:['2×10','1 m²'],
+  anim:{frames:[[k_standF,500],[k_squatF,500]]}},
+ {lvl:'B',stage:'Bewegung',title:'Kniebeuge mit Streckung',short:'Kniebeuge – beim Hochkommen den Ball weit über den Kopf strecken.',
+  steps:['Runter in die Kniebeuge, Ball vor der Brust.','Kraftvoll hochdrücken.','Oben ganz lang machen: Ball über den Kopf, auf die Zehenspitzen.'],
+  goal:'12 Wiederholungen, oben jedes Mal ganz gestreckt.',vals:['2×12','1 m²'],
+  anim:{frames:[[k_squatC,500],[k_tall,700]]}},
+ {lvl:'C',stage:'Bewegung + Kopf',title:'Beine auf Signal',short:'Die Farbe entscheidet: Kniebeuge, Ausfallschritt oder Strecken.',
+  steps:['Signal-Modus starten, Ball vor der Brust.','ROT: Kniebeuge · BLAU: Ausfallschritt · GRÜN: Ball hoch und auf die Zehenspitzen.','Danach immer zurück in den Stand.'],
+  goal:'1 Minute schnell und sauber reagieren.',vals:['1–2 min','2 m','Signal'],
+  signal:{legend:'ROT = Kniebeuge · BLAU = Ausfallschritt · GRÜN = Ball hoch, auf die Zehen',items:[
+    {c:RED,l:'Kniebeuge',demo:[[stand,500],[k_squatC,600]]},
+    {c:BLU,l:'Ausfallschritt',demo:[[stand,500],[lc,600]]},
+    {c:GRN,l:'Ball hoch, auf die Zehen',demo:[[stand,500],[k_tall,600]]}]},
+  anim:{frames:[[stand,300],[k_squatC,400],[stand,300],[lc,400],[stand,300],[k_tall,400]]}},
+ {lvl:'D',stage:'Profi',title:'Einbein-Stuhl',short:'Auf einem Bein langsam auf einen Stuhl setzen und wieder aufstehen.',
+  steps:['Stell dich vor einen stabilen Stuhl, Ball vor dir als Gegengewicht.','Ein Bein nach vorn gestreckt anheben.','Auf dem Standbein langsam hinsetzen und wieder aufstehen – ohne Schwung.'],
+  goal:'5 Mal pro Bein, ohne dich fallen zu lassen.',vals:['2×5 je Bein','Stuhl'],
+  anim:{pre:chair,frames:[[k_one,600],[k_sit,600]]}}
+]}];
+
+/* ---------- Speicher ---------- */
+let done={};
+done=Cloud.lokal.get('heimtraining',{})||{};
+function save(){Cloud.lokal.set('heimtraining',done);}
+const cid=(e,c)=>e.id+c.lvl;
+function unlocked(e,i){return i===0||!!done[cid(e,e.cards[i-1])]}
+const dots=i=>'●'.repeat(i+1)+'○'.repeat(3-i);
+const cv=(e,k)=>`var(--${e.col}${k||''})`;
+
+/* ---------- Übersicht ---------- */
+function render(){
+  const list=document.getElementById('list');list.innerHTML='';
+  let n=0;
+  EX.forEach(e=>{
+    const cnt=e.cards.filter(c=>done[cid(e,c)]).length;n+=cnt;
+    const sec=document.createElement('section');sec.className='ex';
+    sec.innerHTML=`<div class="exhead"><h2>${e.id} · ${e.name}<small>${e.sub}</small></h2>
+      <span class="badge ${cnt===4?'got':''}" style="${cnt===4?'background:'+cv(e):''}">${cnt===4?'★ Quartett komplett':cnt+' / 4'}</span></div>`;
+    const g=document.createElement('div');g.className='grid';
+    e.cards.forEach((c,i)=>{
+      const el=document.createElement('div');
+      const lock=!unlocked(e,i);
+      el.className='card'+(lock?' locked':'')+(done[cid(e,c)]?' done':'');
+      const dark=i===3;
+      el.innerHTML=`<div class="top" style="background:${dark?cv(e,'d'):cv(e,'l')};color:${dark?cv(e,'l'):cv(e,'d')}">
+        <span>${e.id}${c.lvl}${dark?' Profi':''}</span><span class="dots">${dots(i)}</span></div>
+        <div class="body"><h3>${c.title}</h3><div class="stage">${c.stage}</div><div class="fig"></div>
+        <div class="short">${c.short}</div>
+        <div class="vals">${c.vals.map(v=>'<span>'+v+'</span>').join('')}<span>· leise</span></div></div>`;
+      mount(el.querySelector('.fig'),c.anim);
+      el.addEventListener('click',()=>{ if(lock){toast('Erst Karte '+e.id+e.cards[i-1].lvl+' schaffen!');return;} openCard(e,i); });
+      g.appendChild(el);
+    });
+    sec.appendChild(g);list.appendChild(sec);
+  });
+  document.getElementById('progbar').style.width=(n/16*100)+'%';
+  document.getElementById('progtxt').textContent=n+' von 16 Karten geschafft';
+}
+function toast(t){
+  let d=document.getElementById('toast');
+  if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1d1d1b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;transition:opacity .3s';document.body.appendChild(d);}
+  d.textContent=t;d.style.opacity=1;clearTimeout(d._t);d._t=setTimeout(()=>d.style.opacity=0,1800);
+}
+
+/* ---------- Detail ---------- */
+const ov=document.getElementById('ov'),sheet=document.getElementById('sheet');
+function sigLegendHTML(s){
+  return s.items.map(it=>`<div style="display:flex;align-items:center;gap:10px;margin:4px 0">
+    <span style="width:34px;height:34px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;${it.c?'background:'+it.c:'background:#1d1d1b;color:#fff'}">${it.a||it.n||''}</span>
+    <span>${it.l}</span></div>`).join('');
+}
+function openCard(e,i){
+  const c=e.cards[i],dark=i===3,isDone=!!done[cid(e,c)];
+  sheet.innerHTML=`<div class="top" style="background:${dark?cv(e,'d'):cv(e,'l')};color:${dark?cv(e,'l'):cv(e,'d')}">
+    <span>${e.name} · ${e.id}${c.lvl} · ${dots(i)}</span><button class="close" id="cls" aria-label="Schließen">×</button></div>
+    <div class="in"><h3>${c.title}</h3><div class="stage" style="color:var(--muted);font-size:13px">${c.stage}</div>
+    <div class="fig" id="dfig"></div>
+    <div>${c.vals.map(v=>'<span class="chip">'+v+'</span>').join('')}<span class="chip">leise</span></div>
+    <ol>${c.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
+    <div class="goal"><b>Geschafft, wenn …</b><br>${c.goal}</div>
+    ${c.signal?'<div class="legend"><b>Signale:</b>'+sigLegendHTML(c.signal)+'</div>':''}
+    <div class="btns">
+      ${c.signal?'<button class="btn sec" id="bsig">▶ Signal-Modus</button>':''}
+      <button class="btn" id="bdone" style="background:${isDone?'#888':cv(e)}">${isDone?'↺ Nicht geschafft':'✓ Geschafft'}</button>
+    </div></div>`;
+  mount(document.getElementById('dfig'),c.anim,true);
+  ov.classList.add('show');
+  document.getElementById('cls').addEventListener('click',closeCard);
+  document.getElementById('bdone').addEventListener('click',()=>{
+    const k=cid(e,c);
+    if(done[k]){ for(let j=i;j<4;j++) delete done[cid(e,e.cards[j])]; }
+    else {
+      done[k]=true;
+      const cnt=e.cards.filter(x=>done[cid(e,x)]).length;
+      toast(cnt===4?'★ Quartett „'+e.name+'“ komplett!':(i<3?'Super! Karte '+e.id+e.cards[i+1].lvl+' ist frei.':'Geschafft!'));
+    }
+    save();render();closeCard();
+  });
+  if(c.signal) document.getElementById('bsig').addEventListener('click',()=>openSignal(c.signal,e,i));
+}
+function closeCard(){ov.classList.remove('show');sheet.innerHTML='';}
+ov.addEventListener('click',ev=>{if(ev.target===ov)closeCard()});
+
+/* ---------- Signal-Modus ---------- */
+const sig=document.getElementById('sig'),sigset=document.getElementById('sigset'),big=document.getElementById('sigbig'),lab=document.getElementById('siglab'),smain=document.getElementById('sigmain'),stime=document.getElementById('sigtime'),demo=document.getElementById('sigdemo');
+let cur=null,ctx=null,dur=60,tempo='mid',sound=false,timer=null,cdT=null,tick=null,endAt=0,last=-1,wake=null,actx=null;
+const TEMPO={slow:[4000,5500],mid:[3000,4200],fast:[2000,3000]};
+function opts(rowId,attr,cb){document.querySelectorAll('#'+rowId+' .opt').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#'+rowId+' .opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset[attr]);}))}
+opts('durrow','d',v=>dur=+v);
+opts('temporow','t',v=>tempo=v);
+document.getElementById('sndbtn').addEventListener('click',function(){sound=!sound;this.textContent='Ton: '+(sound?'an':'aus');this.classList.toggle('on',sound)});
+function openSignal(s,e,i){cur=s;ctx={e,i};closeCard();
+  document.getElementById('sigleg').innerHTML='<div style="text-align:left;display:inline-block">'+sigLegendHTML(s)+'</div>';
+  sigset.style.display='flex';big.textContent='';lab.textContent='';demo.style.display='none';demo.innerHTML='';smain.style.background='';stime.textContent='Signal-Modus';sig.classList.add('show');}
+function beep(){if(!sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.12);}catch(e){}}
+function show(it){
+  smain.style.background=it.c||'#111';
+  big.textContent=it.a||it.n||'';
+  lab.textContent=it.l;
+  demo.innerHTML='';demo.style.display='block';
+  mount(demo,{frames:it.demo,pre:it.pre},true);
+  beep(); if(navigator.vibrate) navigator.vibrate(60);
+}
+function next(){
+  let k;do{k=Math.floor(Math.random()*cur.items.length)}while(cur.items.length>1&&k===last);last=k;
+  show(cur.items[k]);
+  const [a,b]=TEMPO[tempo];timer=setTimeout(next,a+Math.random()*(b-a));
+}
+async function start(){
+  sigset.style.display='none';
+  if(sound){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
+  try{if('wakeLock' in navigator) wake=await navigator.wakeLock.request('screen')}catch(e){}
+  let c=3;big.textContent=c;lab.textContent='Mach dich bereit …';
+  cdT=setInterval(()=>{c--; if(c>0){big.textContent=c;return;} clearInterval(cdT);
+    endAt=Date.now()+dur*1000;last=-1;next();
+    tick=setInterval(()=>{const r=Math.max(0,Math.ceil((endAt-Date.now())/1000));stime.textContent='noch '+r+' s';if(r<=0)finish();},250);
+  },1000);
+}
+function stopAll(){clearTimeout(timer);clearInterval(cdT);clearInterval(tick);try{wake&&wake.release()}catch(e){}wake=null}
+function finish(){stopAll();smain.style.background='#1d9e75';big.textContent='✓';
+  let msg='Fertig! Gut gemacht.';
+  if(ctx){const e=ctx.e,i=ctx.i,k=cid(e,e.cards[i]);
+    if(!done[k]){done[k]=true;save();render();}
+    const cnt=e.cards.filter(x=>done[cid(e,x)]).length;
+    msg='Karte '+k+' geschafft!'+(cnt===4?' ★ Quartett komplett!':(i<3?' Karte '+e.id+e.cards[i+1].lvl+' ist frei.':''));}
+  lab.textContent=msg;demo.style.display='none';demo.innerHTML='';stime.textContent='';}
+document.getElementById('sigstart').addEventListener('click',start);
+document.getElementById('sigstop').addEventListener('click',()=>{stopAll();demo.innerHTML='';sig.classList.remove('show')});
+
+document.getElementById('reset').addEventListener('click',()=>{if(confirm('Wirklich alle Karten zurücksetzen?')){done={};save();render();}});
+render();
+</script>
+
+<footer style="text-align:center;font-size:12px;opacity:.7;padding:10px 0 24px"><a href="/impressum/" style="color:inherit">Impressum</a> · <a href="/datenschutz/" style="color:inherit">Datenschutz</a></footer>
+</body>
+</html>

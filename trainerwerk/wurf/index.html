@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
+<title>Wurfmessung · trainerwerk</title>
+<style>
+:root{--red:#d0152b;--red2:#ff3347;--silver:#c9ced6;--panel:#16181dee;--line:#2b2f37;--muted:#8b919b;--ok:#3ecf7a;--gold:#ffd166}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
+#vid{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#ov{position:fixed;inset:0;width:100%;height:100%}
+#top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(#000d,#0000);font-size:17px;pointer-events:none;z-index:3}
+#status{font-weight:700;padding:6px 12px;border-radius:8px;background:#333;white-space:nowrap}
+#status.ready{background:#1a7f37}#status.track{background:#b8860b}#status.show{background:#1f4fa8}#status.fail{background:#a32}
+#fps{opacity:.6;font-size:14px;white-space:nowrap}
+.btn{pointer-events:auto;font:inherit;font-size:17px;background:#000a;border:1px solid #fff5;color:#fff;border-radius:10px;padding:8px 13px;text-decoration:none;white-space:nowrap}
+.btn.on{background:var(--red);border-color:var(--red2)}
+.btn.pri{background:var(--red);border-color:var(--red2);font-weight:700}
+#who{font-weight:700;border-color:var(--red2);max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+#recent{position:fixed;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:230px;z-index:2;display:flex;flex-direction:column;gap:5px}
+#recent .r{display:flex;justify-content:space-between;gap:8px;background:#000b;border:1px solid #fff2;border-radius:9px;padding:6px 10px;font-size:16px}
+#recent .r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#recent .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#recent .r.nn span{opacity:.5;font-style:italic}
+#recent .h{font-size:12px;opacity:.6;text-transform:uppercase;letter-spacing:1px;padding-left:4px}
+#result{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;background:#000d;border-radius:24px;padding:12px 44px;display:none;z-index:4;border:2px solid var(--red)}
+#rWho{font-size:24px;font-weight:600;opacity:.85}
+#big{font-size:min(19vw,160px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#bigU{font-size:40px;font-weight:600;opacity:.8}
+#small{font-size:28px;opacity:.85;margin-top:4px}
+#info{font-size:14px;opacity:.5;margin-top:2px}
+#place{font-size:34px;font-weight:800;color:var(--gold);min-height:0;margin-top:4px}
+#msg{font-size:24px;display:none;padding:6px}
+#hs{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,90vw);background:var(--panel);border:2px solid var(--red);border-radius:20px;padding:18px 22px;z-index:4;display:none}
+#hs h2{margin:0 0 10px;font-size:24px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#hs .seg{display:flex;gap:6px}#hs .seg button{font-size:14px;padding:6px 10px}
+#hs .row{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);font-size:22px}
+#hs .row .pl{font-weight:800;text-align:center}
+#hs .row b{font-variant-numeric:tabular-nums}
+#hs .row.me{background:#d0152b44;border-radius:10px}
+#hs .row.p1 .pl{color:var(--gold)}#hs .row.p2 .pl{color:var(--silver)}#hs .row.p3 .pl{color:#d79a5b}
+#hs .empty{opacity:.6;padding:10px 0}
+.sheet{position:fixed;inset:0;background:#000a;z-index:8;display:none;align-items:center;justify-content:center}
+.sheet.open{display:flex}
+.sheetIn{background:#16181d;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:18px;padding:18px;width:min(760px,94vw);max-height:86vh;overflow:auto;box-sizing:border-box}
+.sheetIn h3{margin:0 0 10px;font-size:22px}
+.sub{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:18px;background:#1f2228;color:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center}
+.chip .nr{background:var(--red);border-radius:7px;min-width:26px;padding:1px 5px;text-align:center;font-weight:700;font-size:15px}
+.chip.on{border-color:var(--red2);box-shadow:0 0 0 2px var(--red2)}
+.srow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.srow input{flex:1;min-width:160px;font-size:18px;padding:10px;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
+.cb{width:28px!important;height:28px}
+#sketch .sheetIn{width:min(900px,96vw)}
+#sketch svg{width:100%;height:auto;background:#0d0e11;border-radius:12px}
+#sketch ul{margin:10px 0 0;padding-left:20px;line-height:1.5;font-size:16px}
+@media print{body *{visibility:hidden}#sketch,#sketch *{visibility:visible}#sketch{position:absolute;inset:0;background:#fff}#sketch .noprint{display:none}#sketch .sheetIn{background:#fff;color:#000;border:0;max-height:none;width:100%}}
+.btn.danger{border-color:#a32;color:#ff8a8a}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);box-sizing:border-box;background:#141414f5;padding:20px;padding-top:max(20px,env(safe-area-inset-top));overflow:auto;transform:translateX(100%);transition:transform .2s;font-size:17px;z-index:7}
+#panel.open{transform:none}
+#panel h2{margin:0 0 12px;font-size:22px}
+#panel h4{margin:18px 0 4px;color:var(--red2);font-size:14px;text-transform:uppercase;letter-spacing:1px}
+#panel label{display:flex;justify-content:space-between;align-items:center;margin:9px 0;gap:10px}
+#panel input,#panel select{font-size:18px;width:110px;padding:6px;border-radius:8px;border:1px solid #555;background:#222;color:#fff}
+#panel .full{display:block;width:100%;margin:8px 0;text-align:center}
+#panel .hint{font-size:14px;opacity:.65;margin:6px 0 12px;line-height:1.4}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0d0e11;z-index:6;text-align:center;padding:20px}
+#start img{height:90px;border-radius:50%}
+#start .go{font-size:28px;padding:18px 40px;border-radius:16px;border:0;background:var(--red);color:#fff;font-weight:700}
+#err{color:#f88;max-width:600px}
+#fbar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:8px;justify-content:center;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d);overflow-x:auto}
+.fb{display:flex;flex:none;border:1px solid #fff4;border-radius:12px;background:#000a;overflow:hidden}
+.fb button{font:inherit;font-size:16px;color:#fff;background:none;border:0;padding:9px 12px;white-space:nowrap}
+.fb .o{border-left:1px solid #fff4;padding:9px 10px;display:none}
+.fb.on{background:var(--red);border-color:var(--red2)}.fb.on .o{display:block;border-color:#fff6}
+.fb.on button{font-weight:700}
+#editBar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:none;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#000d}
+#pop{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;background:#16181d;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:16px;padding:14px 16px;min-width:300px;max-width:94vw;display:none}
+#pop h4{margin:0 0 8px;font-size:18px}
+#pop .pr{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+#pop .pr>span{min-width:110px;opacity:.8}
+#pop .chip{font-size:16px;padding:7px 12px}
+#pop .hint{font-size:13px;opacity:.6;margin-top:6px;max-width:420px;line-height:1.4}
+#rlBox{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 56px);z-index:3;background:#000d;border:2px solid var(--gold);border-radius:18px;padding:8px 22px 10px;text-align:center;display:none;min-width:320px}
+#rlBox .h{font-size:14px;opacity:.7}
+#rlBox .lb{font-size:14px;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+#rlBox .nm{font-size:44px;font-weight:800;line-height:1.1;display:flex;gap:12px;align-items:center;justify-content:center}
+#rlBox .nm .nr{background:var(--red);border-radius:10px;padding:0 10px;font-size:32px}
+#rlBox .nx{font-size:17px;opacity:.75}
+#rlBox .bt{display:flex;gap:8px;justify-content:center;margin-top:6px}#rlBox .bt .btn{font-size:15px;padding:6px 12px}
+#rlBox.flash{animation:fl .6s}@keyframes fl{0%{background:#ffd16655}100%{background:#000d}}
+.rtab{width:100%;border-collapse:collapse;font-size:17px;margin-top:6px}.rtab td,.rtab th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}.rtab th{color:var(--muted);font-size:13px;font-weight:600}.rtab td.n{text-align:right;font-variant-numeric:tabular-nums}
+#chPanel{position:fixed;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:270px;z-index:2;background:#000c;border:1px solid #fff3;border-left:4px solid var(--gold);border-radius:12px;padding:10px 12px;display:none;font-size:16px}
+#chPanel h5{margin:0 0 6px;font-size:15px;color:var(--gold)}
+#chPanel .cr{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+#chPanel .cr b{font-variant-numeric:tabular-nums}
+#chPanel .teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#chPanel .tm{border-radius:10px;padding:8px;text-align:center;background:#1f2228;border:2px solid transparent}
+#chPanel .tm.on{border-color:var(--gold)}
+#chPanel .tm big{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+#chPanel .muted{opacity:.6;font-size:13px}
+#chRes{font-size:28px;font-weight:700;margin-top:4px}
+#slowBtn{margin-top:8px;font-size:18px}
+#hsArt{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 8px}#hsArt button{font-size:14px;padding:5px 9px}
+#replay{position:fixed;inset:0;background:#000;z-index:9;display:none;flex-direction:column}
+#replay.open{display:flex}
+#rpWrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#rpC{width:100%;height:100%;object-fit:contain}
+.rpBar{display:flex;gap:8px;align-items:center;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#111}
+.rpBar input[type=range]{flex:1;height:34px}
+#rpTime{font-variant-numeric:tabular-nums;min-width:120px;text-align:right;opacity:.8}
+.cs label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-size:18px}
+.cs input[type=number],.cs input[type=text]{font-size:18px;width:170px;padding:8px;border-radius:8px;border:1px solid #555;background:#222;color:#fff}
+</style>
+</head>
+<body>
+<video id="vid" playsinline muted autoplay></video>
+<canvas id="ov"></canvas>
+
+<div id="top">
+  <a class="btn" href="../" title="Cockpit">←</a>
+  <span id="status">–</span><span id="fps"></span>
+  <span class="sp"></span>
+  <button class="btn" id="chBtn">🎯</button>
+  <button class="btn" id="teamBtn"></button>
+  <button class="btn" id="artBtn"></button>
+  <button class="btn" id="handBtn"></button>
+  <button class="btn" id="who">👤 Wer wirft?</button>
+  <button class="btn" id="hsBtn">🏆</button>
+  <button class="btn" id="editBtn">✎ Einrichten</button>
+  <button class="btn" id="gearBtn">⚙︎</button>
+</div>
+
+<div id="recent"></div>
+<div id="fbar"></div>
+<div id="editBar">
+  <button class="btn" data-eb="L">🚫 Links von L sperren</button>
+  <button class="btn" data-eb="R">🚫 Rechts von R sperren</button>
+  <button class="btn" data-eb="add">＋ Sperrzone</button>
+  <button class="btn pri" data-eb="done">✓ Fertig</button>
+</div>
+<div id="pop"></div>
+<div id="msgToast" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:#000d;border:2px solid var(--gold);border-radius:14px;padding:14px 20px;font-size:20px;display:none;max-width:80vw;text-align:center"></div>
+<div id="chPanel"></div>
+
+<div id="result">
+  <div id="msg"></div>
+  <div id="val">
+    <div id="rWho"></div>
+    <div><span id="big">0,0</span> <span id="bigU">km/h</span></div>
+    <div id="small"></div><div id="place"></div><div id="chRes"></div><div id="info"></div>
+    <button class="btn" id="slowBtn">▶ Zeitlupe</button>
+  </div>
+</div>
+
+<div id="hs">
+  <h2><span id="hsTitle">Bestenliste</span><span class="seg"><button class="btn" data-sc="heute">Heute</button><button class="btn" data-sc="gesamt">Gesamt</button></span></h2>
+  <div id="hsArt"></div>
+  <div id="hsList"></div>
+</div>
+
+<div class="sheet" id="sheet"><div class="sheetIn">
+  <h3 id="shTitle">Wer wirft?</h3>
+  <div class="sub">Kader</div><div id="shKader" class="chips"></div>
+  <div class="sub" id="shGastH">Gäste</div><div id="shGast" class="chips"></div>
+  <div class="srow"><input id="gName" placeholder="Gast-Name eingeben" maxlength="30"><button class="btn pri" id="gAdd">Übernehmen</button></div>
+  <div class="srow"><button class="btn" id="shNone">Ohne Namen</button><button class="btn danger" id="shDel">Wurf löschen</button><span class="sp"></span><button class="btn" id="shClose">Abbrechen</button></div>
+</div></div>
+
+<div id="replay">
+  <div id="rpWrap"><canvas id="rpC"></canvas></div>
+  <div class="rpBar">
+    <button class="btn" id="rpPlay">⏸</button>
+    <input type="range" id="rpPos" min="0" max="0" value="0">
+    <button class="btn" data-rs="0.1">⅒×</button><button class="btn" data-rs="0.25">¼×</button><button class="btn" data-rs="1">1×</button>
+    <span id="rpTime"></span>
+    <button class="btn pri" id="rpClose">✕ Schließen</button>
+  </div>
+</div>
+
+<div id="rlBox"></div>
+<div class="sheet" id="rlSheet"><div class="sheetIn">
+  <h3>🔁 Werferstaffel</h3>
+  <div class="sub">Werfer – antippen zum Ab-/Auswählen</div><div id="rlPl" class="chips"></div>
+  <div class="sub">Reihenfolge</div><div class="chips" id="rlOrd"><button class="chip" data-ro="nr">nach Rückennummer</button><button class="chip" data-ro="zufall">Zufall</button></div>
+  <div class="sub">Wurfart</div><div class="chips" id="rlArt"></div>
+  <div class="sub">Runden</div><div class="chips" id="rlRnd"></div>
+  <div class="srow"><span class="sp"></span><button class="btn" id="rlCancel">Abbrechen</button><button class="btn pri" id="rlGo">Staffel starten</button></div>
+</div></div>
+<div class="sheet" id="rlSum"><div class="sheetIn" id="rlSumIn"></div></div>
+<div class="sheet" id="chSheet"><div class="sheetIn cs">
+  <h3>🎯 Challenge</h3>
+  <div class="chips" id="chType">
+    <button class="chip" data-ct="ziel">Zielwert</button>
+    <button class="chip" data-ct="team">Teamduell</button>
+    <button class="chip" data-ct="serie">3er-Serie</button>
+  </div>
+  <div class="hint" id="chHint" style="opacity:.7;margin-top:10px"></div>
+  <label id="chZiel">Ziel (km/h)<input id="chTarget" type="number" step="1" min="5" max="150"></label>
+  <div id="chTeam">
+    <label>Team 1<input id="chT1" type="text" maxlength="20"></label>
+    <label>Team 2<input id="chT2" type="text" maxlength="20"></label>
+    <label>Nach jedem Wurf Team wechseln<input id="chAlt" type="checkbox" class="cb"></label>
+  </div>
+  <div class="srow"><button class="btn danger" id="chEnd">Challenge beenden</button><span class="sp"></span><button class="btn" id="chCancel">Abbrechen</button><button class="btn pri" id="chGo">Starten</button></div>
+</div></div>
+
+<div class="sheet" id="sketch"><div class="sheetIn">
+  <h3>Aufbau der Wurfmessung</h3>
+  <div id="skSvg"></div>
+  <ul>
+    <li>iPad quer, Rückkamera zeigt zu den Stangen, <b>mittig</b> zwischen beiden Stangen und im rechten Winkel zur Wurfbahn.</li>
+    <li>Kamera etwa auf Höhe der Wurfbahn (Stativ oder Kasten, ca. 1–1,5 m). Der Ball fliegt <b>direkt über den Stangen</b> – nicht davor oder dahinter.</li>
+    <li>Werfer steht links außerhalb des Bereichs zwischen den Stangen, niemand läuft durchs Bild. Mit „🎥 Wurfbewegung“: Werfer so stellen, dass er noch im Kamerabild ist (links neben der linken Stange).</li>
+    <li>Unter ✎ Einrichten die Anlaufzone sperren („Links von L sperren“ oder eine Sperrzone ziehen): Dort wird nicht gemessen, aber für die Zeitlupe weiter gefilmt. iPad stabil aufstellen (Stativ auf Matte), damit Bodenerschütterungen wenig stören.</li>
+    <li>Ruhiger Hintergrund (Wand, Matte) und gleichmäßiges Hallenlicht machen die Erkennung sicherer.</li>
+    <li>In der App mit ✎ die orangen Linien auf die Stangen ziehen und das blaue Band auf die Flughöhe legen.</li>
+  </ul>
+  <div class="srow noprint"><span class="sp"></span><button class="btn" id="skPrint">Drucken / PDF</button><button class="btn pri" id="skClose">Schließen</button></div>
+</div></div>
+
+<div id="panel">
+  <h2>Einstellungen</h2>
+  <h4>Aufbau</h4>
+  <label>Abstand der Stangen (m)<input id="iS" type="number" step="0.1" min="0.5"></label>
+  <label>Entfernung iPad → Stangen (m)<input id="iD" type="number" step="0.1" min="0.5"></label>
+  <label>Kamerawinkel horizontal (°)<input id="iF" type="number" step="0.5" min="20" max="120"></label>
+  <div class="hint" id="dminHint"></div>
+  <button class="btn full" id="bGeo">Stangen-Linien aus Maßen setzen</button>
+  <button class="btn full" id="bFov">Kamerawinkel aus Stangen-Linien berechnen</button>
+  <div class="hint">Am genauesten: Mit ✎ die orangen Linien im Livebild auf die Stangen ziehen, dann den zweiten Knopf drücken. Der Kamerawinkel bleibt für spätere Aufbauten gespeichert.</div>
+  <h4>Messung</h4>
+  <label>Anzeigedauer Ergebnis (s)<input id="iH" type="number" step="0.5" min="1"></label>
+  <label>Empfindlichkeit (Schwelle)<input id="iT" type="number" step="1" min="5" max="80"></label>
+  <div class="hint">Kleinere Schwelle = empfindlicher. Wenn ohne Ball schon gemessen wird, höher stellen.</div>
+  <label>Höchstwert (km/h)<input id="iV" type="number" step="5" min="30" max="200"></label>
+  <div class="hint">Schnellere Messungen gelten als Fehlmessung und werden nicht gespeichert (in der Staffel wirft derselbe Spieler nochmal).</div>
+  <label>Balldurchmesser (cm)<input id="iB" type="number" step="0.5" min="2" max="30"></label>
+  <div class="hint">Handball Größe 1 (D-Jugend): ca. 16 cm, Größe 2 (C-Jugend): ca. 17,5 cm · Tischtennisball: 4 cm (zum Testen).</div>
+  <label>Erkennung anzeigen<input id="iDg" type="checkbox" class="cb"></label>
+  <div class="hint">Rot = Bewegung, grüner Kreis = erkannter Ball, blaue Punkte = letzte Flugbahn. Grund für „ungültig“ steht im Ergebnisfeld.</div>
+  <label>Große Einheit<select id="iU"><option value="kmh">km/h</option><option value="ms">m/s</option></select></label>
+  <h4>Aufbau</h4>
+  <button class="btn full" id="bSketch">📐 Aufbau-Skizze anzeigen</button>
+  <button class="btn full" id="bLearn">Hintergrund neu lernen</button>
+  <button class="btn full" id="bClose">Schließen</button>
+</div>
+
+<div id="start">
+  <img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt="">
+  <div style="font-size:32px;font-weight:700">Wurfgeschwindigkeit messen</div>
+  <div style="opacity:.7;max-width:560px">iPad quer aufstellen, Rückkamera zu den Stangen, mittig zwischen den Stangen. Werfer steht außerhalb des Bereichs zwischen den Stangen.</div>
+  <button class="go" id="startBtn">Kamera starten</button>
+  <button class="btn" id="startSketch">📐 So wird aufgebaut</button>
+  <span id="hilfe"></span>
+  <div id="err"></div>
+  <a class="btn" href="../">← zurück zum Cockpit</a>
+  <div style="font-size:12px;opacity:.7;margin-top:8px"><a href="/impressum/" style="color:inherit">Impressum</a> · <a href="/datenschutz/" style="color:inherit">Datenschutz</a></div>
+</div>
+
+<script src="/lib/lehrkram.js"></script>
+<script src="../shared/speicher.js?v=20261213"></script>
+<script src="../shared/verein.js?v=20261213"></script>
+<script src="../shared/anleitung.js?v=20261213"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=(v,d)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const vid=$('vid'), ov=$('ov'), octx=ov.getContext('2d');
+
+/* ---------- Geräte-Einstellungen (lokal) ---------- */
+const DEF={S:3,D:4,vmax:100,zones:[],blockL:false,blockR:false,fov:60,hold:5,thr:25,unit:'kmh',L:null,R:null,bt:0.25,bb:0.70,ball:17,diag:false,nRecent:5,nTop:5,fWho:false,fRecent:false,fHS:false,fArt:false,fSlow:false,fSlowAuto:false,fVoice:false,fCh:false,fMove:false,fRelay:false,hsHold:6,scope:'heute'};
+let cfg=Object.assign({},DEF);
+Object.assign(cfg,Cloud.lokal.get('wurf-cfg',{}));
+function saveCfg(){Cloud.lokal.set('wurf-cfg',cfg);}
+const fnorm=()=>0.5/Math.tan(cfg.fov*Math.PI/360);
+function markersFromGeometry(){const o=fnorm()*(cfg.S/2)/cfg.D;cfg.L=0.5-o;cfg.R=0.5+o;saveCfg();}
+function fovFromMarkers(){const o=Math.abs(cfg.R-cfg.L)/2;const fn=o*cfg.D/(cfg.S/2);cfg.fov=Math.round(2*Math.atan(0.5/fn)*1800/Math.PI)/10;saveCfg();}
+if(cfg.L==null)markersFromGeometry();
+if(!cfg.v2){cfg.v2=1;cfg.hold=5;if(+cfg.nRecent===0)cfg.nRecent=5;saveCfg();}
+
+/* ---------- Daten: Kader (nur lesen) + Würfe (Cloud-Dokument "wurf") ---------- */
+let K=[];                                   // Spieler aus dem Kadertool
+let W={v:1,wuerfe:[],gaeste:[]};            // wuerfe: {id,pid,name,v(m/s),dt,n,ts}
+let curP=null;                              // {pid,name} oder null
+function normW(d){if(!d||typeof d!=='object')return null;if(!Array.isArray(d.wuerfe))d.wuerfe=[];if(!Array.isArray(d.gaeste))d.gaeste=[];return d;}
+function saveW(){Cloud.save('wurf',W);}
+async function loadData(){
+  const kd=await Cloud.load('kader',null);
+  K=(kd&&Array.isArray(kd.kader))?kd.kader.slice().sort((a,b)=>((a.nr===''||a.nr==null)?999:+a.nr)-((b.nr===''||b.nr==null)?999:+b.nr)||String(a.name).localeCompare(b.name)):[];
+  W=normW(await Cloud.load('wurf',null))||W;
+  {const c=Cloud.lokal.get('wurf-werfer',null);if(c)curP=c;}
+  renderWho();renderRecent();renderCH();rlApply();renderRL();
+}
+const nameOf=w=>{if(w.pid){const p=K.find(x=>x.id===w.pid);if(p)return p.name;}return w.name||'';};
+const keyOf=w=>w.pid?'p:'+w.pid:(w.name?'g:'+w.name.trim().toLowerCase():null);
+const ARTEN=[['stand','Standwurf'],['sprung','Sprungwurf'],['schlag','Schlagwurf'],['pass','Pass']];
+const artName=k=>(ARTEN.find(a=>a[0]===k)||[,''])[1];
+let curArt='stand',curHand='R';
+{const a=Cloud.lokal.get('wurf-art',null);if(a){curArt=a.art||curArt;curHand=a.hand||curHand;}}
+function saveArt(){Cloud.lokal.set('wurf-art',{art:curArt,hand:curHand});}
+/* Kategorie-Filter: 'alle' = alle Würfe ohne Pässe, sonst genau diese Wurfart */
+const inCat=(w,cat)=>!cat||cat==='alle'?w.art!=='pass':w.art===cat;
+const catOfNew=()=>rlActive()?RL.art:cfg.fArt?curArt:'alle';
+function renderArt(){
+  $('artBtn').textContent='🤾 '+artName(curArt);$('handBtn').textContent=curHand==='L'?'✋ Links':'✋ Rechts';saveArt();
+}
+$('artBtn').addEventListener('click',()=>{const i=ARTEN.findIndex(a=>a[0]===curArt);curArt=ARTEN[(i+1)%ARTEN.length][0];renderArt();});
+$('handBtn').addEventListener('click',()=>{curHand=curHand==='L'?'R':'L';renderArt();});
+function dayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime();}
+function ranking(scope,cat){
+  const t0=scope==='heute'?dayStart():0, best=new Map();
+  for(const w of W.wuerfe){const k=keyOf(w);if(!k||Date.parse(w.ts)<t0||!inCat(w,cat))continue;const b=best.get(k);if(!b||w.v>b.v)best.set(k,w);}
+  return [...best.values()].sort((a,b)=>b.v-a.v);
+}
+const spd=v=>cfg.unit==='kmh'?fmt(v*3.6,1):fmt(v,1);
+const unitTxt=()=>cfg.unit==='kmh'?'km/h':'m/s';
+
+function renderWho(){$('who').textContent='👤 '+(curP?curP.name:'Wer wirft?');Cloud.lokal.set('wurf-werfer',curP);}
+function renderRecent(){
+  const n=+cfg.nRecent;if(!cfg.fRecent||!n){$('recent').innerHTML='';return;}
+  const l=W.wuerfe.slice(-n).reverse();
+  $('recent').innerHTML=l.length?'<div class="h">Letzte Würfe · antippen zum Ändern</div>'+l.map(w=>{const nm=nameOf(w);
+    const tag=w.art?` <small style="opacity:.6">${artName(w.art).replace('wurf','')}${w.hand?' '+w.hand:''}</small>`:'';
+    return `<div class="r${nm?'':' nn'}" data-w="${w.id}"><span>${esc(nm||'ohne Namen')}${tag}</span><b>${spd(w.v)}</b></div>`;}).join(''):'';
+}
+$('recent').addEventListener('click',e=>{const r=e.target.closest('[data-w]');if(r)openSheet(r.dataset.w);});
+
+/* ---------- Bestenliste ---------- */
+let hsTimer=null, hsMe=null, hsScope=null, hsCat='alle';
+function showHS(meKey,secs){
+  hsMe=meKey||null;if(!hsScope)hsScope=cfg.scope;renderHS();$('hs').style.display='block';
+  clearTimeout(hsTimer);if(secs)hsTimer=setTimeout(hideHS,secs*1000);
+}
+function hideHS(){clearTimeout(hsTimer);$('hs').style.display='none';hsScope=null;}
+function renderHS(){
+  const sc=hsScope||cfg.scope, N=+cfg.nTop, cat=cfg.fArt?hsCat:'alle', r=ranking(sc,cat).slice(0,N);
+  $('hsTitle').textContent='Top '+N+' · '+(sc==='heute'?'Heute':'Gesamt')+(cat!=='alle'?' · '+artName(cat):'');
+  $('hsArt').style.display=cfg.fArt?'':'none';
+  $('hsArt').innerHTML=[['alle','Alle Würfe'],...ARTEN].map(a=>`<button class="btn${a[0]===cat?' on':''}" data-cat="${a[0]}">${a[1]}</button>`).join('');
+  document.querySelectorAll('#hs [data-sc]').forEach(b=>b.classList.toggle('on',b.dataset.sc===sc));
+  $('hsList').innerHTML=r.length?r.map((w,i)=>`<div class="row p${i+1}${keyOf(w)===hsMe?' me':''}"><span class="pl">${i+1}.</span><span>${esc(nameOf(w))}</span><b>${spd(w.v)} ${unitTxt()}</b></div>`).join('')
+    :'<div class="empty">Noch keine Würfe mit Namen.</div>';
+}
+$('hs').addEventListener('click',e=>{const c=e.target.closest('[data-cat]');if(c){hsCat=c.dataset.cat;renderHS();clearTimeout(hsTimer);return;}const b=e.target.closest('[data-sc]');if(b){hsScope=b.dataset.sc;renderHS();clearTimeout(hsTimer);return;}hideHS();});
+$('hsBtn').addEventListener('click',()=>{if($('hs').style.display==='block')hideHS();else{hsCat=catOfNew();showHS(null,0);}});
+
+/* ---------- Werfer wählen / Wurf ändern ---------- */
+let sheetW=null;   // null = Werfer wählen, sonst Wurf-ID
+function openSheet(wid){
+  sheetW=wid||null;const w=sheetW&&W.wuerfe.find(x=>x.id===sheetW);
+  $('shTitle').textContent=w?('Wurf '+spd(w.v)+' '+unitTxt()+' zuordnen'):'Wer wirft?';
+  $('shDel').style.display=w?'':'none';
+  const isOn=(pid,name)=>{const c=w?{pid:w.pid,name:w.name}:curP;return c&&(pid?c.pid===pid:(!c.pid&&c.name===name));};
+  $('shKader').innerHTML=K.length?K.map(p=>`<button class="chip${isOn(p.id)?' on':''}" data-pid="${p.id}"><span class="nr">${esc(p.nr)}</span>${esc(p.name)}</button>`).join('')
+    :'<span style="opacity:.6">Kein Kader gefunden – Spieler im Kadertool anlegen.</span>';
+  $('shGastH').style.display=W.gaeste.length?'':'none';
+  $('shGast').innerHTML=W.gaeste.map(g=>`<button class="chip${isOn(null,g)?' on':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+  $('gName').value='';$('sheet').classList.add('open');
+}
+function choose(pid,name){
+  const sel=pid||name?{pid:pid||null,name:pid?(K.find(p=>p.id===pid)||{}).name:name}:null;
+  if(sheetW){const w=W.wuerfe.find(x=>x.id===sheetW);if(w){w.pid=sel?sel.pid:null;w.name=sel?sel.name:'';saveW();}}
+  else{curP=sel;renderWho();if(sel&&sel.pid){const p=K.find(x=>x.id===sel.pid);if(p){curHand=p.lh?'L':'R';renderArt();}}}
+  $('sheet').classList.remove('open');renderRecent();if($('hs').style.display==='block')renderHS();
+}
+$('sheet').addEventListener('click',e=>{
+  const c=e.target.closest('[data-pid]'),g=e.target.closest('[data-g]');
+  if(c)choose(c.dataset.pid,null);else if(g)choose(null,g.dataset.g);else if(e.target===$('sheet'))$('sheet').classList.remove('open');
+});
+$('gAdd').addEventListener('click',()=>{const n=$('gName').value.trim();if(!n)return;if(!W.gaeste.includes(n)){W.gaeste.push(n);saveW();}choose(null,n);});
+$('gName').addEventListener('keydown',e=>{if(e.key==='Enter')$('gAdd').click();});
+$('shNone').addEventListener('click',()=>choose(null,null));
+$('shClose').addEventListener('click',()=>$('sheet').classList.remove('open'));
+$('shDel').addEventListener('click',()=>{if(!confirm('Diesen Wurf löschen?'))return;W.wuerfe=W.wuerfe.filter(x=>x.id!==sheetW);saveW();$('sheet').classList.remove('open');renderRecent();if($('hs').style.display==='block')renderHS();});
+$('who').addEventListener('click',()=>openSheet(null));
+
+/* ---------- Kamera ---------- */
+$('startBtn').addEventListener('click',async()=>{
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
+    vid.srcObject=st;await vid.play();
+    $('start').style.display='none';
+    try{await navigator.wakeLock.request('screen')}catch(e){}
+    unlockVoice();setupProc();schedule();
+  }catch(e){$('err').textContent='Kamera nicht verfügbar: '+e.message+' (Kamerazugriff in Safari erlauben).';}
+});
+
+/* ---------- Bildverarbeitung ---------- */
+const pc=document.createElement('canvas');let pctx,PW=320,PH=180,bg,cols,colsY;
+const mc=document.createElement('canvas'),mctx=mc.getContext('2d');let mImg=null,mY0=0,mH=0;
+let state='learn',learnN=0,samples=[],lastSamples=[],miss=0,until=0,quiet=0,waitN=0,blobX=null,blobY=null,lastT=0,fpsAvg=0,pendingHS=null,failTxt='',shakeN=0;
+function setupProc(){
+  PW=320;PH=Math.round(PW*vid.videoHeight/vid.videoWidth)||180;
+  pc.width=PW;pc.height=PH;pctx=pc.getContext('2d',{willReadFrequently:true});
+  bg=new Float32Array(PW*PH);cols=new Float32Array(PW);colsY=new Float32Array(PW);relearn();
+}
+function relearn(){state='learn';learnN=0;samples=[];setStatus();}
+function schedule(){if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(onFrame);else requestAnimationFrame(t=>onFrame(t,null));}
+function onFrame(now,meta){
+  let t=now;
+  if(meta){if(meta.captureTime)t=meta.captureTime;else if(meta.mediaTime>0)t=meta.mediaTime*1000;else if(meta.expectedDisplayTime)t=meta.expectedDisplayTime;}
+  if(t>lastT){const dt=t-lastT;if(lastT&&dt<500)fpsAvg=fpsAvg?fpsAvg*0.9+(1000/dt)*0.1:1000/dt;lastT=t;process(t);capture(t);}
+  draw();schedule();
+}
+function backToReady(){
+  const wasShow=state==='show';state='ready';$('result').style.display='none';setStatus();
+  if(wasShow&&cfg.fHS&&+cfg.hsHold>0)showHS(pendingHS,+cfg.hsHold);
+}
+const SH=4;let G=null,zmask=null,zKey='',colMin=null,colMax=null;
+function buildMask(){
+  const key=JSON.stringify([cfg.zones,PW,PH]);if(zmask&&key===zKey)return;zKey=key;zmask=new Uint8Array(PW*PH);
+  for(const z of cfg.zones||[]){const x0=Math.max(0,Math.floor(Math.min(z.x0,z.x1)*PW)),x1=Math.min(PW,Math.ceil(Math.max(z.x0,z.x1)*PW)),
+    y0=Math.max(0,Math.floor(Math.min(z.y0,z.y1)*PH)),y1=Math.min(PH,Math.ceil(Math.max(z.y0,z.y1)*PH));
+    for(let y=y0;y<y1;y++)zmask.fill(1,y*PW+x0,y*PW+x1);}
+}
+function process(t){
+  if(!pctx||!vid.videoWidth||edit||replaying)return;   // beim Einrichten / in der Zeitlupe nicht messen
+  const y0=Math.max(0,Math.floor(Math.min(cfg.bt,cfg.bb)*PH)),y1=Math.min(PH,Math.ceil(Math.max(cfg.bt,cfg.bb)*PH)),h=y1-y0;
+  if(h<2)return;
+  const ya=Math.max(0,y0-SH),yb=Math.min(PH,y1+SH),hh=yb-ya;
+  pctx.drawImage(vid,0,0,PW,PH);
+  const d=pctx.getImageData(0,ya,PW,hh).data;
+  if(!G||G.length!==PW*PH){G=new Float32Array(PW*PH);colMin=new Int16Array(PW);colMax=new Int16Array(PW);}
+  for(let y=ya;y<yb;y++)for(let x=0;x<PW;x++){const p=((y-ya)*PW+x)*4;G[y*PW+x]=0.299*d[p]+0.587*d[p+1]+0.114*d[p+2];}
+  buildMask();
+  const Lx=Math.min(cfg.L,cfg.R)*PW,Rx=Math.max(cfg.L,cfg.R)*PW,m=0.15*(Rx-Lx);
+  const xa=cfg.blockL?Math.ceil(Lx)+1:Math.max(0,Math.floor(Lx-m)),xb=cfg.blockR?Math.floor(Rx):Math.min(PW,Math.ceil(Rx+m));
+  if(state==='learn'){
+    for(let k=ya*PW;k<yb*PW;k++)bg[k]=learnN===0?G[k]:bg[k]+(G[k]-bg[k])*0.2;
+    if(++learnN>=20){state='ready';setStatus();}return;
+  }
+  // --- Erschütterung: Verschiebung des Bildes gegenüber dem Hintergrund schätzen (Spalten-/Zeilenprofile)
+  let dx=0,dy=0;
+  {
+    const cp=new Float32Array(PW),bp=new Float32Array(PW);
+    for(let y=y0;y<y1;y++){const o=y*PW;for(let x=0;x<PW;x++){cp[x]+=G[o+x];bp[x]+=bg[o+x];}}
+    const sadX=s=>{let a=0;for(let x=SH;x<PW-SH;x++)a+=Math.abs(cp[x]-bp[x+s]);return a;};
+    let b0=sadX(0),bb=b0;for(let s=-SH;s<=SH;s++){if(!s)continue;const v=sadX(s);if(v<bb){bb=v;dx=s;}}
+    if(bb>0.8*b0)dx=0;
+    const rc=new Float32Array(PH),rb=new Float32Array(PH);
+    for(let y=ya;y<yb;y++){const o=y*PW;for(let x=SH;x<PW-SH;x++){rc[y]+=G[o+x];rb[y]+=bg[o+x+dx];}}
+    const sadY=s=>{let a=0;for(let y=y0;y<y1;y++)a+=Math.abs(rc[y]-rb[y+s]);return a;};
+    b0=sadY(0);bb=b0;for(let s=-SH;s<=SH;s++){if(!s||y0+s<ya||y1+s>yb)continue;const v=sadY(s);if(v<bb){bb=v;dy=s;}}
+    if(bb>0.8*b0)dy=0;
+  }
+  const shaken=!!(dx||dy);
+  const diag=!!cfg.diag;
+  if(diag&&(!mImg||mImg.width!==PW||mImg.height!==h)){mc.width=PW;mc.height=h;mImg=mctx.createImageData(PW,h);}
+  const md=diag?mImg.data:null;mY0=y0;mH=h;
+  cols.fill(0);colsY.fill(0);colMin.fill(32767);colMax.fill(-1);let fgTot=0;const thr=cfg.thr;
+  for(let y=y0;y<y1;y++){
+    for(let x=0;x<PW;x++){
+      const k=y*PW+x,xs=Math.min(PW-1,Math.max(0,x+dx)),kb=(y+dy)*PW+xs,g=G[k];
+      const fg=Math.abs(g-bg[kb])>thr,blocked=zmask[k]===1;
+      if(fg){fgTot++;if(!blocked&&x>=xa&&x<xb){cols[x]++;colsY[x]+=y;if(y<colMin[x])colMin[x]=y;if(y>colMax[x])colMax[x]=y;}}
+      if(!shaken)bg[k]+=(g-bg[k])*(fg?0.015:0.03);   // Stehengebliebenes wird nach einigen Sekunden Hintergrund
+      if(md){const p=((y-y0)*PW+x)*4;md[p]=blocked?120:255;md[p+1]=40;md[p+2]=blocked?200:60;md[p+3]=fg?170:(blocked?40:0);}
+    }
+  }
+  if(!shaken){for(let k=ya*PW;k<y0*PW;k++)bg[k]+=(G[k]-bg[k])*0.03;for(let k=y1*PW;k<yb*PW;k++)bg[k]+=(G[k]-bg[k])*0.03;}
+  if(md)mctx.putImageData(mImg,0,0);
+  if(fgTot>0.35*PW*h){relearn();return;}
+  // Erschütterung, die sich nicht herausrechnen ließ: Bewegung fast überall -> Bild ignorieren
+  let cover=0;for(let x=xa;x<xb;x++)if(cols[x]>0)cover++;
+  if(cover>0.5*Math.max(1,xb-xa)){blobX=null;shakeN++;return;}
+  const ballPx=(cfg.ball||17)/100*fnorm()*PW/cfg.D,minPix=Math.max(3,0.25*ballPx*ballPx);
+  // Ball: genug Pixel, nicht zu breit und vor allem nicht zu hoch (ein anlaufender Spieler ist viel höher als ein Ball)
+  const isBall=c=>c.sum>=minPix&&(c.b-c.a)<=Math.max(8,ballPx*6)&&(c.y1-c.y0)<=Math.max(10,ballPx*3.5);
+  let best=null,cur=null,gap=0;
+  const close=()=>{if(cur&&isBall(cur)&&(!best||cur.sum>best.sum))best=cur;cur=null;gap=0;};
+  for(let x=xa;x<=xb;x++){
+    const c=x<xb?cols[x]:0;
+    if(c>0){if(!cur)cur={a:x,b:x,sum:0,sx:0,sy:0,y0:32767,y1:-1};cur.b=x;cur.sum+=c;cur.sx+=c*x;cur.sy+=colsY[x];
+      if(colMin[x]<cur.y0)cur.y0=colMin[x];if(colMax[x]>cur.y1)cur.y1=colMax[x];gap=0;}
+    else if(cur){if(++gap>2||x===xb)close();}
+  }
+  close();
+  const found=!!best;
+  blobX=found?best.sx/best.sum:null;blobY=found?best.sy/best.sum:null;
+
+  if(state==='ready'){if(found){if(postN>0)freezeClip();state='track';samples=[{t,x:blobX,y:blobY}];miss=0;hideHS();setStatus();}}
+  else if(state==='track'){
+    if(found){samples.push({t,x:blobX,y:blobY});miss=0;}else miss++;
+    if(miss>=3||t-samples[0].t>3000)evaluate();
+  }
+  else if(state==='show'||state==='fail'){
+    if(performance.now()>until){
+      quiet=found?0:quiet+1;waitN++;
+      // bereit, sobald 3 Bilder ohne Bewegung – spätestens nach ca. 2 s, damit nichts hängen bleibt
+      if(quiet>=3||waitN>60)backToReady();
+    }else waitN=0;
+  }
+}
+/* Zeitpunkt, an dem der Ball die Linie X überquert (zwischen zwei Bildern interpoliert) */
+function crossTime(s,X){
+  for(let i=0;i<s.length-1;i++){const a=s[i],b=s[i+1];
+    if((a.x-X)*(b.x-X)<=0&&a.x!==b.x){const f=(X-a.x)/(b.x-a.x);return {t:a.t+f*(b.t-a.t),y:a.y+f*(b.y-a.y)};}}
+  // knapp außerhalb: aus den beiden äußersten Bildern hochrechnen (max. 1,5 Bildabstände)
+  const ends=[[s[0],s[1]],[s[s.length-1],s[s.length-2]]];
+  for(const [a,b] of ends){if(!a||!b||a.x===b.x)continue;const step=Math.abs(a.x-b.x),dist=Math.abs(a.x-X);
+    if(dist<=1.5*step&&Math.sign(a.x-b.x)===Math.sign(X-a.x)){const f=(X-a.x)/(b.x-a.x);return {t:a.t+f*(b.t-a.t),y:a.y+f*(b.y-a.y)};}}
+  return null;
+}
+function evaluate(){
+  lastSamples=samples.slice();
+  const s=samples;
+  if(s.length<2)return fail('Zu wenige Bilder vom Ball – Ballgröße/Empfindlichkeit prüfen');
+  const Lx=Math.min(cfg.L,cfg.R)*PW,Rx=Math.max(cfg.L,cfg.R)*PW,span=Rx-Lx;
+  const dir=s[s.length-1].x>=s[0].x?1:-1;
+  const A=crossTime(s,dir>0?Lx:Rx),B=crossTime(s,dir>0?Rx:Lx);
+  if(!A&&!B)return fail('Ball hat keine Stange passiert');
+  if(!A)return fail('Start an der '+(dir>0?'linken':'rechten')+' Stange nicht erfasst');
+  if(!B)return fail('Ball hat die '+(dir>0?'rechte':'linke')+' Stange nicht erreicht');
+  const dt=(B.t-A.t)/1000;
+  if(!(dt>0))return fail('Zeitstempel fehlerhaft');
+  const mpp=cfg.S/span, dy=(B.y-A.y)*mpp;                 // Höhenunterschied (Bogen) in m
+  const v=Math.sqrt(cfg.S*cfg.S+dy*dy)/dt,kmh=v*3.6;
+  if(kmh<1)return fail('Unplausibler Wert ('+fmt(kmh,1)+' km/h)');
+  if(kmh>(+cfg.vmax||100))return fail('Über dem Höchstwert ('+fmt(kmh,0)+' km/h) – wahrscheinlich Fehlmessung');
+  const n=s.filter(p=>p.t>=A.t-1&&p.t<=B.t+1).length;
+  showResult(v,dt,n);
+}
+let last=null;
+function showResult(v,dt,n){
+  const cp=rlActive()||cfg.fWho?curP:null;
+  const w={id:uid(),pid:cp?cp.pid:null,name:cp?cp.name:'',v:Math.round(v*1000)/1000,dt:Math.round(dt*10000)/10000,n,ts:new Date().toISOString()};
+  if(cfg.fArt||rlActive()){w.art=rlActive()?RL.art:curArt;w.hand=curHand;}
+  const rlTxt=rlActive()?rlAfterThrow(w):'';
+  if(cfg.fCh&&CH){w.ch=CH.id;if(CH.type==='team')w.team=CH.cur;}
+  // Platz / Bestleistung vor dem Speichern bestimmen (innerhalb der Wurfart)
+  const k=keyOf(w),cat=catOfNew();let placeTxt='',placeSay='';pendingHS=null;
+  if(k&&cfg.fHS){
+    const prev=ranking(cfg.scope,cat).find(x=>keyOf(x)===k);
+    W.wuerfe.push(w);
+    if(inCat(w,cat)&&(!prev||w.v>prev.v)){
+      const pl=ranking(cfg.scope,cat).findIndex(x=>keyOf(x)===k)+1;
+      if(pl<=+cfg.nTop){placeTxt='🏆 Platz '+pl+(cfg.scope==='heute'?' heute!':'!');placeSay='Platz '+pl;}
+      else{placeTxt='⭐ Neue Bestleistung!';placeSay='Neue Bestleistung';}
+    }
+    pendingHS=k;hsCat=cat;
+  }else W.wuerfe.push(w);
+  const chTxt=cfg.fCh&&CH?challengeResult(w):'';
+  if(cfg.fCh&&CH&&CH.type==='team'&&CH.alt){CH.cur=CH.cur==='A'?'B':'A';saveCH();}
+  saveW();renderRecent();renderCH();
+  say([(cfg.fWho||rlTxt)&&nameOf(w)?nameOf(w):'',sayVal(w.v),placeSay,chTxt.replace(/[^\wäöüÄÖÜß ,.]/g,''),rlTxt].filter(Boolean).join('. '));
+  $('chRes').textContent=chTxt;
+  clipFor=w.id;postN=cfg.fSlow?Math.max(6,Math.round((fpsAvg||30)*0.4)):0;
+  $('slowBtn').style.display='none';
+  last=w;state='show';until=performance.now()+cfg.hold*1000;quiet=0;waitN=0;
+  $('msg').style.display='none';$('val').style.display='block';$('result').style.display='block';
+  $('place').textContent='';clearTimeout(showResult.t);
+  if(placeTxt)showResult.t=setTimeout(()=>{$('place').textContent=placeTxt;},700);
+  renderVal();setStatus();
+}
+function renderVal(){
+  if(!last)return;
+  const kmh=fmt(last.v*3.6,1),ms=fmt(last.v,1);
+  $('rWho').textContent=nameOf(last)||'';
+  if(cfg.unit==='kmh'){$('big').textContent=kmh;$('bigU').textContent='km/h';$('small').textContent=ms+' m/s';}
+  else{$('big').textContent=ms;$('bigU').textContent='m/s';$('small').textContent=kmh+' km/h';}
+  $('info').textContent='Δt '+fmt(last.dt,3)+' s · '+last.n+' Bilder';
+}
+function fail(txt){
+  postN=0;
+  state='fail';failTxt=txt;until=performance.now()+1500;quiet=0;waitN=0;
+  $('val').style.display='none';$('msg').style.display='block';$('msg').textContent='Keine gültige Messung: '+txt;
+  $('result').style.display='block';setStatus();
+}
+$('result').addEventListener('click',e=>{if(e.target.closest('#slowBtn'))return;if($('val').style.display==='none')return;cfg.unit=cfg.unit==='kmh'?'ms':'kmh';saveCfg();renderVal();renderRecent();});
+function setStatus(){const el=$('status');el.className=state;
+  el.textContent={learn:'Hintergrund lernen …',ready:'BEREIT',track:'MESSUNG …',show:'ERGEBNIS',fail:'UNGÜLTIG'}[state];el.title=state==='fail'?failTxt:'';}
+
+/* ---------- Sprachansage ---------- */
+function unlockVoice(){try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}}catch(e){}}
+function sayVal(v){return cfg.unit==='kmh'?fmt(v*3.6,1).replace(',',' Komma ')+' Kilometer pro Stunde':fmt(v,1).replace(',',' Komma ')+' Meter pro Sekunde';}
+function say(txt){
+  if(!cfg.fVoice||!window.speechSynthesis||!txt)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt.replace(' Komma 0 ',' '));u.lang='de-DE';u.rate=1.05;
+    const v=speechSynthesis.getVoices().find(x=>/^de/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}
+}
+
+/* ---------- Zeitlupe: Ringpuffer der letzten Bilder, nach dem Wurf eingefroren ---------- */
+let RB=90,ringMove=null;let ring=[],ringI=0,spare=[],clip=null,clipFor=null,postN=0,replaying=false,rbW=0,rbH=0;
+const preRoll=()=>cfg.fMove?2.5:0.6;
+function newFrame(){const c=document.createElement('canvas');c.width=rbW;c.height=rbH;return {c,x:c.getContext('2d'),t:-1};}
+function capture(t){
+  if(!cfg.fSlow||replaying||edit||!vid.videoWidth)return;
+  const want=Math.min(220,Math.ceil(Math.max(30,Math.min(fpsAvg||30,62))*(preRoll()+1.4)));
+  if(!ring.length||want>ring.length*1.25||want<ring.length*0.75||ringMove!==!!cfg.fMove){ringMove=!!cfg.fMove;                                   // Puffer passend zu Vorlauf und Bildrate
+    rbW=cfg.fMove?360:Math.min(480,Math.round(vid.videoWidth/2))||360;rbH=Math.round(rbW*vid.videoHeight/vid.videoWidth);
+    if(postN>0)return;RB=want;ring=[];ringI=0;spare=[];for(let i=0;i<RB;i++)ring.push(newFrame());}
+  const f=ring[ringI];f.x.drawImage(vid,0,0,rbW,rbH);f.t=t;ringI=(ringI+1)%RB;
+  if(postN>0&&--postN===0)freezeClip();
+}
+function freezeClip(){
+  postN=0;if(!ring.length||!lastSamples.length)return;
+  const t0=lastSamples[0].t-preRoll()*1000,frames=[];
+  for(let i=0;i<RB;i++){const j=(ringI+i)%RB,f=ring[j];if(f.t>=t0){frames.push(f);const sp=spare.pop();ring[j]=sp&&sp.c.width===rbW?sp:newFrame();}}
+  if(clip)spare.push(...clip.frames);
+  clip={frames,samples:lastSamples.slice(),wid:clipFor,L:cfg.L,R:cfg.R};
+  if(frames.length>2){$('slowBtn').style.display='';if(cfg.fSlowAuto&&state==='show')openReplay();}
+}
+let rp={i:0,play:true,speed:0.25,head:0,lastNow:0,raf:0};
+function openReplay(){
+  if(!clip||clip.frames.length<2)return;
+  replaying=true;$('replay').classList.add('open');$('result').style.display='none';hideHS();
+  const c=$('rpC');c.width=rbW*2;c.height=rbH*2;
+  $('rpPos').max=clip.frames.length-1;rp.i=0;rp.head=clip.frames[0].t;rp.play=true;rp.lastNow=performance.now();
+  $('rpPlay').textContent='⏸';markSpeed();cancelAnimationFrame(rp.raf);rp.raf=requestAnimationFrame(rpTick);
+}
+function closeReplay(){cancelAnimationFrame(rp.raf);$('replay').classList.remove('open');replaying=false;if(pctx)relearn();}
+function rpTick(now){
+  const fr=clip.frames,t0=fr[0].t,t1=fr[fr.length-1].t;
+  if(rp.play){rp.head+=(now-rp.lastNow)*rp.speed;if(rp.head>t1){rp.head=t0;}
+    let i=0;while(i<fr.length-1&&fr[i+1].t<=rp.head)i++;rp.i=i;$('rpPos').value=i;}
+  rp.lastNow=now;rpDraw();rp.raf=requestAnimationFrame(rpTick);
+}
+function rpDraw(){
+  const c=$('rpC'),x=c.getContext('2d'),f=clip.frames[rp.i],sx=c.width,sy=c.height;
+  x.drawImage(f.c,0,0,sx,sy);
+  x.strokeStyle='#ff9d1a';x.lineWidth=3;x.setLineDash([12,8]);
+  for(const k of ['L','R']){const px=clip[k]*sx;x.beginPath();x.moveTo(px,0);x.lineTo(px,sy);x.stroke();}
+  x.setLineDash([]);x.fillStyle='#4da3ff';
+  for(const p of clip.samples){if(p.t>f.t)break;x.beginPath();x.arc(p.x/PW*sx,p.y/PH*sy,5,0,7);x.fill();}
+  const ms=Math.round(f.t-clip.samples[0].t);
+  $('rpTime').textContent=(ms>=0?'+':'')+ms+' ms · '+(rp.i+1)+'/'+clip.frames.length;
+}
+function markSpeed(){document.querySelectorAll('#replay [data-rs]').forEach(b=>b.classList.toggle('on',+b.dataset.rs===rp.speed));}
+$('slowBtn').addEventListener('click',e=>{e.stopPropagation();openReplay();});
+$('rpClose').addEventListener('click',closeReplay);
+$('rpPlay').addEventListener('click',()=>{rp.play=!rp.play;$('rpPlay').textContent=rp.play?'⏸':'▶';rp.head=clip.frames[rp.i].t;});
+$('rpPos').addEventListener('input',()=>{rp.play=false;$('rpPlay').textContent='▶';rp.i=+$('rpPos').value;rp.head=clip.frames[rp.i].t;});
+document.querySelectorAll('#replay [data-rs]').forEach(b=>b.addEventListener('click',()=>{rp.speed=+b.dataset.rs;markSpeed();}));
+
+/* ---------- Werferstaffel ---------- */
+let RL=null;   // {id,order:[pid],rounds,art,ord,pos,done}
+RL=Cloud.lokal.get('wurf-staffel',null);
+function saveRL(){Cloud.lokal.set('wurf-staffel',RL);}
+const rlTotal=()=>RL.order.length*RL.rounds;
+const rlActive=()=>!!(cfg.fRelay&&RL&&!RL.done&&RL.pos<rlTotal());
+const rlPid=i=>RL.order[i%RL.order.length];
+const pOf=pid=>K.find(x=>x.id===pid)||{name:'?',nr:''};
+const nrSort=(a,b)=>((a.nr===''||a.nr==null)?999:+a.nr)-((b.nr===''||b.nr==null)?999:+b.nr)||String(a.name).localeCompare(b.name);
+function rlApply(){
+  if(!rlActive())return;const p=pOf(rlPid(RL.pos));
+  curP={pid:p.id||rlPid(RL.pos),name:p.name};renderWho();curHand=p.lh?'L':'R';curArt=RL.art;renderArt();
+}
+function renderRL(){
+  const on=rlActive();$('rlBox').style.display=on?'block':'none';if(!on)return;
+  const n=RL.order.length,r=Math.floor(RL.pos/n)+1,p=pOf(rlPid(RL.pos)),nx=RL.pos+1<rlTotal()?pOf(rlPid(RL.pos+1)):null;
+  $('rlBox').innerHTML=`<div class="h">🔁 ${artName(RL.art)} · Runde ${r}/${RL.rounds} · Wurf ${RL.pos+1}/${rlTotal()}</div>
+    <div class="lb">Jetzt wirft</div><div class="nm">${p.nr!==''&&p.nr!=null?`<span class="nr">${esc(p.nr)}</span>`:''}${esc(p.name)}</div>
+    <div class="nx">${nx?'danach: '+esc(nx.name):'letzter Wurf der Staffel'}</div>
+    <div class="bt"><button class="btn" data-rl="back">◀ Zurück</button><button class="btn" data-rl="skip">Überspringen ▶</button><button class="btn danger" data-rl="end">⏹ Beenden</button></div>`;
+}
+function rlAfterThrow(w){
+  w.relay=RL.id;RL.pos++;
+  if(RL.pos>=rlTotal()){RL.done=true;saveRL();renderRL();setTimeout(rlSummary,cfg.hold*1000);return 'Staffel beendet';}
+  saveRL();rlApply();renderRL();$('rlBox').classList.remove('flash');void $('rlBox').offsetWidth;$('rlBox').classList.add('flash');
+  return 'Als Nächstes '+pOf(rlPid(RL.pos)).name;
+}
+$('rlBox').addEventListener('click',e=>{const b=e.target.closest('[data-rl]');if(!b||!RL)return;const a=b.dataset.rl;
+  if(a==='back'&&RL.pos>0)RL.pos--;
+  if(a==='skip'){RL.pos++;if(RL.pos>=rlTotal()){RL.done=true;saveRL();renderRL();rlSummary();return;}}
+  if(a==='end'){if(!confirm('Staffel beenden?'))return;RL.done=true;saveRL();renderRL();rlSummary();return;}
+  saveRL();rlApply();renderRL();});
+let rlSel=null,rlOrd='nr',rlArtSel='stand',rlRounds=1;
+function openRL(){
+  const pl=K.slice().sort(nrSort);
+  if(!rlSel||!rlSel.size)rlSel=new Set(pl.map(p=>p.id));
+  if(RL){rlOrd=RL.ord||'nr';rlArtSel=RL.art;rlRounds=RL.rounds;}
+  $('rlPl').innerHTML=pl.length?pl.map(p=>`<button class="chip${rlSel.has(p.id)?' on':''}" data-rp="${p.id}"><span class="nr">${esc(p.nr)}</span>${esc(p.name)}</button>`).join('')
+    :'<span style="opacity:.6">Kein Kader gefunden – bitte anmelden bzw. Spieler im Kadertool anlegen.</span>';
+  $('rlArt').innerHTML=ARTEN.map(a=>`<button class="chip${a[0]===rlArtSel?' on':''}" data-ra="${a[0]}">${a[1]}</button>`).join('');
+  $('rlRnd').innerHTML=[1,2,3,5].map(n=>`<button class="chip${n===rlRounds?' on':''}" data-rr="${n}">${n}</button>`).join('');
+  document.querySelectorAll('#rlOrd [data-ro]').forEach(b=>b.classList.toggle('on',b.dataset.ro===rlOrd));
+  $('rlSheet').classList.add('open');
+}
+$('rlSheet').addEventListener('click',e=>{
+  const p=e.target.closest('[data-rp]'),o=e.target.closest('[data-ro]'),a=e.target.closest('[data-ra]'),r=e.target.closest('[data-rr]');
+  if(p){rlSel.has(p.dataset.rp)?rlSel.delete(p.dataset.rp):rlSel.add(p.dataset.rp);}
+  else if(o)rlOrd=o.dataset.ro;else if(a)rlArtSel=a.dataset.ra;else if(r)rlRounds=+r.dataset.rr;
+  else if(e.target===$('rlSheet')){$('rlSheet').classList.remove('open');return;}else return;
+  openRL();
+});
+function rlOrder(){
+  const o=K.filter(p=>rlSel.has(p.id)).sort(nrSort).map(p=>p.id);
+  if(rlOrd==='zufall')for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]];}
+  return o;
+}
+function startRL(){
+  const order=rlOrder();if(!order.length){alert('Bitte mindestens einen Werfer auswählen.');return false;}
+  RL={id:uid(),order,rounds:rlRounds,art:rlArtSel,ord:rlOrd,pos:0,done:false};saveRL();
+  if(!cfg.fRelay){cfg.fRelay=true;saveCfg();renderBar();}
+  rlApply();renderRL();return true;
+}
+$('rlGo').addEventListener('click',()=>{if(startRL())$('rlSheet').classList.remove('open');});
+$('rlCancel').addEventListener('click',()=>{$('rlSheet').classList.remove('open');if(!RL){cfg.fRelay=false;saveCfg();renderBar();}});
+function rlSummary(){
+  if(!RL)return;const ws=W.wuerfe.filter(w=>w.relay===RL.id),u=cfg.unit==='kmh'?'km/h':'m/s';
+  const ids=[...new Set(RL.order)].map(pOf).sort(nrSort);
+  const rows=ids.map(p=>{const a=ws.filter(w=>w.pid===p.id).map(w=>w.v);
+    return `<tr><td>${esc(p.nr)}</td><td>${esc(p.name)}</td><td class="n">${a.length}</td><td class="n">${a.length?spd(Math.max(...a)):'–'}</td><td class="n">${a.length?spd(avg(a)):'–'}</td></tr>`;}).join('');
+  const all=ws.map(w=>w.v);
+  $('rlSumIn').innerHTML=`<h3>🔁 Staffel fertig · ${artName(RL.art)}</h3>
+    <table class="rtab"><tr><th>Nr.</th><th>Name</th><th style="text-align:right">Würfe</th><th style="text-align:right">Bestwert</th><th style="text-align:right">Ø</th></tr>${rows}
+    <tr><td></td><td><b>Mannschaft</b></td><td class="n"><b>${all.length}</b></td><td class="n"><b>${all.length?spd(Math.max(...all)):'–'}</b></td><td class="n"><b>${all.length?spd(avg(all)):'–'}</b></td></tr></table>
+    <div class="hint" style="opacity:.6;margin-top:8px">Werte in ${u}. Alle Würfe sind gespeichert und im Kadertool unter „Würfe“ als Verlauf zu sehen.</div>
+    <div class="srow"><span class="sp"></span><button class="btn" id="rlClose">Schließen</button><button class="btn pri" id="rlAgain">Nochmal</button></div>`;
+  $('rlSum').classList.add('open');
+  $('rlClose').onclick=()=>{$('rlSum').classList.remove('open');RL=null;saveRL();cfg.fRelay=false;saveCfg();renderBar();renderRL();};
+  $('rlAgain').onclick=()=>{$('rlSum').classList.remove('open');rlSel=new Set(RL.order);rlOrd=RL.ord;rlArtSel=RL.art;rlRounds=RL.rounds;startRL();};
+}
+
+/* ---------- Challenge ---------- */
+let CH=null;   // {id,type:'ziel'|'team'|'serie',target(km/h),t:[name1,name2],cur:'A'|'B',alt}
+CH=Cloud.lokal.get('wurf-challenge',null);
+function saveCH(){Cloud.lokal.set('wurf-challenge',CH);}
+const chThrows=()=>CH?W.wuerfe.filter(w=>w.ch===CH.id):[];
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+function teamStats(){const r={A:[],B:[]};for(const w of chThrows())if(r[w.team])r[w.team].push(w.v);return r;}
+function seriesOf(){const m=new Map();for(const w of chThrows()){const k=keyOf(w);if(!k)continue;if(!m.has(k))m.set(k,[]);const a=m.get(k);if(a.length<3)a.push(w);}return m;}
+function challengeResult(w){
+  if(CH.type==='ziel'){const diff=CH.target-w.v*3.6;return diff<=0?'✅ Ziel erreicht!':'Noch '+fmt(diff,1)+' km/h bis zum Ziel';}
+  if(CH.type==='team')return '➕ '+(CH.t[w.team==='A'?0:1]||'Team');
+  if(CH.type==='serie'){const k=keyOf(w);if(!k)return 'Für die Serie bitte Werfer wählen';const a=seriesOf().get(k)||[];
+    if(!a.includes(w))return 'Serie schon fertig';return a.length<3?'Serie '+a.length+'/3':'Serie fertig: Ø '+spd(avg(a.map(x=>x.v)))+' '+unitTxt();}
+  return '';
+}
+function renderCH(){
+  const show=cfg.fCh&&CH;$('chPanel').style.display=show?'block':'none';
+  $('teamBtn').style.display=show&&CH.type==='team'?'':'none';
+  if(!show)return;
+  const N=+cfg.nTop;let h='';
+  if(CH.type==='ziel'){
+    const m=new Map();let hit=0,all=0;
+    for(const w of chThrows()){all++;const ok=w.v*3.6>=CH.target;if(ok)hit++;const k=keyOf(w);if(!k)continue;const e=m.get(k)||{w,h:0,n:0};e.n++;if(ok)e.h++;m.set(k,e);}
+    const l=[...m.values()].filter(e=>e.h>0).sort((a,b)=>b.h-a.h||a.n-b.n).slice(0,N);
+    h=`<h5>🎯 Ziel ${fmt(CH.target,0)} km/h</h5><div class="cr"><span>Treffer gesamt</span><b>${hit} / ${all}</b></div>`+
+      l.map(e=>`<div class="cr"><span>${esc(nameOf(e.w))}</span><b>${e.h}×</b></div>`).join('');
+  }else if(CH.type==='team'){
+    const st=teamStats();
+    h=`<h5>🎯 Teamduell · Ø Geschwindigkeit</h5><div class="teams">`+['A','B'].map((t,i)=>`<div class="tm${CH.cur===t?' on':''}">${esc(CH.t[i])}<big>${st[t].length?spd(avg(st[t])):'–'}</big><span class="muted">${st[t].length} Würfe</span></div>`).join('')+'</div>';
+  }else{
+    const done=[...seriesOf().values()].filter(a=>a.length===3).map(a=>({w:a[0],v:avg(a.map(x=>x.v))})).sort((a,b)=>b.v-a.v).slice(0,N);
+    const ck=curP?(curP.pid?'p:'+curP.pid:'g:'+curP.name.trim().toLowerCase()):null,ca=ck&&seriesOf().get(ck);
+    h=`<h5>🎯 3er-Serie · Top ${N}</h5>`+(ca&&ca.length<3?`<div class="cr"><span>${esc(curP.name)}</span><b>${ca.length}/3</b></div>`:'')+
+      (done.length?done.map((e,i)=>`<div class="cr"><span>${i+1}. ${esc(nameOf(e.w))}</span><b>Ø ${spd(e.v)}</b></div>`).join(''):'<div class="muted">Noch keine fertige Serie.</div>');
+  }
+  $('chPanel').innerHTML=h;
+  if(CH.type==='team')$('teamBtn').textContent='⚑ '+(CH.t[CH.cur==='A'?0:1]||'Team');
+}
+$('teamBtn').addEventListener('click',()=>{if(!CH)return;CH.cur=CH.cur==='A'?'B':'A';saveCH();renderCH();});
+let chSel='ziel';
+const CH_HINT={ziel:'Wer schafft den Zielwert? Gezählt werden Treffer – angezeigt werden nur die Besten.',
+  team:'Zwei Teams werfen abwechselnd. Es zählt die Durchschnittsgeschwindigkeit, so ist es fair bei ungleich vielen Würfen.',
+  serie:'Jeder hat 3 Würfe, gewertet wird der Durchschnitt. Werfer über „Wer wirft?“ wählen.'};
+function openCH(){
+  chSel=CH?CH.type:'ziel';
+  $('chTarget').value=CH&&CH.target?CH.target:50;$('chT1').value=CH&&CH.t?CH.t[0]:'Team Rot';$('chT2').value=CH&&CH.t?CH.t[1]:'Team Schwarz';
+  $('chAlt').checked=CH?!!CH.alt:true;$('chEnd').style.display=CH?'':'none';$('chGo').textContent=CH?'Neu starten':'Starten';
+  markCH();$('chSheet').classList.add('open');
+}
+function markCH(){document.querySelectorAll('#chType [data-ct]').forEach(b=>b.classList.toggle('on',b.dataset.ct===chSel));
+  $('chHint').textContent=CH_HINT[chSel];$('chZiel').style.display=chSel==='ziel'?'':'none';$('chTeam').style.display=chSel==='team'?'':'none';}
+$('chType').addEventListener('click',e=>{const b=e.target.closest('[data-ct]');if(b){chSel=b.dataset.ct;markCH();}});
+$('chGo').addEventListener('click',()=>{
+  if(chSel==='serie'&&!cfg.fWho){cfg.fWho=true;saveCfg();applyFeatures();}
+  CH={id:uid(),type:chSel,target:Math.max(5,+$('chTarget').value||50),t:[$('chT1').value.trim()||'Team 1',$('chT2').value.trim()||'Team 2'],cur:'A',alt:$('chAlt').checked};
+  saveCH();$('chSheet').classList.remove('open');renderCH();
+});
+$('chEnd').addEventListener('click',()=>{if(!confirm('Challenge beenden? Die Würfe bleiben gespeichert.'))return;CH=null;saveCH();$('chSheet').classList.remove('open');renderCH();});
+$('chCancel').addEventListener('click',()=>$('chSheet').classList.remove('open'));
+$('chBtn').addEventListener('click',openCH);
+
+/* ---------- Overlay / Einrichten ---------- */
+let edit=false,drag=null;
+function vrect(){const W_=innerWidth,H=innerHeight,vw=vid.videoWidth||16,vh=vid.videoHeight||9,s=Math.min(W_/vw,H/vh);return {x:(W_-vw*s)/2,y:(H-vh*s)/2,w:vw*s,h:vh*s};}
+function draw(){
+  const dpr=devicePixelRatio||1,W_=innerWidth,H=innerHeight;
+  if(ov.width!==W_*dpr||ov.height!==H*dpr){ov.width=W_*dpr;ov.height=H*dpr;}
+  octx.setTransform(dpr,0,0,dpr,0,0);octx.clearRect(0,0,W_,H);
+  const r=vrect(),bt=r.y+Math.min(cfg.bt,cfg.bb)*r.h,bb=r.y+Math.max(cfg.bt,cfg.bb)*r.h;
+  octx.fillStyle='rgba(80,200,255,0.12)';octx.fillRect(r.x,bt,r.w,bb-bt);
+  if(!edit){
+    octx.strokeStyle='rgba(80,200,255,0.8)';octx.lineWidth=1.5;
+    for(const y of [bt,bb]){octx.beginPath();octx.moveTo(r.x,y);octx.lineTo(r.x+r.w,y);octx.stroke();}
+    octx.strokeStyle='#ff9d1a';octx.lineWidth=2;octx.fillStyle='#ff9d1a';octx.font='bold 20px system-ui';
+    for(const k of ['L','R']){const x=r.x+cfg[k]*r.w;octx.beginPath();octx.moveTo(x,r.y);octx.lineTo(x,r.y+r.h);octx.stroke();octx.fillText(k,x+6,r.y+r.h-14);}
+    drawZones(r,false);
+  }else drawEdit(r,bt,bb);
+  octx.fillStyle='#4da3ff';
+  if(cfg.diag&&mH){octx.imageSmoothingEnabled=false;octx.drawImage(mc,r.x,r.y+mY0/PH*r.h,r.w,mH/PH*r.h);}
+  const py=y=>r.y+y/PH*r.h;
+  for(const p of lastSamples){octx.beginPath();octx.arc(r.x+p.x/PW*r.w,py(p.y),5,0,7);octx.fill();}
+  if(blobX!=null){octx.strokeStyle='#3f3';octx.lineWidth=3;octx.beginPath();octx.arc(r.x+blobX/PW*r.w,py(blobY),14,0,7);octx.stroke();}
+  $('fps').textContent=fpsAvg?Math.round(fpsAvg)+' B/s':'';
+}
+/* Einrichte-Modus: gut sichtbare Griffe zum Verschieben */
+function pill(x,y,txt,bgc,fg){octx.font='bold 17px system-ui';const w=octx.measureText(txt).width+22;
+  octx.fillStyle=bgc;octx.beginPath();octx.roundRect(x-w/2,y-16,w,32,16);octx.fill();octx.fillStyle=fg||'#000';octx.textAlign='center';octx.textBaseline='middle';octx.fillText(txt,x,y+1);octx.textAlign='start';octx.textBaseline='alphabetic';}
+function grip(x,y,col,vertical,active){
+  const rr=active?30:26;octx.save();octx.shadowColor=col;octx.shadowBlur=active?24:12;
+  octx.fillStyle=col;octx.beginPath();octx.arc(x,y,rr,0,7);octx.fill();octx.restore();
+  octx.strokeStyle='#fff';octx.lineWidth=3;octx.beginPath();octx.arc(x,y,rr,0,7);octx.stroke();
+  octx.fillStyle='#000';octx.beginPath();const a=11,b=7;
+  if(vertical){octx.moveTo(x,y-a-6);octx.lineTo(x-b,y-6);octx.lineTo(x+b,y-6);octx.closePath();octx.moveTo(x,y+a+6);octx.lineTo(x-b,y+6);octx.lineTo(x+b,y+6);octx.closePath();}
+  else{octx.moveTo(x-a-6,y);octx.lineTo(x-6,y-b);octx.lineTo(x-6,y+b);octx.closePath();octx.moveTo(x+a+6,y);octx.lineTo(x+6,y-b);octx.lineTo(x+6,y+b);octx.closePath();}
+  octx.fill();
+}
+function drawEdit(r,bt,bb){
+  // außerhalb des Bandes abdunkeln
+  octx.fillStyle='rgba(0,0,0,0.45)';octx.fillRect(r.x,r.y,r.w,bt-r.y);octx.fillRect(r.x,bb,r.w,r.y+r.h-bb);
+  const t=performance.now()/1000,pulse=0.6+0.4*Math.sin(t*4);
+  // Bandkanten
+  for(const [key,y] of [['bt',bt],['bb',bb]]){const act=drag===key;
+    octx.strokeStyle=`rgba(80,200,255,${act?1:pulse})`;octx.lineWidth=act?6:5;octx.setLineDash([16,10]);
+    octx.beginPath();octx.moveTo(r.x,y);octx.lineTo(r.x+r.w,y);octx.stroke();octx.setLineDash([]);
+    for(const gx of [r.x+r.w*0.25,r.x+r.w*0.75])grip(gx,y,'#50c8ff',true,act);}
+  pill(r.x+r.w*0.5,(bt+bb)/2,'Wurfbereich – Kanten hoch/runter ziehen','#50c8ffdd');
+  // Stangen
+  for(const k of ['L','R']){const x=r.x+cfg[k]*r.w,act=drag===k;
+    octx.strokeStyle=`rgba(255,157,26,${act?1:pulse})`;octx.lineWidth=act?7:6;octx.setLineDash([16,10]);
+    octx.beginPath();octx.moveTo(x,r.y);octx.lineTo(x,r.y+r.h);octx.stroke();octx.setLineDash([]);
+    for(const gy of [r.y+r.h*0.15,r.y+r.h*0.85])grip(x,gy,'#ff9d1a',false,act);
+    pill(x,r.y+r.h*0.15+48,'Stange '+k,'#ff9d1a');}
+  drawZones(r,true);
+  pill(r.x+r.w/2,r.y+26,'✎ Einrichten: Griffe ziehen · Sperrzonen unten anlegen','#000c','#fff');
+}
+function hatch(x,y,w,h){octx.save();octx.beginPath();octx.rect(x,y,w,h);octx.clip();octx.fillStyle='rgba(208,21,43,0.28)';octx.fillRect(x,y,w,h);
+  octx.strokeStyle='rgba(255,80,100,0.55)';octx.lineWidth=2;for(let i=-h;i<w;i+=18){octx.beginPath();octx.moveTo(x+i,y+h);octx.lineTo(x+i+h,y);octx.stroke();}octx.restore();}
+function zoneRect(r,z){const x0=r.x+Math.min(z.x0,z.x1)*r.w,y0=r.y+Math.min(z.y0,z.y1)*r.h;return {x:x0,y:y0,w:Math.abs(z.x1-z.x0)*r.w,h:Math.abs(z.y1-z.y0)*r.h};}
+function drawZones(r,full){
+  const Lp=r.x+Math.min(cfg.L,cfg.R)*r.w,Rp=r.x+Math.max(cfg.L,cfg.R)*r.w;
+  if(cfg.blockL){hatch(r.x,r.y,Lp-r.x,r.h);if(full)pill((r.x+Lp)/2,r.y+r.h*0.5,'gesperrt','#d0152b','#fff');}
+  if(cfg.blockR){hatch(Rp,r.y,r.x+r.w-Rp,r.h);if(full)pill((Rp+r.x+r.w)/2,r.y+r.h*0.5,'gesperrt','#d0152b','#fff');}
+  (cfg.zones||[]).forEach(z=>{const q=zoneRect(r,z);hatch(q.x,q.y,q.w,q.h);
+    octx.strokeStyle='#ff3347';octx.lineWidth=full?3:1.5;octx.strokeRect(q.x,q.y,q.w,q.h);
+    if(full){pill(q.x+q.w/2,q.y+q.h/2,'Sperrzone','#d0152b','#fff');
+      grip(q.x+q.w,q.y+q.h,'#ff3347',false,false);
+      octx.fillStyle='#000';octx.beginPath();octx.arc(q.x+q.w,q.y,18,0,7);octx.fill();octx.strokeStyle='#fff';octx.lineWidth=2;octx.stroke();
+      octx.fillStyle='#fff';octx.font='bold 20px system-ui';octx.textAlign='center';octx.textBaseline='middle';octx.fillText('✕',q.x+q.w,q.y+1);octx.textAlign='start';octx.textBaseline='alphabetic';}});
+}
+function setEdit(on){edit=on;$('editBtn').classList.toggle('on',edit);blobX=null;
+  $('editBar').style.display=edit?'flex':'none';$('fbar').style.display=edit?'none':'';
+  ['recent','chPanel'].forEach(id=>$(id).style.visibility=edit?'hidden':'');if(edit)$('rlBox').style.display='none';else renderRL();renderEditBar();closePop();
+  if(edit){$('result').style.display='none';hideHS();$('status').textContent='EINRICHTEN';$('status').className='';}else if(pctx)relearn();}
+$('editBtn').addEventListener('click',()=>setEdit(!edit));
+function renderEditBar(){document.querySelectorAll('#editBar [data-eb]').forEach(b=>{const k=b.dataset.eb;if(k==='L'||k==='R')b.classList.toggle('on',!!cfg['block'+k]);});}
+$('editBar').addEventListener('click',e=>{const b=e.target.closest('[data-eb]');if(!b)return;const k=b.dataset.eb;
+  if(k==='L'||k==='R'){cfg['block'+k]=!cfg['block'+k];}
+  else if(k==='add'){const Lf=Math.min(cfg.L,cfg.R);cfg.zones=(cfg.zones||[]).concat([{x0:Math.max(0.02,Lf-0.22),x1:Math.max(0.1,Lf-0.04),y0:0.2,y1:0.8}]);}
+  else if(k==='done'){setEdit(false);return;}
+  saveCfg();renderEditBar();});
+let dz=null;
+ov.addEventListener('pointerdown',e=>{
+  if(!edit)return;const r=vrect();
+  const zs=cfg.zones||[];
+  for(let i=zs.length-1;i>=0;i--){const q=zoneRect(r,zs[i]);
+    if(Math.hypot(e.clientX-(q.x+q.w),e.clientY-q.y)<26){zs.splice(i,1);saveCfg();return;}
+    if(Math.hypot(e.clientX-(q.x+q.w),e.clientY-(q.y+q.h))<36){dz={i,mode:'rs'};ov.setPointerCapture(e.pointerId);return;}
+    if(e.clientX>q.x&&e.clientX<q.x+q.w&&e.clientY>q.y&&e.clientY<q.y+q.h&&Math.abs(e.clientX-(r.x+cfg.L*r.w))>30&&Math.abs(e.clientX-(r.x+cfg.R*r.w))>30){
+      dz={i,mode:'mv',fx:(e.clientX-r.x)/r.w,fy:(e.clientY-r.y)/r.h,z:Object.assign({},zs[i])};ov.setPointerCapture(e.pointerId);return;}}
+  const c=[['L',Math.abs(e.clientX-(r.x+cfg.L*r.w))],['R',Math.abs(e.clientX-(r.x+cfg.R*r.w))],
+           ['bt',Math.abs(e.clientY-(r.y+cfg.bt*r.h))],['bb',Math.abs(e.clientY-(r.y+cfg.bb*r.h))]].sort((a,b)=>a[1]-b[1]);
+  if(c[0][1]<60){drag=c[0][0];ov.setPointerCapture(e.pointerId);}
+});
+ov.addEventListener('pointermove',e=>{
+  if(dz){const r=vrect(),cl=v=>Math.min(1,Math.max(0,v)),z=cfg.zones[dz.i],fx=(e.clientX-r.x)/r.w,fy=(e.clientY-r.y)/r.h;if(!z)return;
+    if(dz.mode==='rs'){z.x0=Math.min(z.x0,z.x1);z.y0=Math.min(z.y0,z.y1);z.x1=cl(Math.max(z.x0+0.03,fx));z.y1=cl(Math.max(z.y0+0.03,fy));}
+    else{const o=dz.z,w=Math.abs(o.x1-o.x0),h=Math.abs(o.y1-o.y0);let nx=Math.min(o.x0,o.x1)+fx-dz.fx,ny=Math.min(o.y0,o.y1)+fy-dz.fy;
+      nx=Math.min(1-w,Math.max(0,nx));ny=Math.min(1-h,Math.max(0,ny));z.x0=nx;z.x1=nx+w;z.y0=ny;z.y1=ny+h;}
+    return;}
+  if(!drag)return;const r=vrect(),cl=v=>Math.min(1,Math.max(0,v));
+  if(drag==='L'||drag==='R')cfg[drag]=cl((e.clientX-r.x)/r.w);else cfg[drag]=cl((e.clientY-r.y)/r.h);});
+ov.addEventListener('pointerup',()=>{if(dz){dz=null;saveCfg();return;}if(!drag)return;const band=drag==='bt'||drag==='bb';drag=null;saveCfg();if(band&&pctx)relearn();});
+
+/* ---------- Einstellungen ---------- */
+const fields={iS:'S',iD:'D',iF:'fov',iH:'hold',iT:'thr',iB:'ball',iV:'vmax'};
+const sels={iU:'unit'};
+const FEATS=[
+  {k:'fWho',l:'👤 Namen'},{k:'fRecent',l:'📋 Letzte',o:'recent'},{k:'fHS',l:'🏆 Bestenliste',o:'hs'},
+  {k:'fArt',l:'🤾 Wurfart'},{k:'fSlow',l:'▶ Zeitlupe',o:'slow'},{k:'fMove',l:'🎥 Wurfbewegung',o:'slow'},
+  {k:'fVoice',l:'🔊 Ansage'},{k:'fCh',l:'🎯 Challenge',o:'ch'},{k:'fRelay',l:'🔁 Staffel',o:'relay'}];
+function renderBar(){
+  $('fbar').innerHTML=FEATS.map(f=>`<div class="fb${cfg[f.k]?' on':''}"><button data-f="${f.k}">${f.l}</button>${f.o?`<button class="o" data-o="${f.o}">▾</button>`:''}</div>`).join('');
+}
+$('fbar').addEventListener('click',e=>{
+  const o=e.target.closest('[data-o]');if(o){openPop(o.dataset.o);return;}
+  const b=e.target.closest('[data-f]');if(!b)return;const k=b.dataset.f;
+  cfg[k]=!cfg[k];
+  if(k==='fMove'&&cfg.fMove)cfg.fSlow=true;          // Wurfbewegung braucht die Zeitlupe
+  if(k==='fSlow'&&!cfg.fSlow)cfg.fMove=false;
+  if(k==='fVoice'&&cfg.fVoice){unlockVoice();say('Ansage ist an');}
+  saveCfg();closePop();renderBar();applyFeatures();
+  if(k==='fCh'&&cfg.fCh&&!CH)openCH();
+  if(k==='fRelay'){if(cfg.fRelay){if(!RL)openRL();}else{RL=null;saveRL();renderRL();}}
+  if(k==='fMove'&&cfg.fMove)toast('Werfer seitlich ins Kamerabild stellen – mind. 1 m links neben der linken Stange');
+});
+function chipRow(label,key,opts,fmtL){return `<div class="pr"><span>${label}</span>${opts.map(v=>`<button class="chip${String(cfg[key])===String(v)?' on':''}" data-pk="${key}" data-pv="${v}">${fmtL?fmtL(v):v}</button>`).join('')}</div>`;}
+let popKind=null;
+function openPop(kind){
+  if(kind==='ch'){closePop();openCH();return;}
+  if(kind==='relay'){closePop();openRL();return;}
+  if(popKind===kind){closePop();return;}
+  popKind=kind;let h='';
+  if(kind==='recent')h='<h4>📋 Letzte Würfe</h4>'+chipRow('Anzahl','nRecent',[3,5,10]);
+  if(kind==='hs')h='<h4>🏆 Bestenliste</h4>'+chipRow('Plätze','nTop',[3,5,10],v=>'Top '+v)+chipRow('Zeitraum','scope',['heute','gesamt'],v=>v==='heute'?'Heute':'Gesamt')+
+    chipRow('Nach dem Wurf','hsHold',[0,4,6,10],v=>v?v+' s':'aus')+'<div class="pr"><button class="btn" id="popHS">Jetzt anzeigen</button></div>'+
+    '<div class="hint">Pro Spieler zählt nur der beste Wurf, gezeigt werden nur die Top-Plätze. Braucht die Anmeldung.</div>';
+  if(kind==='slow')h='<h4>▶ Zeitlupe</h4>'+chipRow('Abspielen','fSlowAuto',[false,true],v=>v?'automatisch':'per Knopf')+
+    chipRow('Vorlauf','fMove',[false,true],v=>v?'mit Wurfbewegung (2,5 s)':'kurz (0,6 s)')+
+    '<div class="hint">Für die Wurfbewegung muss der Werfer seitlich im Kamerabild stehen (mind. 1 m links neben der linken Stange). Bewegungen dort lösen keine Messung aus.</div>';
+  $('pop').innerHTML=h;$('pop').style.display='block';
+}
+function closePop(){popKind=null;$('pop').style.display='none';}
+$('pop').addEventListener('click',e=>{
+  if(e.target.id==='popHS'){closePop();hsCat=catOfNew();showHS(null,0);return;}
+  const c=e.target.closest('[data-pk]');if(!c)return;const k=c.dataset.pk;let v=c.dataset.pv;
+  v=v==='true'?true:v==='false'?false:isNaN(+v)?v:+v;cfg[k]=v;if(k==='fMove'&&v)cfg.fSlow=true;
+  saveCfg();const kind=popKind;popKind=null;openPop(kind);renderBar();renderRecent();if($('hs').style.display==='block')renderHS();
+});
+function toast(t){const e=$('msgToast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500);}
+function applyFeatures(){
+  $('who').style.display=cfg.fWho?'':'none';$('hsBtn').style.display=cfg.fHS?'':'none';
+  $('artBtn').style.display=$('handBtn').style.display=cfg.fArt?'':'none';$('chBtn').style.display=cfg.fCh?'':'none';
+  if(!cfg.fSlow){$('slowBtn').style.display='none';}
+  renderArt();renderCH();
+  if(!cfg.fHS)hideHS();renderRecent();
+  renderRL();
+  if((cfg.fWho||cfg.fHS||cfg.fRelay)&&!Cloud.user())Cloud.requireLogin(()=>loadData(),{title:'Wurfmessung',back:'../'});
+}
+function fillPanel(){$('iDg').checked=!!cfg.diag;for(const id in fields)$(id).value=cfg[fields[id]];for(const id in sels)$(id).value=String(cfg[sels[id]]);dminHint();}
+function dminHint(){const dmin=(cfg.S/2)*1.15/Math.tan(cfg.fov*Math.PI/360);
+  $('dminHint').textContent='Damit beide Stangen gut im Bild sind, braucht das iPad bei diesem Kamerawinkel mindestens ca. '+fmt(dmin,1)+' m Entfernung.';}
+for(const id in fields)$(id).addEventListener('change',()=>{const v=parseFloat($(id).value);if(v>=0){cfg[fields[id]]=v;saveCfg();dminHint();}});
+for(const id in sels)$(id).addEventListener('change',()=>{cfg[sels[id]]=$(id).value;saveCfg();renderVal();renderRecent();if($('hs').style.display==='block')renderHS();});
+$('iDg').addEventListener('change',()=>{cfg.diag=$('iDg').checked;saveCfg();});
+$('gearBtn').addEventListener('click',()=>{fillPanel();$('panel').classList.add('open');});
+$('bClose').addEventListener('click',()=>$('panel').classList.remove('open'));
+$('bGeo').addEventListener('click',()=>markersFromGeometry());
+$('bFov').addEventListener('click',()=>{fovFromMarkers();fillPanel();});
+$('bLearn').addEventListener('click',()=>{if(pctx)relearn();});
+/* ---------- Aufbau-Skizze (maßstäblich aus den aktuellen Werten) ---------- */
+function sketchSVG(){
+  const S=cfg.S,D=cfg.D,half=cfg.fov*Math.PI/360,dmin=(S/2)*1.15/Math.tan(half);
+  const k=Math.min(560/(S*1.5),270/D),cx=450,py=95,iy=py+D*k,hw=S/2*k;
+  const reach=(D+0.6)*k,fx=Math.tan(half)*reach;
+  const f=v=>fmt(v,1).replace(',0','');
+  return `<svg viewBox="0 0 900 ${Math.round(iy+70)}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+  <rect width="100%" height="100%" fill="#0d0e11"/>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffd166"/></marker>
+  <marker id="dm" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 2L5 5L0 8M10 2L5 5L10 8" stroke="#c9ced6" fill="none"/></marker></defs>
+  <path d="M${cx} ${iy} L${cx-fx} ${iy-reach} L${cx+fx} ${iy-reach}Z" fill="#3ec1ff22" stroke="#3ec1ff66" stroke-dasharray="6 6"/>
+  <text x="${cx}" y="${iy-40}" fill="#3ec1ff" font-size="14" text-anchor="middle">Bildbereich (${f(cfg.fov)}°)</text>
+  <line x1="40" y1="${py}" x2="860" y2="${py}" stroke="#ffd166" stroke-width="3" marker-end="url(#ar)"/>
+  <text x="40" y="${py-12}" fill="#ffd166" font-size="16">Wurfbahn – Ball fliegt über den Stangen</text>
+  <g fill="#ff9d1a"><circle cx="${cx-hw}" cy="${py}" r="9"/><circle cx="${cx+hw}" cy="${py}" r="9"/></g>
+  <text x="${cx-hw}" y="${py+30}" fill="#ff9d1a" font-size="15" text-anchor="middle">Stange L</text>
+  <text x="${cx+hw}" y="${py+30}" fill="#ff9d1a" font-size="15" text-anchor="middle">Stange R</text>
+  <line x1="${cx-hw}" y1="${py-40}" x2="${cx+hw}" y2="${py-40}" stroke="#c9ced6" marker-start="url(#dm)" marker-end="url(#dm)"/>
+  <text x="${cx}" y="${py-48}" fill="#fff" font-size="18" font-weight="700" text-anchor="middle">${f(S)} m</text>
+  <line x1="${cx}" y1="${py}" x2="${cx}" y2="${iy-16}" stroke="#c9ced6" stroke-dasharray="4 5"/>
+  <text x="${cx+12}" y="${(py+iy)/2}" fill="#fff" font-size="18" font-weight="700">${f(D)} m</text>
+  <text x="${cx+12}" y="${(py+iy)/2+20}" fill="#8b919b" font-size="13">mind. ${f(dmin)} m</text>
+  <rect x="${cx-30}" y="${iy-10}" width="60" height="20" rx="4" fill="#d0152b"/><circle cx="${cx}" cy="${iy-10}" r="4" fill="#fff"/>
+  <text x="${cx}" y="${iy+34}" fill="#fff" font-size="16" text-anchor="middle">iPad (quer, Rückkamera zu den Stangen)</text>
+  <g transform="translate(${cfg.fMove?Math.max(cx-hw-70,cx-fx+40):70} ${py+60})"><circle r="11" fill="#5dd39e"/><path d="M-14 40 L0 14 L14 40 M0 14 L0 -4 M0 4 L22 -14" stroke="#5dd39e" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+  <text x="${cfg.fMove?Math.max(cx-hw-70,cx-fx+40):70}" y="${py+128}" fill="#5dd39e" font-size="14" text-anchor="middle">${cfg.fMove?"Werfer im Bild, links der Stange":"Werfer außerhalb"}</text>
+  <text x="890" y="${iy+60}" fill="#8b919b" font-size="12" text-anchor="end">Draufsicht · maßstäblich nach den eingestellten Werten</text>
+  </svg>`;
+}
+function openSketch(){$('skSvg').innerHTML=sketchSVG();$('sketch').classList.add('open');}
+$('bSketch').addEventListener('click',openSketch);$('startSketch').addEventListener('click',openSketch);
+$('skClose').addEventListener('click',()=>$('sketch').classList.remove('open'));
+$('skPrint').addEventListener('click',()=>window.print());
+$('sketch').addEventListener('click',e=>{if(e.target===$('sketch'))$('sketch').classList.remove('open');});
+setStatus();
+
+/* ---------- Start ---------- */
+renderBar();loadData();applyFeatures();
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState!=='visible')return;
+  if(state==='track')return;await loadData();
+});
+})();
+</script>
+<script>Anleitung.knopf(document.getElementById('hilfe'),'wurf','btn');Verein.laden();</script>
+</body>
+</html>

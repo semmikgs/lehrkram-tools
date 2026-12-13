@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einrichtung · trainerwerk</title>
+<link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
+<style>
+:root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e2e2e2;--bg:#f6f6f7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+header{background:#fff;border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header img{height:48px;width:48px;object-fit:contain;border-radius:50%;background:#fff}
+header h1{flex:1;margin:0;font-size:18px;line-height:1.15}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.ib{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
+.ib.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+main{max-width:860px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{margin:0 0 4px;font-size:16px}
+.card p.muted,.muted{color:var(--muted);font-size:13px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid #ccc;border-radius:10px;background:#fff;width:100%}
+input[type=color]{height:44px;padding:3px}
+.logo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo img{width:88px;height:88px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.mods label{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.mods input{width:20px;height:20px;accent-color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.leiste{position:sticky;bottom:0;background:rgba(246,246,247,.95);padding:10px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
+code{background:#f0f0f2;border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1a1a1a;color:#fff;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 24px}footer.fuss a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <a href="../" title="Zum Cockpit"><img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt=""></a>
+  <h1>Einrichtung<small data-verein="zeile"></small></h1>
+  <span id="hilfe"></span>
+  <a class="ib" href="../">← Cockpit</a>
+</header>
+<main>
+  <section class="card">
+    <h2>Vorlage</h2>
+    <p class="muted">Füllt alle Felder für einen bekannten Verein aus. Danach kannst du alles anpassen.</p>
+    <div class="row">
+      <select id="vorlage" style="max-width:320px"><option value="">– keine (neutral) –</option><option value="mtv">MTV Schwarmstedt</option></select>
+      <button class="ib" id="vorlageUebernehmen" type="button">Vorlage übernehmen</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Verein &amp; Mannschaft</h2>
+    <p class="muted">Erscheint im Kopf aller Module, auf Berichten und im Spieler-Link.</p>
+    <div class="grid">
+      <label class="f">Vereinsname<input id="name" maxlength="60" placeholder="z. B. MTV Schwarmstedt"></label>
+      <label class="f">Kurzname<input id="kurz" maxlength="20" placeholder="z. B. MTV"></label>
+      <label class="f">Mannschaft (kurz)<input id="mannschaft" maxlength="30" placeholder="z. B. mJD"></label>
+      <label class="f">Mannschaft (lang)<input id="mannschaftLang" maxlength="40" placeholder="z. B. D-Jugend"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Logo &amp; Farbe</h2>
+    <div class="logo">
+      <img id="logoBild" alt="Logo">
+      <div class="row">
+        <label class="ib">Logo wählen …<input id="logoDatei" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
+        <button class="ib" id="logoWeg" type="button">Standard-Logo</button>
+      </div>
+      <label class="f" style="min-width:160px">Vereinsfarbe<input id="farbe" type="color"></label>
+    </div>
+    <p class="muted" style="margin-top:8px">Das Bild wird auf höchstens 256 Pixel verkleinert und in deinen Einstellungen gespeichert.</p>
+  </section>
+
+  <section class="card">
+    <h2>Spielplan &amp; Links</h2>
+    <p class="muted">Adressen auf lehrkram.de (z. B. <code>/handball/mtv/daten.json</code>). Leer = ausgeblendet.</p>
+    <div class="grid">
+      <label class="f">Spielplan-Datei (daten.json)<input id="spielplan" placeholder="/handball/…/daten.json"></label>
+      <label class="f">Seite „alle Spiele“<input id="spiele" placeholder="/handball/…/"></label>
+      <label class="f">Abrechnung<input id="abrechnung" placeholder="/handball/abrechnung/"></label>
+      <label class="f">Adventskalender<input id="advent" placeholder="/handball/…/advent/"></label>
+      <label class="f">Trainingsplanung<input id="planung"></label>
+      <label class="f">Taktikboard<input id="taktik"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Module im Cockpit</h2>
+    <p class="muted">Haken weg = Kachel ausgeblendet. Gespeicherte Daten bleiben erhalten.</p>
+    <div class="mods" id="module"></div>
+  </section>
+
+  <section class="card">
+    <h2>Heimtraining für Spieler und Eltern</h2>
+    <p class="muted">Dieser Link zeigt die Heimtraining-Karten mit deinem Vereinsnamen und deiner Farbe – ohne Konto. Der Fortschritt bleibt auf dem Gerät des Kindes.</p>
+    <div class="row"><code id="spielerLink"></code><button class="ib" id="linkKopieren" type="button">Link kopieren</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Sicherung</h2>
+    <p class="muted">Alle Daten (Kader, Würfe, Technik, Merkliste, Vereinsdaten) als eine Datei – z. B. für ein neues Gerät oder vor dem Löschen.</p>
+    <div class="row">
+      <button class="ib" id="sichernAlles" type="button">Alle Daten herunterladen</button>
+      <label class="ib">Sicherung laden …<input id="sicherungDatei" type="file" accept="application/json,.json" hidden></label>
+    </div>
+    <p class="muted" id="speicherInfo" style="margin-top:8px"></p>
+  </section>
+</main>
+<div class="leiste"><a class="ib" href="../">Abbrechen</a><button class="ib pri" id="speichern" type="button">Speichern</button></div>
+<footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
+<div id="toast"></div>
+
+<script src="/lib/lehrkram.js"></script>
+<script src="../shared/speicher.js?v=20261213"></script>
+<script src="../shared/verein.js?v=20261213"></script>
+<script src="../shared/anleitung.js?v=20261213"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'spielplan', 'spiele', 'abrechnung', 'advent', 'planung', 'taktik'];
+  let c = Verein.roh();
+  function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200); }
+
+  function zeigen() {
+    FELDER.forEach((k) => { $(k).value = c[k] || ''; });
+    $('farbe').value = /^#[0-9a-f]{6}$/i.test(c.farbe) ? c.farbe : '#c8102e';
+    $('logoBild').src = Verein.url(c.logo);
+    $('vorlage').value = c.vorlage || '';
+    $('module').innerHTML = Object.entries(Verein.MODULE).map(([k, n]) =>
+      `<label><input type="checkbox" data-m="${k}"${c.module[k] !== false ? ' checked' : ''}> ${n}</label>`).join('');
+    $('spielerLink').textContent = Verein.spielerLink('heimtraining/');
+  }
+  function lesen() {
+    FELDER.forEach((k) => { c[k] = $(k).value.trim(); });
+    c.farbe = $('farbe').value;
+    c.module = {}; document.querySelectorAll('[data-m]').forEach((i) => { c.module[i.dataset.m] = i.checked; });
+    return c;
+  }
+  /* Vorschau im Kopf beim Tippen */
+  document.addEventListener('input', (e) => { if (e.target.closest('main')) { Verein.vorschau(lesen()); $('spielerLink').textContent = Verein.spielerLink('heimtraining/'); } });
+
+  $('vorlageUebernehmen').onclick = () => {
+    const id = $('vorlage').value;
+    if (!confirm(id ? 'Alle Felder mit der Vorlage füllen?' : 'Alle Felder auf neutral zurücksetzen?')) return;
+    c = Verein.vorlage(id); zeigen(); Verein.vorschau(c); toast('Vorlage übernommen – noch speichern');
+  };
+  $('logoWeg').onclick = () => { c.logo = Verein.STANDARD.logo; $('logoBild').src = Verein.url(c.logo); Verein.vorschau(lesen()); };
+  $('logoDatei').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { c.logo = await verkleinern(f); $('logoBild').src = c.logo; Verein.vorschau(lesen()); }
+    catch (x) { toast('Bild konnte nicht gelesen werden'); }
+  };
+  async function verkleinern(datei) {
+    const url = URL.createObjectURL(datei);
+    try {
+      const img = await new Promise((ok, fehl) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fehl; i.src = url; });
+      const g = 256, w = img.naturalWidth || g, h = img.naturalHeight || g, k = Math.min(1, g / Math.max(w, h));
+      const cv = document.createElement('canvas'); cv.width = Math.round(w * k) || g; cv.height = Math.round(h * k) || g;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/png');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  $('linkKopieren').onclick = async () => {
+    try { await navigator.clipboard.writeText($('spielerLink').textContent); toast('Link kopiert'); }
+    catch (e) { toast('Bitte den Link markieren und kopieren'); }
+  };
+  $('speichern').onclick = () => { Verein.speichern(lesen()); toast('Gespeichert ✓'); setTimeout(() => { location.href = '../'; }, 700); };
+
+  /* Sicherung */
+  const heute = () => new Date().toISOString().slice(0, 10);
+  $('sichernAlles').onclick = async () => {
+    const dokumente = await Cloud.speicher.alles();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'trainerwerk', version: 1, erstellt: new Date().toISOString(), dokumente }, null, 1)], { type: 'application/json' }));
+    a.download = 'trainerwerk-sicherung_' + heute() + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  };
+  $('sicherungDatei').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.format !== 'trainerwerk' || !j.dokumente) throw new Error('keine Sicherung von trainerwerk');
+      const namen = Object.keys(j.dokumente).filter((k) => /^[a-z0-9:_-]{1,60}$/.test(k));
+      if (!confirm('Sicherung laden? Ersetzt: ' + namen.join(', '))) return;
+      namen.forEach((k) => Cloud.save(k, j.dokumente[k]));
+      await Cloud.flush();
+      if (j.dokumente.verein) Verein.speichern(j.dokumente.verein);
+      c = Verein.roh(); zeigen(); toast('Sicherung geladen ✓');
+    } catch (x) { toast('Laden fehlgeschlagen: ' + x.message); }
+  };
+
+  Anleitung.knopf($('hilfe'), 'einrichtung');
+  Cloud.requireLogin(async (u) => {
+    $('speicherInfo').textContent = u.lokal ? 'Gespeichert wird nur auf diesem Gerät.' : 'Gespeichert wird in deinem Konto (' + u.email + ').';
+    await Verein.laden(); c = Verein.roh(); zeigen();
+  }, { title: 'Einrichtung', back: '../' });
+})();
+</script>
+</body>
+</html>

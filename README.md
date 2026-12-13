@@ -20,3 +20,4 @@ Aufbau eines Tool-Ordners:
 | Ordner | Adresse | Welten |
 |---|---|---|
 | `sprintmessung/` | `/sport/sprintmessung/` | handball, schule |
+| `trainerwerk/` | `/handball/trainerwerk/` | handball |
