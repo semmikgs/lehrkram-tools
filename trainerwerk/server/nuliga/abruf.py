@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""nuLiga-Abruf für trainerwerk (läuft auf dem Server, z. B. jede Minute per systemd-Timer).
+
+Ein Durchlauf:
+  1. liest die Leseregel (public.tw_nuliga_regel, vom Admin im Konfigurator gepflegt),
+  2. erledigt offene Prüfaufträge (public.tw_nuliga_test: Einrichtung und Konfigurator),
+  3. holt fällige Staffeln neu (public.tw_nuliga_staffel; nur solche, die in den letzten Tagen genutzt wurden).
+
+Die Regel beschreibt, WO auf den nuLiga-Seiten was steht (URLs, Spalten, Muster). Ändert nuLiga etwas,
+passt der Admin nur die Regel an – dieses Skript bleibt gleich.
+
+Aufruf:   TW_NULIGA_DB="postgresql://postgres:…@127.0.0.1:5432/postgres" python3 abruf.py
+          python3 abruf.py --link "<nuLiga-Link>" [--team "MTV Schwarmstedt"] [--regel regel.json]   (nur lesen, ohne Datenbank)
+Braucht:  python3-requests, python3-bs4, python3-psycopg2 (nur für den Datenbank-Teil)
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+import time
+from urllib.parse import parse_qs, urlparse
+
+import requests
+from bs4 import BeautifulSoup
+
+
+class LeseFehler(Exception):
+    pass
+
+
+def text(el):
+    return re.sub(r"\s+", " ", el.get_text(" ") if el else "").strip()
+
+
+def link_zerlegen(link, regel):
+    """Gleiche Prüfung wie public.tw_nuliga_link in der Datenbank."""
+    link = (link or "").strip()
+    u = urlparse(link)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host:
+        raise LeseFehler("Bitte den vollständigen Link (beginnt mit https://) einfügen.")
+    if not any(host == h or host.endswith("." + h) for h in regel.get("hosts", ["liga.nu"])):
+        raise LeseFehler(f"Das ist kein nuLiga-Link ({host}).")
+    m = re.match(r"^(https://[^?#]*/wa/)", link)
+    champ = re.search(r"[?&]championship=([^&#]+)", link)
+    group = re.search(r"[?&]group=([0-9]+)", link)
+    if not (m and champ and group):
+        raise LeseFehler("Im Link fehlt die Staffel (championship und group). Bitte den Link der Tabellen-Seite deiner Staffel nehmen.")
+    verband = (parse_qs(u.query).get("federation") or [None])[0]
+    if not verband:
+        vm = re.search((regel.get("verband") or {}).get("aus_host", r"^([a-z]+)-"), host)
+        verband = vm.group(1).upper() if vm else ""
+    return {"basis": m.group(1), "championship": champ.group(1), "group": group.group(1), "verband": verband, "host": host}
+
+
+class Leser:
+    """Liest eine Staffel nach der Regel. protokoll sammelt jeden Schritt (für den Konfigurator)."""
+
+    def __init__(self, regel, abrufen=None):
+        self.regel = regel
+        self.protokoll = []
+        a = regel.get("abruf", {})
+        self.timeout = a.get("timeout", 30)
+        self.sitzung = requests.Session()
+        self.sitzung.headers["User-Agent"] = a.get("user_agent", "Mozilla/5.0 (lehrkram.de trainerwerk)")
+        self._abrufen = abrufen          # für Tests: Funktion url -> html
+        self._erster = True
+
+    def log(self, s):
+        self.protokoll.append(s)
+
+    def seite(self, url):
+        if not self._erster and not self._abrufen:
+            time.sleep(1)                # nuLiga schonen
+        self._erster = False
+        if self._abrufen:
+            html = self._abrufen(url)
+        else:
+            r = self.sitzung.get(url, timeout=self.timeout)
+            if r.status_code != 200:
+                raise LeseFehler(f"nuLiga antwortet mit Status {r.status_code} ({url})")
+            r.encoding = r.encoding or "utf-8"
+            html = r.text
+        self.log(f"geladen: {url} ({len(html)} Zeichen)")
+        return BeautifulSoup(html, "html.parser")
+
+    def url(self, art, teile, **extra):
+        vorlage = self.regel["urls"][art]
+        werte = dict(basis=teile["basis"], championship=teile["championship"], group=teile["group"], verband=teile["verband"], **extra)
+        return vorlage.format(**werte)
+
+    # --- Tabelle ---
+    def tabelle(self, doc):
+        r = self.regel["tabelle"]
+        felder, anker, minimum = r["felder"], r.get("team_link", "teamPortrait"), r.get("min_spalten", 8)
+        zeilen = []
+        for tr in doc.find_all("tr"):
+            tds = tr.find_all("td")
+            m = next((i for i, td in enumerate(tds) if td.select_one(f'a[href*="{anker}"]')), -1)
+            if m < 1 or len(tds) < m + minimum:
+                continue
+            z = {}
+            for feld, versatz in felder.items():
+                i = m + versatz
+                z[feld] = text(tds[i]) if 0 <= i < len(tds) else ""
+            if not str(z.get("rang", "")).isdigit():
+                continue
+            z["rang"] = int(z["rang"])
+            zeilen.append(z)
+        self.log(f"Tabelle: {len(zeilen)} Mannschaften erkannt")
+        return zeilen
+
+    # --- Spielplan ---
+    def spielplan(self, doc):
+        r = self.regel["spielplan"]
+        felder = r["felder"]
+        datum_m, zeit_m, erg_m = re.compile(r["datum"]), re.compile(r["zeit"]), re.compile(r["erg"])
+        loc_m = re.compile(r.get("location", r"location=(\d+)"))
+        spiele, datum = [], ""
+        for tr in doc.find_all("tr"):
+            tds = tr.find_all("td")
+            if len(tds) < r.get("min_spalten", 6):
+                continue
+            texte = [text(td) for td in tds]
+            for x in texte:
+                if datum_m.match(x):
+                    datum = x
+                    break
+            i_zeit = next((i for i, x in enumerate(texte) if zeit_m.match(x)), -1)
+            if i_zeit < 0 or not datum:
+                continue
+            i_ort = next((i for i, td in enumerate(tds) if td.select_one(f'a[href*="{r.get("halle_link", "courtInfo")}"]')), i_zeit + 1)
+            werte = {}
+            for feld, versatz in felder.items():
+                i = i_ort + versatz
+                werte[feld] = texte[i] if 0 <= i < len(texte) else ""
+            if not werte.get("heim") or not werte.get("gast"):
+                continue
+            a = tds[i_ort].find("a") if i_ort < len(tds) else None
+            loc = ""
+            if a and a.get("href"):
+                lm = loc_m.search(a["href"])
+                loc = lm.group(1) if lm else ""
+            spiele.append({
+                "datum": datum, "zeit": zeit_m.match(texte[i_zeit]).group(0),
+                "nr": werte.get("nr", ""), "hallenNr": werte.get("hallenNr", ""),
+                "hallenTitel": (a.get("title") or "") if a else "", "location": loc,
+                "heim": werte["heim"], "gast": werte["gast"],
+                "erg": werte.get("erg", "") if erg_m.match(werte.get("erg", "")) else "",
+            })
+        self.log(f"Spielplan: {len(spiele)} Spiele erkannt")
+        return spiele
+
+    # --- Halle ---
+    def halle(self, teile, loc):
+        r = self.regel["halle"]
+        doc = self.seite(self.url("halle", teile, location=loc))
+        name = text(doc.find(r.get("titel", "h1")))
+        vorher = None
+        while vorher != name:            # Muster so oft anwenden, bis sich nichts mehr ändert (Reihenfolge egal)
+            vorher = name
+            for muster in r.get("titel_weg", []):
+                name = re.sub(muster, "", name, flags=re.I).strip()
+        zeilen = []
+        stichwort = r.get("adresse_ueberschrift", "hallenadresse").lower()
+        h = next((x for x in doc.find_all(["h2", "h3"]) if stichwort in x.get_text().lower()), None)
+        if h:
+            teile_t = []
+            for sib in h.next_siblings:
+                if getattr(sib, "name", None) in ("h1", "h2", "h3"):
+                    break
+                teile_t.append(sib.get_text("\n") if hasattr(sib, "get_text") else str(sib))
+            zeilen = [re.sub(r"\s+", " ", z).strip() for z in "\n".join(teile_t).split("\n")]
+            zeilen = [z for z in zeilen if z]
+        plz = re.compile(r.get("plz", r"\b\d{5}\b"))
+        i = next((i for i, z in enumerate(zeilen) if plz.search(z)), -1)
+        if i >= 0:
+            p = zeilen[i]
+            if re.fullmatch(r"\d{5}", p) and i + 1 < len(zeilen):
+                p += " " + zeilen[i + 1]
+            adresse = ", ".join(zeilen[max(0, i - 1): i] + [p])
+        else:
+            adresse = ", ".join(zeilen[:2])
+        self.log(f"Halle {loc}: {name or '?'} | {adresse or '?'}")
+        return {"name": name, "adresse": adresse}
+
+    def lesen(self, link, team=None, alte_hallen=None):
+        teile = link_zerlegen(link, self.regel)
+        self.log(f"Staffel: championship={teile['championship']} group={teile['group']} verband={teile['verband'] or '–'}")
+        tab = self.tabelle(self.seite(self.url("tabelle", teile)))
+        plan = self.spielplan(self.seite(self.url("spielplan", teile)))
+        if not tab and not plan:
+            raise LeseFehler("Weder Tabelle noch Spiele gefunden. Entweder stimmt der Link nicht, oder nuLiga hat seine Seiten geändert "
+                             "(dann muss die Leseregel im Konfigurator angepasst werden).")
+        hallen = dict(alte_hallen or {})
+        if "halle" in self.regel.get("urls", {}):
+            for loc in sorted({s["location"] for s in plan if s["location"]}):
+                if loc in hallen and hallen[loc].get("name"):
+                    continue
+                try:
+                    hallen[loc] = self.halle(teile, loc)
+                except Exception as e:  # eine fehlende Halle ist kein Abbruch
+                    self.log(f"Halle {loc}: nicht lesbar ({e})")
+        warnungen = []
+        if not tab:
+            warnungen.append("Keine Tabelle erkannt.")
+        if not plan:
+            warnungen.append("Keine Spiele erkannt.")
+        if team:
+            t = team.lower()
+            n_tab = sum(1 for z in tab if t in z.get("team", "").lower())
+            n_sp = sum(1 for s in plan if t in s["heim"].lower() or t in s["gast"].lower())
+            self.log(f"Team „{team}“: {n_tab} Tabellenzeile(n), {n_sp} Spiel(e)")
+            if not n_tab and not n_sp:
+                warnungen.append(f"„{team}“ kommt in dieser Staffel nicht vor – Schreibweise wie auf nuLiga verwenden.")
+        for w in warnungen:
+            self.log("Achtung: " + w)
+        return {
+            "stand": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "tabelle": tab, "spiele": plan, "hallen": hallen, "warnungen": warnungen,
+        }
+
+
+# ---------------- Datenbank-Teil ----------------
+
+def verbinden():
+    import psycopg2
+    dsn = os.environ.get("TW_NULIGA_DB") or os.environ.get("DATABASE_URL")
+    if not dsn:
+        sys.exit("TW_NULIGA_DB (Verbindung zur Datenbank) ist nicht gesetzt.")
+    con = psycopg2.connect(dsn)
+    con.autocommit = True
+    return con
+
+
+def nachtruhe(regel):
+    von, bis = (regel.get("abruf", {}).get("nachtruhe") or [22, 7])
+    h = datetime.datetime.now().hour
+    return h >= von or h < bis if von > bis else von <= h < bis
+
+
+def durchlauf(con, max_tests=5, max_staffeln=10):
+    from psycopg2.extras import Json
+    cur = con.cursor()
+    cur.execute("select regel from public.tw_nuliga_regel where id = 1")
+    regel = cur.fetchone()[0]
+
+    # 1. Prüfaufträge (immer, auch nachts – jemand wartet darauf)
+    cur.execute("select id, link, team, regel from public.tw_nuliga_test where fertig is null order by angefragt limit %s", (max_tests,))
+    for tid, link, team, eigene in cur.fetchall():
+        leser = Leser(eigene or regel)
+        try:
+            erg = leser.lesen(link, team)
+            cur.execute("update public.tw_nuliga_test set fertig = now(), ergebnis = %s, fehler = null, protokoll = %s where id = %s",
+                        (Json(erg), "\n".join(leser.protokoll), tid))
+        except Exception as e:
+            cur.execute("update public.tw_nuliga_test set fertig = now(), fehler = %s, protokoll = %s where id = %s",
+                        (str(e), "\n".join(leser.protokoll + [f"FEHLER: {e}"]), tid))
+
+    # 2. fällige Staffeln
+    if nachtruhe(regel):
+        return
+    a = regel.get("abruf", {})
+    cur.execute("""select id, link, daten from public.tw_nuliga_staffel
+                   where angefragt > now() - make_interval(days => %s)
+                     and (abgerufen is null or abgerufen < now() - make_interval(mins => %s))
+                   order by abgerufen nulls first limit %s""",
+                (a.get("aktiv_tage", 14), a.get("minuten", 30), max_staffeln))
+    for sid, link, alt in cur.fetchall():
+        leser = Leser(regel)
+        try:
+            erg = leser.lesen(link, None, (alt or {}).get("hallen"))
+            cur.execute("update public.tw_nuliga_staffel set daten = %s, stand = now(), abgerufen = now(), fehler = null where id = %s",
+                        (Json(erg), sid))
+        except Exception as e:      # alte Daten bleiben sichtbar, Fehler steht dabei
+            cur.execute("update public.tw_nuliga_staffel set abgerufen = now(), fehler = %s where id = %s", (str(e)[:500], sid))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--link", help="nur diesen Link lesen und ausgeben (ohne Datenbank)")
+    ap.add_argument("--team")
+    ap.add_argument("--regel", help="Regel als JSON-Datei (Standard: regel-standard.json neben diesem Skript)")
+    arg = ap.parse_args()
+    if arg.link:
+        datei = arg.regel or os.path.join(os.path.dirname(os.path.abspath(__file__)), "regel-standard.json")
+        with open(datei, encoding="utf-8") as f:
+            regel = json.load(f)
+        leser = Leser(regel)
+        try:
+            erg = leser.lesen(arg.link, arg.team)
+            print("\n".join(leser.protokoll))
+            print(json.dumps(erg, ensure_ascii=False, indent=1)[:4000])
+        except LeseFehler as e:
+            print("\n".join(leser.protokoll))
+            sys.exit(f"FEHLER: {e}")
+        return
+    durchlauf(verbinden())
+
+
+if __name__ == "__main__":
+    main()

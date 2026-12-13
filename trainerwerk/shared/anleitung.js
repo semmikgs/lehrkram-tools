@@ -14,7 +14,7 @@
         ['Verein einrichten', 'Über <b>⚙︎ Einrichtung</b> trägst du Vereinsname, Mannschaft, Logo und Farbe ein und wählst, welche Werkzeuge du sehen willst. Das gilt dann für alle Module.'],
         ['Heute & demnächst', 'Zeigt, was in den nächsten Tagen ansteht, z. B. das nächste Spiel. Spiele und Tabelle erscheinen nur, wenn in der Einrichtung eine Spielplan-Quelle eingetragen ist. „Route“ öffnet die Halle in der Karten-App, „Kalender“ trägt das Spiel in deinen Kalender ein.'],
         ['Fürs Training', 'Merkliste: oben eintippen und mit + speichern. Abhaken, wenn erledigt. „Erledigte entfernen“ räumt auf.'],
-        ['Werkzeuge', 'Die Kacheln öffnen die Module. 🔒 heißt: Das Modul speichert Daten (in deinem Konto oder auf dem Gerät).']
+        ['Werkzeuge', 'Die Kacheln öffnen die Module. 💾 heißt: Das Modul speichert Daten (in deinem Konto oder auf dem Gerät).']
       ]
     },
     kader: {

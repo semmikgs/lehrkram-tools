@@ -1,0 +1,214 @@
+-- ============================================================
+--  trainerwerk – nuLiga-Spielpläne (Tabelle, Spiele, Hallen)
+--  Nur gemeinsame, öffentliche nuLiga-Daten. Persönliche Daten speichert trainerwerk
+--  weiter über Lehrkram.speicher (keine eigene Tabelle dafür).
+--
+--  tw_nuliga_regel   eine Zeile (id 1): Leseregel als JSON – nur Admins ändern sie
+--  tw_nuliga_staffel je nuLiga-Staffel (aus dem Link der Trainer): abgerufene Daten
+--  tw_nuliga_test    Prüfaufträge (Einrichtung, Konfigurator) – erledigt server/nuliga/abruf.py
+--
+--  Abgerufen wird nur vom Skript server/nuliga/abruf.py (läuft auf dem Server, liest und schreibt direkt).
+--  Mehrfach ausführbar, ohne begin/commit.
+-- ============================================================
+
+create table if not exists public.tw_nuliga_regel (
+  id         int primary key default 1 check (id = 1),
+  regel      jsonb not null,
+  vorher     jsonb,
+  geaendert  timestamptz not null default now(),
+  von        uuid references auth.users on delete set null
+);
+
+create table if not exists public.tw_nuliga_staffel (
+  id           text primary key,                 -- md5(host|championship|group)
+  link         text not null,
+  host         text not null,
+  basis        text not null,                    -- …/wa/
+  championship text not null,                    -- wie im Link (URL-kodiert)
+  gruppe       text not null,
+  verband      text,                             -- federation, falls im Link
+  daten        jsonb,                            -- { stand, tabelle, spiele, hallen }
+  fehler       text,
+  abgerufen    timestamptz,                      -- letzter Versuch
+  stand        timestamptz,                      -- letzter erfolgreicher Abruf
+  angefragt    timestamptz not null default now(),  -- zuletzt von einem Trainer genutzt
+  angelegt_von uuid references auth.users on delete set null,
+  angelegt     timestamptz not null default now()
+);
+
+create table if not exists public.tw_nuliga_test (
+  id          uuid primary key default gen_random_uuid(),
+  link        text not null,
+  team        text,
+  regel       jsonb,                             -- null = aktuelle Regel
+  von         uuid references auth.users on delete cascade,
+  angefragt   timestamptz not null default now(),
+  fertig      timestamptz,
+  ergebnis    jsonb,
+  fehler      text,
+  protokoll   text
+);
+create index if not exists tw_nuliga_test_offen on public.tw_nuliga_test (angefragt) where fertig is null;
+
+alter table public.tw_nuliga_regel   enable row level security;
+alter table public.tw_nuliga_staffel enable row level security;
+alter table public.tw_nuliga_test    enable row level security;
+revoke all on public.tw_nuliga_regel, public.tw_nuliga_staffel, public.tw_nuliga_test from public, anon, authenticated;
+
+-- Standard-Regel (gleiches Lesen wie bisher für den MTV-Spielplan); vorhandene Regel bleibt unverändert
+insert into public.tw_nuliga_regel (id, regel) values (1, $json${
+  "version": 1,
+  "hosts": ["liga.nu"],
+  "urls": {
+    "tabelle": "{basis}groupPage?championship={championship}&group={group}",
+    "spielplan": "{basis}groupPage?displayTyp=vorrunde&displayDetail=meetings&championship={championship}&group={group}",
+    "halle": "{basis}courtInfo?federation={verband}&roundTyp=0&championship={championship}&location={location}"
+  },
+  "verband": { "aus_host": "^([a-z]+)-" },
+  "tabelle": { "team_link": "teamPortrait", "min_spalten": 8,
+               "felder": { "rang": -1, "team": 0, "spiele": 1, "s": 2, "u": 3, "n": 4, "tore": 5, "diff": 6, "punkte": 7 } },
+  "spielplan": { "min_spalten": 6, "datum": "^\\d{2}\\.\\d{2}\\.\\d{4}$", "zeit": "^\\d{1,2}:\\d{2}",
+                 "halle_link": "courtInfo", "location": "location=(\\d+)", "erg": "^\\d+:\\d+$",
+                 "felder": { "hallenNr": 0, "nr": 1, "heim": 2, "gast": 3, "erg": 4 } },
+  "halle": { "titel": "h1", "titel_weg": ["\\s*Hallenspielplan\\s*$", "\\s*\\(\\d+\\)\\s*$"],
+             "adresse_ueberschrift": "hallenadresse", "plz": "\\b\\d{5}\\b" },
+  "abruf": { "minuten": 30, "aktiv_tage": 14, "nachtruhe": [22, 7], "timeout": 30,
+             "user_agent": "Mozilla/5.0 (lehrkram.de trainerwerk)" }
+}$json$::jsonb)
+on conflict (id) do nothing;
+
+-- ---------- Hilfsfunktionen ----------
+
+-- Link zerlegen; Fehler mit verständlicher Meldung
+create or replace function public.tw_nuliga_link(p_link text)
+returns table (id text, link text, host text, basis text, championship text, gruppe text, verband text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  l text := trim(coalesce(p_link, ''));
+  h text; b text; c text; g text; v text;
+  hosts jsonb := coalesce((select r.regel -> 'hosts' from public.tw_nuliga_regel r where r.id = 1), '["liga.nu"]');
+begin
+  if length(l) > 600 then raise exception 'Der Link ist zu lang.' using errcode = '22023'; end if;
+  h := lower(substring(l from '^https://([^/?#]+)'));
+  if h is null then raise exception 'Bitte den vollständigen Link (beginnt mit https://) einfügen.' using errcode = '22023'; end if;
+  if not exists (select 1 from jsonb_array_elements_text(hosts) x where h = x or h like '%.' || x) then
+    raise exception 'Das ist kein nuLiga-Link (%).', h using errcode = '22023';
+  end if;
+  b := substring(l from '^(https://[^?#]*/wa/)');
+  c := substring(l from '[?&]championship=([^&#]+)');
+  g := substring(l from '[?&]group=([0-9]+)');
+  v := substring(l from '[?&]federation=([A-Za-z0-9]+)');
+  if b is null or c is null or g is null then
+    raise exception 'Im Link fehlt die Staffel (championship und group). Bitte den Link der Tabellen-Seite deiner Staffel nehmen.' using errcode = '22023';
+  end if;
+  return query select md5(h || '|' || c || '|' || g), l, h, b, c, g, v;
+end $$;
+
+create or replace function public.tw_nuliga_darf() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and (kern.hat_freigabe('handball') or kern.ist_admin())
+$$;
+
+-- ---------- Für Trainer ----------
+
+-- Staffel anmelden (oder vorhandene finden) – gibt die id für die Einrichtung zurück
+create or replace function public.tw_nuliga_anmelden(p_link text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s record;
+begin
+  if not public.tw_nuliga_darf() then raise exception 'Konto ist (noch) nicht freigeschaltet.' using errcode = '42501'; end if;
+  select * into s from public.tw_nuliga_link(p_link);
+  insert into public.tw_nuliga_staffel (id, link, host, basis, championship, gruppe, verband, angelegt_von)
+  values (s.id, s.link, s.host, s.basis, s.championship, s.gruppe, s.verband, auth.uid())
+  on conflict (id) do update set angefragt = now();
+  return jsonb_build_object('id', s.id, 'championship', s.championship, 'gruppe', s.gruppe);
+end $$;
+
+-- Daten einer Staffel (hält sie zugleich aktiv)
+create or replace function public.tw_nuliga_daten(p_id text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare r public.tw_nuliga_staffel;
+begin
+  if not public.tw_nuliga_darf() then raise exception 'Konto ist (noch) nicht freigeschaltet.' using errcode = '42501'; end if;
+  update public.tw_nuliga_staffel set angefragt = now() where id = p_id returning * into r;
+  if r.id is null then return null; end if;
+  return jsonb_build_object('daten', r.daten, 'stand', r.stand, 'abgerufen', r.abgerufen, 'fehler', r.fehler);
+end $$;
+
+-- Prüfauftrag: Link (und Team) mit der aktuellen Regel lesen; Admins können eine eigene Regel mitgeben
+create or replace function public.tw_nuliga_test_anfordern(p_link text, p_team text default null, p_regel jsonb default null)
+returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare i uuid;
+begin
+  if not public.tw_nuliga_darf() then raise exception 'Konto ist (noch) nicht freigeschaltet.' using errcode = '42501'; end if;
+  if p_regel is not null and not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  perform public.tw_nuliga_link(p_link);
+  if (select count(*) from public.tw_nuliga_test t where t.von = auth.uid() and t.fertig is null) >= 5 then
+    raise exception 'Es laufen schon mehrere Prüfungen. Bitte kurz warten.' using errcode = '54000';
+  end if;
+  insert into public.tw_nuliga_test (link, team, regel, von) values (trim(p_link), nullif(trim(p_team), ''), p_regel, auth.uid())
+  returning id into i;
+  delete from public.tw_nuliga_test where angefragt < now() - interval '7 days';
+  return i;
+end $$;
+
+create or replace function public.tw_nuliga_test_ergebnis(p_id uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('fertig', t.fertig, 'ergebnis', t.ergebnis, 'fehler', t.fehler, 'protokoll', t.protokoll,
+                            'wartet', (select count(*) from public.tw_nuliga_test x where x.fertig is null and x.angefragt < t.angefragt))
+  from public.tw_nuliga_test t
+  where t.id = p_id and (t.von = auth.uid() or kern.ist_admin());
+$$;
+
+-- ---------- Für Admins (Konfigurator) ----------
+
+create or replace function public.tw_nuliga_regel_lesen() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  return (select jsonb_build_object('regel', r.regel, 'vorher', r.vorher, 'geaendert', r.geaendert)
+          from public.tw_nuliga_regel r where r.id = 1);
+end $$;
+
+create or replace function public.tw_nuliga_regel_speichern(p_regel jsonb) returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare t timestamptz := now();
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  if jsonb_typeof(p_regel) <> 'object' or p_regel -> 'urls' is null or p_regel -> 'tabelle' is null or p_regel -> 'spielplan' is null then
+    raise exception 'Regel unvollständig (urls, tabelle, spielplan fehlen).' using errcode = '22023';
+  end if;
+  update public.tw_nuliga_regel set vorher = regel, regel = p_regel, geaendert = t, von = auth.uid() where id = 1;
+  update public.tw_nuliga_staffel set abgerufen = null;      -- mit neuer Regel bald neu abrufen
+  return t;
+end $$;
+
+create or replace function public.tw_nuliga_uebersicht() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', s.id, 'link', s.link, 'gruppe', s.gruppe, 'championship', s.championship, 'fehler', s.fehler,
+      'stand', s.stand, 'abgerufen', s.abgerufen, 'angefragt', s.angefragt,
+      'tabelle', coalesce(jsonb_array_length(s.daten -> 'tabelle'), 0),
+      'spiele', coalesce(jsonb_array_length(s.daten -> 'spiele'), 0)) order by s.angefragt desc)
+    from public.tw_nuliga_staffel s), '[]'::jsonb);
+end $$;
+
+create or replace function public.tw_nuliga_neu_abrufen(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  update public.tw_nuliga_staffel set abgerufen = null, angefragt = now() where p_id is null or id = p_id;
+end $$;
+
+revoke all on function public.tw_nuliga_link(text), public.tw_nuliga_darf() from public, anon, authenticated;
+revoke all on function public.tw_nuliga_anmelden(text), public.tw_nuliga_daten(text),
+  public.tw_nuliga_test_anfordern(text, text, jsonb), public.tw_nuliga_test_ergebnis(uuid),
+  public.tw_nuliga_regel_lesen(), public.tw_nuliga_regel_speichern(jsonb), public.tw_nuliga_uebersicht(),
+  public.tw_nuliga_neu_abrufen(text) from public, anon;
+grant execute on function public.tw_nuliga_anmelden(text), public.tw_nuliga_daten(text),
+  public.tw_nuliga_test_anfordern(text, text, jsonb), public.tw_nuliga_test_ergebnis(uuid),
+  public.tw_nuliga_regel_lesen(), public.tw_nuliga_regel_speichern(jsonb), public.tw_nuliga_uebersicht(),
+  public.tw_nuliga_neu_abrufen(text) to authenticated;

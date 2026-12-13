@@ -6,7 +6,7 @@
 - **Bisher:** `semmikgs/trainer-cockpit` (GitHub Pages, Supabase-Cloud-Projekt „Handball“, Tabelle `user_docs`)
 - **Adresse:** `/handball/trainerwerk/`
 - **Welten:** `["handball"]`
-- **Datenbank:** keine eigene. Gespeichert wird über `Lehrkram.speicher('trainerwerk')` (`"speicher": true`, Eintrag in `kern.tool` legt der Server an).
+- **Datenbank:** nur für nuLiga (`server/setup.sql`: `tw_nuliga_regel`, `tw_nuliga_staffel`, `tw_nuliga_test` – öffentliche Spielplandaten, keine persönlichen Daten). Persönliches wird über `Lehrkram.speicher('trainerwerk')` (`"speicher": true`, Eintrag in `kern.tool` legt der Server an).
   Die frühere `server/setup.sql` (Tabelle `tw_dokument`) ist entfallen.
 
 ## Was gespeichert wird
@@ -66,3 +66,15 @@ Vorlage MTV verweist auf `/handball/mtv/daten.json`, `/handball/mtv/`, `/handbal
 - **Benötigt die korrigierte `lib/lehrkram.js`** (lehrkram-plattform, Branch `entwicklung`): sonst gehen Einträge verloren, die während eines laufenden Abgleichs gespeichert werden (trainerwerk speichert beim ersten Anmelden mehrere Einträge kurz nacheinander). Die Wurftechnik hat einen eigenen Service Worker (`technik/sw.js`, cacht auch `/lib/lehrkram.js` und `shared/*.js`).
 - **Kamera** (Wurfmessung, Wurftechnik) und Erkennungsmodell (MediaPipe, lokal in `technik/lib/`, WebAssembly): Die CSP muss `wasm-unsafe-eval` für Skripte erlauben, sonst startet die Technik-Analyse nicht. Bitte beim Einrichten prüfen.
 - Externe Links nur als normale Links (Google-Maps-Route im Cockpit), keine fremden Skripte oder Schriften.
+
+## nuLiga (neu, 2026-12-13)
+- Trainer: Einrichtung → Link der Staffel + Teamname → „Prüfen“ (Server liest nuLiga, zeigt Vorschau) → Speichern.
+  Das Cockpit zeigt dann Tabelle, nächstes/letztes Spiel und Halle aus `tw_nuliga_daten`.
+- Admin: Konfigurator `nuliga/` – Leseregel (JSON) bearbeiten, mit beliebigem Link testen (auch ungespeichert), für alle speichern,
+  Staffeln aller Nutzer mit Stand und Fehlern sehen, neu abrufen lassen.
+- Server: Abruf-Skript `server/nuliga/abruf.py` einmal als Timer einrichten (`server/nuliga/LIESMICH.md`).
+- Vorlage MTV enthält den Link der mD-Staffel; wer die Vorlage schon gespeichert hat, wird beim nächsten Öffnen des Cockpits automatisch angemeldet.
+
+## Anwesenheit (neu)
+- Kachel „Anwesenheit“ (Link einstellbar, Vorlage MTV: `/handball/anwesenheit/trainer.html`).
+- Cockpit-Karte „Nächstes Training“: je Gruppe nächster Termin (3 Wochen) mit dabei/abgesagt/offen, über `anw_t_start` und `anw_t_daten` (gleiche Anmeldung, keine neue SQL).

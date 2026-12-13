@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>nuLiga-Konfigurator · trainerwerk</title>
+<style>
+:root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e2e2e2;--bg:#f6f6f7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+header{background:#fff;border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{flex:1;margin:0;font-size:18px}header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.ib{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
+.ib.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.ib:disabled{opacity:.5}
+main{max-width:1000px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{margin:0 0 4px;font-size:16px}.muted{color:var(--muted);font-size:13px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:10px 14px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+label.f input{font:inherit;font-size:15px;color:var(--ink);padding:9px 11px;border:1px solid #ccc;border-radius:10px;width:100%}
+textarea{width:100%;min-height:420px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid #ccc;border-radius:10px;padding:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+pre{background:#f3f3f5;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;max-height:260px;overflow:auto}
+.fehler{color:#b00020;font-weight:700}.gut{color:#1f7a3a;font-weight:700}
+table.st{border-collapse:collapse;width:100%;font-size:13px}table.st th,table.st td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+code{background:#f0f0f2;border-radius:6px;padding:1px 5px;font-size:12px;word-break:break-all}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1a1a1a;color:#fff;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none}#toast.show{opacity:1}
+footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 24px}footer.fuss a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>nuLiga-Konfigurator<small>Leseregel für alle trainerwerk-Nutzer · nur für Admins</small></h1>
+  <a class="ib" href="../einrichtung/">← Einrichtung</a>
+</header>
+<main>
+  <section class="card" id="kein" hidden><h2>Nur für Admins</h2><p class="muted" id="keinText">Bitte mit einem Admin-Konto von lehrkram.de anmelden.</p><a class="ib pri" href="/konto/">Zum Konto</a></section>
+
+  <div id="admin" hidden>
+  <section class="card">
+    <h2>1. Testen</h2>
+    <p class="muted">Ein Link einer Staffel (Tabellen-Seite auf nuLiga) und ein Teamname. Getestet wird mit der Regel aus Schritt 2 – auch ungespeichert. Der Server liest nuLiga und meldet, was er gefunden hat.</p>
+    <div class="grid">
+      <label class="f">Link der Staffel<input id="tLink" placeholder="https://…liga.nu/…groupPage?championship=…&amp;group=…"></label>
+      <label class="f">Teamname<input id="tTeam" placeholder="z. B. MTV Schwarmstedt"></label>
+    </div>
+    <div class="row"><button class="ib pri" id="testen">Mit dieser Regel testen</button><span class="muted" id="tStand"></span></div>
+    <div id="tErgebnis"></div>
+    <details><summary class="muted">Protokoll</summary><pre id="tProtokoll">–</pre></details>
+  </section>
+
+  <section class="card">
+    <h2>2. Leseregel</h2>
+    <p class="muted">Beschreibt, wo auf den nuLiga-Seiten was steht. Wenn nuLiga etwas ändert: hier anpassen, testen, für alle speichern. Danach werden alle Staffeln mit der neuen Regel neu geholt.</p>
+    <details><summary class="muted">Was bedeutet was?</summary>
+      <ul class="muted">
+        <li><code>urls</code>: Adressen der Seiten. Platzhalter <code>{basis}</code> (Link bis <code>/wa/</code>), <code>{championship}</code>, <code>{group}</code>, <code>{verband}</code>, <code>{location}</code>.</li>
+        <li><code>tabelle.team_link</code>: Teil des Links in der Team-Zelle (<code>teamPortrait</code>). <code>felder</code>: Spalte relativ zur Team-Zelle (Rang = −1).</li>
+        <li><code>spielplan</code>: Muster für Datum/Zeit/Ergebnis, <code>halle_link</code> erkennt die Hallen-Zelle, <code>felder</code> zählen ab der Hallen-Zelle.</li>
+        <li><code>halle</code>: Überschrift und Muster für Hallenname und Adresse. <code>abruf</code>: alle wie viele Minuten, wie lange nach letzter Nutzung, Nachtruhe.</li>
+      </ul>
+    </details>
+    <textarea id="regel" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="ib" id="pruefenJson">JSON prüfen</button>
+      <button class="ib" id="standard">Standard laden</button>
+      <button class="ib" id="vorher">Vorherige Regel laden</button>
+      <span style="flex:1"></span>
+      <button class="ib pri" id="speichern">Für alle speichern</button>
+    </div>
+    <p class="muted" id="regelInfo"></p>
+  </section>
+
+  <section class="card">
+    <h2>3. Staffeln der Nutzer</h2>
+    <p class="muted">Alle Staffeln, die Trainer eingetragen haben. Fehler hier heißt meist: nuLiga hat etwas geändert → Regel anpassen.</p>
+    <div class="row" style="margin-top:0"><button class="ib" id="neuLaden">Liste neu laden</button><button class="ib" id="alleNeu">Alle neu abrufen</button></div>
+    <div id="staffeln" style="margin-top:8px"></div>
+  </section>
+  </div>
+</main>
+<footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
+<div id="toast"></div>
+
+<script src="/lib/lehrkram.js"></script>
+<script src="../shared/nuliga.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const zeit = (t) => t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
+  function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2600); }
+  let vorherRegel = null;
+
+  function regelLesen() {
+    try { return JSON.parse($('regel').value); }
+    catch (e) { throw new Error('Regel ist kein gültiges JSON: ' + e.message); }
+  }
+  function regelZeigen(r) { $('regel').value = JSON.stringify(r, null, 2); }
+
+  async function start() {
+    if (!NuLiga.verfuegbar()) { $('kein').hidden = false; return; }
+    let r;
+    try { r = await NuLiga.rpc('tw_nuliga_regel_lesen'); }
+    catch (e) { $('kein').hidden = false; $('keinText').textContent = /Admin/i.test(e.message) ? 'Dieses Konto ist kein Admin von lehrkram.de.' : e.message; return; }
+    $('admin').hidden = false;
+    regelZeigen(r.regel); vorherRegel = r.vorher;
+    $('vorher').disabled = !vorherRegel;
+    $('regelInfo').textContent = 'Gespeicherte Regel vom ' + zeit(r.geaendert);
+    staffelnLaden();
+  }
+
+  $('testen').onclick = async () => {
+    const link = $('tLink').value.trim(), team = $('tTeam').value.trim();
+    if (!link) { toast('Bitte einen Link eintragen'); return; }
+    let regel; try { regel = regelLesen(); } catch (e) { toast(e.message); return; }
+    $('testen').disabled = true; $('tErgebnis').innerHTML = ''; $('tProtokoll').textContent = '…'; $('tStand').textContent = 'Auftrag an den Server …';
+    try {
+      const r = await NuLiga.pruefen(link, team, regel, (t) => { $('tStand').textContent = t; });
+      $('tProtokoll').textContent = r.protokoll || '–';
+      $('tStand').innerHTML = r.fehler ? '<span class="fehler">Fehler</span>' : '<span class="gut">Gelesen</span>';
+      $('tErgebnis').innerHTML = r.fehler ? `<p class="fehler">${esc(r.fehler)}</p>` : NuLiga.vorschau(r.ergebnis, team);
+    } catch (e) { $('tStand').innerHTML = `<span class="fehler">${esc(e.message)}</span>`; }
+    $('testen').disabled = false;
+  };
+
+  $('pruefenJson').onclick = () => {
+    try {
+      const r = regelLesen(), fehlt = ['urls', 'tabelle', 'spielplan', 'halle', 'abruf'].filter((k) => !r[k]);
+      toast(fehlt.length ? 'Gültiges JSON, aber es fehlt: ' + fehlt.join(', ') : 'Gültiges JSON ✓');
+    } catch (e) { toast(e.message); }
+  };
+  $('standard').onclick = async () => {
+    if (!confirm('Standard-Regel in das Feld laden? (Gespeichert wird erst mit „Für alle speichern“.)')) return;
+    try { regelZeigen(await (await fetch('regel-standard.json', { cache: 'no-cache' })).json()); toast('Standard geladen – testen, dann speichern'); }
+    catch (e) { toast('Standard-Regel nicht gefunden'); }
+  };
+  $('vorher').onclick = () => { if (vorherRegel && confirm('Vorherige Regel in das Feld laden?')) { regelZeigen(vorherRegel); toast('Vorherige Regel geladen – testen, dann speichern'); } };
+  $('speichern').onclick = async () => {
+    let r; try { r = regelLesen(); } catch (e) { toast(e.message); return; }
+    if (!confirm('Diese Regel für ALLE Nutzer speichern? Alle Staffeln werden danach neu geholt.')) return;
+    try { const t = await NuLiga.rpc('tw_nuliga_regel_speichern', { p_regel: r }); $('regelInfo').textContent = 'Gespeichert ' + zeit(t); toast('Für alle gespeichert ✓'); staffelnLaden(); }
+    catch (e) { toast('Speichern fehlgeschlagen: ' + e.message); }
+  };
+
+  async function staffelnLaden() {
+    try {
+      const l = await NuLiga.rpc('tw_nuliga_uebersicht');
+      $('staffeln').innerHTML = l.length ? `<table class="st"><tr><th>Staffel</th><th>Stand</th><th>Inhalt</th><th>Zuletzt genutzt</th><th></th></tr>${l.map((s) => `
+        <tr><td><code>${esc(decodeURIComponent((s.championship || '').replace(/\+/g, ' ')))} · ${esc(s.gruppe)}</code>${s.fehler ? `<br><span class="fehler">${esc(s.fehler)}</span>` : ''}</td>
+        <td>${zeit(s.stand)}<br><span class="muted">Versuch ${zeit(s.abgerufen)}</span></td><td>${s.tabelle} Teams · ${s.spiele} Spiele</td><td>${zeit(s.angefragt)}</td>
+        <td><button class="ib" data-test="${esc(s.link)}">testen</button> <button class="ib" data-neu="${esc(s.id)}">neu abrufen</button></td></tr>`).join('')}</table>`
+        : '<p class="muted">Noch keine Staffel eingetragen.</p>';
+    } catch (e) { $('staffeln').innerHTML = `<p class="fehler">${esc(e.message)}</p>`; }
+  }
+  $('staffeln').addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-test]'), n = e.target.closest('[data-neu]');
+    if (t) { $('tLink').value = t.dataset.test; window.scrollTo({ top: 0, behavior: 'smooth' }); $('testen').click(); }
+    if (n) { await NuLiga.rpc('tw_nuliga_neu_abrufen', { p_id: n.dataset.neu }); toast('Wird beim nächsten Durchlauf geholt'); staffelnLaden(); }
+  });
+  $('neuLaden').onclick = staffelnLaden;
+  $('alleNeu').onclick = async () => { if (!confirm('Alle Staffeln neu abrufen?')) return; await NuLiga.rpc('tw_nuliga_neu_abrufen', { p_id: null }); toast('Alle werden neu geholt'); staffelnLaden(); };
+
+  start();
+})();
+</script>
+</body>
+</html>

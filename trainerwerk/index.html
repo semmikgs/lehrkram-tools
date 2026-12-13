@@ -80,6 +80,9 @@ table.tab{width:100%;border-collapse:collapse;font-size:14px}
 .tile b{font-size:16px}
 .tile span{font-size:12.5px;color:var(--muted);line-height:1.3}
 .tile .lock{position:absolute;top:8px;right:10px;font-size:11px}
+.train{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}.train:first-child{border-top:0}
+.train .lbl{font-size:12px;color:var(--muted)}.train .zahlen{margin-top:4px;font-weight:700;font-size:14px}
+.train .j{color:#5dd39e}.train .n{color:#ff6b6b}.train .o{color:#ffd166}
 .tile.soon{opacity:.5;pointer-events:none}
 .tile.exp{border-left-color:#7f77dd}.tile.exp svg{color:#7f77dd}
 @media(max-width:759px){.tile{grid-template-columns:1fr;gap:4px}.tile svg{grid-row:auto}}
@@ -103,6 +106,7 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
 <main>
   <div class="col cL">
   <section class="card" id="c-notes"><h2>Heute &amp; demnächst</h2><div class="notes" id="notes"><div class="muted">Lade …</div></div></section>
+  <section class="card" id="c-train" hidden><h2>Nächstes Training <a data-verein-link="anwesenheit" href="#">Anwesenheit →</a></h2><div id="train" class="muted">Lade …</div></section>
   <section class="card" id="c-games"><h2>Spiele <a data-verein-link="spiele" href="#">alle Spiele →</a></h2><div id="games" class="muted">Lade nuLiga-Daten …</div></section>
   </div>
   <div class="col cM">
@@ -118,17 +122,20 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M2 12h20"/><circle cx="12" cy="12" r="2.2"/></svg>
       <b>Taktikboard</b><span>Spielzüge, Aufstellungen, Laufwege</span></a>
     <a class="tile" data-modul="kader" href="kader/">
-      <span class="lock">🔒</span>
+      <span class="lock" title="Wird in deinem Konto gespeichert">💾</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3"/></svg>
       <b>Kader &amp; Bewertung</b><span>Aufstellung, Wechselplan, Noten, Sterndiagramm</span></a>
     <a class="tile" data-modul="wurf" href="wurf/">
-      <span class="lock">🔒</span>
+      <span class="lock" title="Wird in deinem Konto gespeichert">💾</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="17" cy="7" r="3"/><path d="M2 9h8M4 13h7M2 17h8"/><path d="M5 21v-2M19 21v-2M5 19h14"/></svg>
       <b>Wurfmessung</b><span>Wurfgeschwindigkeit per iPad-Kamera, Bestenliste</span></a>
     <a class="tile" data-modul="technik" href="technik/">
-      <span class="lock">🔒</span>
+      <span class="lock" title="Wird in deinem Konto gespeichert">💾</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="14" cy="4" r="2"/><path d="M13 7l-3 6 4 2 1 6M10 13l-4 3M13 7l5-2 2-3"/><path d="M3 21h6"/></svg>
       <b>Wurftechnik</b><span>Sprungwurf per Video analysieren, Entwicklung je Spieler</span></a>
+    <a class="tile" data-modul="anwesenheit" data-verein-link="anwesenheit" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8 14l2.5 2.5L16 12"/></svg>
+      <b>Anwesenheit</b><span>Termine, Zu- und Absagen der Eltern, wer ist da</span></a>
     <a class="tile" data-modul="abrechnung" data-verein-link="abrechnung" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
       <b>Abrechnung</b><span>Übungsleiter-Stunden, PDF pro Quartal</span></a>
@@ -161,7 +168,8 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
 <script src="shared/kalender.js?v=20261213"></script>
 <script src="/lib/lehrkram.js"></script>
 <script src="shared/speicher.js?v=20261213c"></script>
-<script src="shared/verein.js?v=20261213"></script>
+<script src="shared/verein.js?v=20261213b"></script>
+<script src="shared/nuliga.js?v=1"></script>
 <script src="shared/anleitung.js?v=20261213"></script>
 <script>
 (function(){
@@ -173,13 +181,46 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const num=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
 const today=Kal.today();
 const inDays=n=>n===0?'heute':n===1?'morgen':'in '+n+' Tagen';
-let NOTES={games:[],abr:[]};
+let NOTES={games:[],abr:[],train:[]};
 let TODO=null;
 
 function renderNotes(){
-  const all=[...NOTES.abr,...NOTES.games].sort((a,b)=>a.p-b.p);
+  const all=[...NOTES.abr,...NOTES.games,...NOTES.train].sort((a,b)=>a.p-b.p);
   $('#notes').innerHTML=all.length?all.map(n=>`<a class="note ${n.cls||''}" href="${n.href||'#'}"><span class="ic">${n.ic}</span><span><b>${n.t}</b><span class="muted">${n.s||''}</span></span></a>`).join('')
     :'<div class="muted">Nichts Dringendes. 👍</div>';
+}
+
+/* ---------- Anwesenheit: nächster Termin je Gruppe (aus dem Anwesenheits-Tool, gleiche Anmeldung) ---------- */
+const ART={training:'Training',spiel:'Spiel',sonstiges:'Termin'};
+async function training(){
+  NOTES.train=[];
+  const v=Verein.get(),box=$('#c-train');
+  const an=v.anwesenheit&&v.module.anwesenheit!==false&&window.Lehrkram&&Lehrkram.angemeldet();
+  box.hidden=!an;if(!an){renderNotes();return;}
+  const rpc=(fn,a)=>Lehrkram.lehrkraft.rpc(fn,a||{},'public');
+  try{
+    const st=await rpc('anw_t_start');
+    if(!st.gruppen||!st.gruppen.length){$('#train').innerHTML='<span class="muted">Noch keine Gruppe in der Anwesenheit angelegt.</span>';return;}
+    const bis=new Date(Date.now()+21*864e5).toISOString().slice(0,10),jetzt=Date.now();
+    let h='';
+    for(const g of st.gruppen){
+      const d=await rpc('anw_t_daten',{p_gruppe:g.id,p_von:today,p_bis:bis});
+      const t=(d.termine||[]).filter(x=>!x.abgesagt&&(!x.beginnt||Date.parse(x.beginnt)>jetzt-90*6e4)).sort((a,b)=>(a.beginnt||a.datum).localeCompare(b.beginnt||b.datum))[0];
+      if(!t){h+=`<div class="train"><b>${esc(g.name)}</b><div class="muted">Kein Termin in den nächsten 3 Wochen.</div></div>`;continue;}
+      const sp=(d.spieler||[]).filter(s=>s.aktiv),tn=new Map((d.teilnahme||[]).filter(x=>x.t===t.id).map(x=>[x.s,x]));
+      const auto=t.modus==='anwesend';let ja=0,nein=0,offen=0;
+      sp.forEach(s=>{const a=(tn.get(s.id)||{}).a||(auto?'ja':null);if(a==='ja')ja++;else if(a==='nein')nein++;else offen++;});
+      const dd=Kal.days(today,t.datum),zeit=t.beginn?' · '+t.beginn+(t.ende?'–'+t.ende:'')+' Uhr':'';
+      h+=`<div class="train"><div class="lbl">${esc(g.name)} · ${ART[t.art]||'Termin'} ${inDays(dd)}</div>
+        <div><b>${Kal.wd(t.datum)} ${t.datum.split('-').reverse().join('.')}${zeit}</b>${t.ort?'<br><span class="muted">'+esc(t.ort)+'</span>':''}</div>
+        <div class="zahlen"><span class="j">✓ ${ja} dabei</span> <span class="n">✗ ${nein} abgesagt</span>${auto?'':` <span class="o">? ${offen} offen</span>`} <span class="muted">von ${sp.length}</span></div></div>`;
+      if(dd<=2)NOTES.train.push({p:dd,ic:'📋',t:`${ART[t.art]||'Termin'} ${inDays(dd)}${t.beginn?' '+t.beginn:''}: ${ja} dabei`,s:`${g.name}${nein?' · '+nein+' abgesagt':''}${!auto&&offen?' · '+offen+' offen':''}`,href:Verein.url(v.anwesenheit)});
+    }
+    $('#train').innerHTML=h;
+  }catch(e){
+    $('#train').innerHTML=`<span class="muted">${/Freigabe/i.test(e.message)?'Für die Anwesenheit fehlt die Handball-Freigabe.':'Anwesenheit gerade nicht erreichbar.'}</span>`;
+  }
+  renderNotes();
 }
 
 /* ---------- nuLiga ---------- */
@@ -191,11 +232,22 @@ function result(s){
   return own>0?'S':own<0?'N':'U';
 }
 async function nuliga(){
-  NOTES.games=[];NULIGA=Verein.get().spielplan;TEAM=Verein.get().name;
-  $('#c-games').hidden=$('#c-tab').hidden=!NULIGA;
-  if(!NULIGA){renderNotes();return;}
+  let v=Verein.get();NOTES.games=[];
+  // Link eingetragen (z. B. aus der Vorlage), aber noch nicht angemeldet: einmal anmelden und merken
+  if(v.nuligaLink&&!v.nuligaId&&window.NuLiga&&NuLiga.verfuegbar()){
+    try{const a=await NuLiga.anmelden(v.nuligaLink);Verein.speichern(Object.assign(Verein.roh(),{nuligaId:a.id,nuligaGeprueft:v.nuligaLink}));v=Verein.get();}catch(e){}
+  }
+  NULIGA=v.nuligaLink?'':v.spielplan;TEAM=v.nuligaTeam||v.name;
+  const ueberKonto=!!(v.nuligaId&&window.NuLiga&&NuLiga.verfuegbar());
+  $('#c-games').hidden=$('#c-tab').hidden=!(ueberKonto||NULIGA);
+  if(!ueberKonto&&!NULIGA){renderNotes();return;}
   try{
-    const d=await (await fetch(Verein.url(NULIGA),{cache:'no-cache'})).json();
+    let d,hinweis='';
+    if(ueberKonto){
+      const r=await NuLiga.daten(v.nuligaId);
+      if(!r||!r.daten){$('#games').textContent=r&&r.fehler?'nuLiga gerade nicht lesbar – der Admin ist informiert.':'Spielplan wird gerade zum ersten Mal geholt …';$('#c-tab').hidden=true;renderNotes();return;}
+      d=r.daten;if(r.fehler)hinweis=' · letzter Abruf fehlgeschlagen';
+    }else d=await (await fetch(Verein.url(NULIGA),{cache:'no-cache'})).json();
     const games=d.spiele.filter(mtv).map(s=>({...s,iso:isoDe(s.datum)})).sort((a,b)=>(a.iso+a.zeit).localeCompare(b.iso+b.zeit));
     const past=games.filter(s=>s.erg),next=games.find(s=>!s.erg&&s.iso>=today),last=past[past.length-1];
     const hall=s=>d.hallen[s.location]||null;
@@ -211,7 +263,7 @@ async function nuliga(){
     $('#games').innerHTML=h||'<div class="muted">Keine Spiele gefunden.</div>';
     $('#games').classList.remove('muted');
     $('#tab').innerHTML=`<table class="tab"><tr><th>#</th><th style="text-align:left">Team</th><th>Sp</th><th>Diff</th><th>Pkt</th></tr>${d.tabelle.map(t=>`<tr class="${t.team.includes(TEAM)?'mtv':''}"><td>${t.rang}</td><td class="t">${esc(t.team)}</td><td>${t.spiele}</td><td>${t.diff}</td><td>${t.punkte}</td></tr>`).join('')}</table>`;
-    $('#stand').textContent='Stand '+new Date(d.stand).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    $('#stand').textContent='Stand '+new Date(d.stand).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+hinweis;
   }catch(e){$('#games').textContent='Spielplan gerade nicht erreichbar.';$('#c-tab').hidden=true;}
   renderNotes();
 }
@@ -245,7 +297,7 @@ $('#acc-anmelden').onclick=()=>{Cloud.zurAnmeldung();location.reload();};
 function toastMsg(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200);}
 async function loadPrivate(){
   await Verein.laden();
-  TODO=(await Cloud.load('todo',null))||{items:[]};renderTodo();renderNotes();nuliga();
+  TODO=(await Cloud.load('todo',null))||{items:[]};renderTodo();renderNotes();nuliga();training();
 }
 function renderAcc(){
   const u=Cloud.user();

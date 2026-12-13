@@ -79,12 +79,33 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     <p class="muted" style="margin-top:8px">Das Bild wird auf höchstens 256 Pixel verkleinert und in deinen Einstellungen gespeichert.</p>
   </section>
 
-  <section class="card">
-    <h2>Spielplan &amp; Links</h2>
-    <p class="muted">Adressen auf lehrkram.de (z. B. <code>/handball/mtv/daten.json</code>). Leer = ausgeblendet.</p>
+  <section class="card" id="nuligaKarte">
+    <h2>Spielplan &amp; Tabelle von nuLiga</h2>
+    <p class="muted">Link deiner Staffel und dein Teamname genügen – lehrkram.de holt Tabelle, Spiele und Hallen automatisch (etwa alle 30 Minuten) und zeigt sie im Cockpit.</p>
+    <details><summary class="muted">So findest du den Link</summary>
+      <ol class="muted">
+        <li>nuLiga deines Verbands öffnen (z. B. <code>hvnb-handball.liga.nu</code>) und deine Staffel suchen (Spielbetrieb → Liga → Staffel).</li>
+        <li>Auf der Staffel-Seite mit der <b>Tabelle</b> die Adresse aus der Adresszeile kopieren. Sie enthält <code>championship=…</code> und <code>group=…</code>.</li>
+        <li>Den Teamnamen genau wie in der nuLiga-Tabelle schreiben, z. B. „MTV Schwarmstedt“ (bei mehreren Mannschaften mit Zusatz, z. B. „… II“).</li>
+        <li>„Prüfen“ tippen: Der Server liest nuLiga und zeigt, was er gefunden hat. Danach speichern.</li>
+      </ol>
+    </details>
     <div class="grid">
-      <label class="f">Spielplan-Datei (daten.json)<input id="spielplan" placeholder="/handball/…/daten.json"></label>
+      <label class="f">Link der Staffel<input id="nuligaLink" placeholder="https://…liga.nu/…groupPage?championship=…&amp;group=…"></label>
+      <label class="f">Teamname wie auf nuLiga<input id="nuligaTeam" placeholder="z. B. MTV Schwarmstedt"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="ib pri" id="nuligaPruefen" type="button">Prüfen</button><span class="muted" id="nuligaStatus" style="margin:0"></span>
+      <span style="flex:1"></span><a class="ib" id="nuligaAdmin" href="../nuliga/" hidden>⚙︎ nuLiga-Konfigurator (Admin)</a></div>
+    <div id="nuligaVorschau"></div>
+  </section>
+
+  <section class="card">
+    <h2>Links</h2>
+    <p class="muted">Adressen auf lehrkram.de. Leer = ausgeblendet.</p>
+    <div class="grid">
+      <label class="f">Spielplan-Datei (alt, nur ohne nuLiga-Link)<input id="spielplan" placeholder="/handball/…/daten.json"></label>
       <label class="f">Seite „alle Spiele“<input id="spiele" placeholder="/handball/…/"></label>
+      <label class="f">Anwesenheit<input id="anwesenheit" placeholder="/handball/anwesenheit/trainer.html"></label>
       <label class="f">Abrechnung<input id="abrechnung" placeholder="/handball/abrechnung/"></label>
       <label class="f">Adventskalender<input id="advent" placeholder="/handball/…/advent/"></label>
       <label class="f">Trainingsplanung<input id="planung"></label>
@@ -120,13 +141,14 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 
 <script src="/lib/lehrkram.js"></script>
 <script src="../shared/speicher.js?v=20261213c"></script>
-<script src="../shared/verein.js?v=20261213"></script>
+<script src="../shared/verein.js?v=20261213b"></script>
+<script src="../shared/nuliga.js?v=1"></script>
 <script src="../shared/anleitung.js?v=20261213"></script>
 <script>
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'spielplan', 'spiele', 'abrechnung', 'advent', 'planung', 'taktik'];
+  const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'nuligaLink', 'nuligaTeam', 'spielplan', 'spiele', 'anwesenheit', 'abrechnung', 'advent', 'planung', 'taktik'];
   let c = Verein.roh();
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200); }
 
@@ -173,7 +195,38 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     try { await navigator.clipboard.writeText($('spielerLink').textContent); toast('Link kopiert'); }
     catch (e) { toast('Bitte den Link markieren und kopieren'); }
   };
-  $('speichern').onclick = () => { Verein.speichern(lesen()); toast('Gespeichert ✓'); setTimeout(() => { location.href = '../'; }, 700); };
+  /* nuLiga: prüfen lassen und Staffel anmelden */
+  const nuligaStatus = (t, fehler) => { $('nuligaStatus').innerHTML = fehler ? `<b style="color:#b00020">${t}</b>` : t; };
+  $('nuligaPruefen').onclick = async () => {
+    const link = $('nuligaLink').value.trim(), team = $('nuligaTeam').value.trim();
+    if (!link) { nuligaStatus('Bitte zuerst den Link einfügen.', true); return; }
+    if (!NuLiga.verfuegbar()) { nuligaStatus('Prüfen geht nur mit Anmeldung (lehrkram-Konto).', true); return; }
+    $('nuligaPruefen').disabled = true; $('nuligaVorschau').innerHTML = ''; nuligaStatus('Auftrag an den Server …');
+    try {
+      const r = await NuLiga.pruefen(link, team, null, (t) => nuligaStatus(t));
+      if (r.fehler) {
+        nuligaStatus(r.fehler, true);
+        $('nuligaVorschau').innerHTML = '<p class="muted">Stimmt der Link, liegt es an nuLiga – dann passt der Admin die Leseregel an. Du musst nichts weiter tun.</p>';
+      } else {
+        const a = await NuLiga.anmelden(link);
+        c.nuligaId = a.id; c.nuligaGeprueft = link;
+        nuligaStatus('✓ Gelesen – noch speichern.');
+        $('nuligaVorschau').innerHTML = NuLiga.vorschau(r.ergebnis, team);
+      }
+    } catch (x) { nuligaStatus(x.message, true); }
+    $('nuligaPruefen').disabled = false;
+  };
+  NuLiga.istAdmin().then((ja) => { $('nuligaAdmin').hidden = !ja; });
+
+  $('speichern').onclick = async () => {
+    const neu = lesen();
+    if (!neu.nuligaLink) { neu.nuligaId = ''; neu.nuligaGeprueft = ''; }
+    else if (neu.nuligaGeprueft !== neu.nuligaLink && NuLiga.verfuegbar()) {
+      try { neu.nuligaId = (await NuLiga.anmelden(neu.nuligaLink)).id; neu.nuligaGeprueft = neu.nuligaLink; }
+      catch (x) { if (!confirm('nuLiga-Link: ' + x.message + '\nTrotzdem speichern?')) return; neu.nuligaId = ''; }
+    }
+    Verein.speichern(neu); toast('Gespeichert ✓'); setTimeout(() => { location.href = '../'; }, 700);
+  };
 
   /* Sicherung */
   const heute = () => new Date().toISOString().slice(0, 10);

@@ -17,21 +17,24 @@
 
   const MODULE = {
     kader: 'Kader & Bewertung', wurf: 'Wurfmessung', technik: 'Wurftechnik', heimtraining: 'Heimtraining',
-    planung: 'Trainingsplanung', taktik: 'Taktikboard', abrechnung: 'Abrechnung', advent: 'Adventskalender', todo: 'Fürs Training'
+    planung: 'Trainingsplanung', taktik: 'Taktikboard', anwesenheit: 'Anwesenheit', abrechnung: 'Abrechnung', advent: 'Adventskalender', todo: 'Fürs Training'
   };
   const STANDARD = {
     vorlage: '', name: 'Mein Verein', kurz: 'Verein', mannschaft: '', mannschaftLang: '',
     farbe: '#c8102e', logo: 'shared/vorlagen/standard-logo.svg',
-    spielplan: '', spiele: '', abrechnung: '', advent: '',
+    spielplan: '', spiele: '', abrechnung: '', advent: '', anwesenheit: '',
+    nuligaLink: '', nuligaTeam: '', nuligaId: '', nuligaGeprueft: '',
     planung: '/handball/djugend/UI_Modul_Browser_STANDALONE.html', taktik: '/handball/djugend/Taktikboard.html',
-    module: { kader: true, wurf: true, technik: true, heimtraining: true, planung: true, taktik: true, abrechnung: false, advent: false, todo: true }
+    module: { kader: true, wurf: true, technik: true, heimtraining: true, planung: true, taktik: true, anwesenheit: false, abrechnung: false, advent: false, todo: true }
   };
   const VORLAGEN = {
     mtv: {
       vorlage: 'mtv', name: 'MTV Schwarmstedt', kurz: 'MTV', mannschaft: 'mJD', mannschaftLang: 'D-Jugend',
       farbe: '#c8102e', logo: 'shared/vorlagen/mtv-logo.jpg',
-      spielplan: '/handball/mtv/daten.json', spiele: '/handball/mtv/', abrechnung: '/handball/abrechnung/', advent: '/handball/mtv/advent/',
-      module: { abrechnung: true, advent: true }
+      spielplan: '', nuligaTeam: 'MTV Schwarmstedt',
+      nuligaLink: 'https://hvnb-handball.liga.nu/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/groupPage?championship=HRLS+26%2F27&group=489105',
+      spiele: '', abrechnung: '/handball/abrechnung/', advent: '/handball/mtv/advent/', anwesenheit: '/handball/anwesenheit/trainer.html',
+      module: { abrechnung: true, advent: true, anwesenheit: true }
     }
   };
 
@@ -67,7 +70,7 @@
       if (ziel) { el.href = url(ziel); el.hidden = false; } else el.hidden = true;
     });
     root.querySelectorAll('[data-modul]').forEach((el) => {
-      const m = el.dataset.modul, an = c.module[m] !== false && (!(m in c) || !!c[m] || !['abrechnung', 'advent', 'planung', 'taktik'].includes(m));
+      const m = el.dataset.modul, an = c.module[m] !== false && (!(m in c) || !!c[m] || !['abrechnung', 'advent', 'planung', 'taktik', 'anwesenheit'].includes(m));
       el.hidden = !an;
     });
   }
@@ -80,7 +83,9 @@
     async laden() {
       if (!window.Cloud) return cfg;
       const d = await Cloud.load('verein', null);
-      cfg = zusammen(STANDARD, d); anwenden(); return cfg;
+      // Neue Felder einer Vorlage (z. B. Anwesenheit) auch für schon gespeicherte Einrichtungen übernehmen
+      const basis = d && d.vorlage && VORLAGEN[d.vorlage] ? zusammen(STANDARD, VORLAGEN[d.vorlage]) : STANDARD;
+      cfg = zusammen(basis, d); anwenden(); return cfg;
     },
     speichern(neu) {
       cfg = zusammen(STANDARD, neu);

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "hosts": [
+    "liga.nu"
+  ],
+  "urls": {
+    "tabelle": "{basis}groupPage?championship={championship}&group={group}",
+    "spielplan": "{basis}groupPage?displayTyp=vorrunde&displayDetail=meetings&championship={championship}&group={group}",
+    "halle": "{basis}courtInfo?federation={verband}&roundTyp=0&championship={championship}&location={location}"
+  },
+  "verband": {
+    "aus_host": "^([a-z]+)-"
+  },
+  "tabelle": {
+    "team_link": "teamPortrait",
+    "min_spalten": 8,
+    "felder": {
+      "rang": -1,
+      "team": 0,
+      "spiele": 1,
+      "s": 2,
+      "u": 3,
+      "n": 4,
+      "tore": 5,
+      "diff": 6,
+      "punkte": 7
+    }
+  },
+  "spielplan": {
+    "min_spalten": 6,
+    "datum": "^\\d{2}\\.\\d{2}\\.\\d{4}$",
+    "zeit": "^\\d{1,2}:\\d{2}",
+    "halle_link": "courtInfo",
+    "location": "location=(\\d+)",
+    "erg": "^\\d+:\\d+$",
+    "felder": {
+      "hallenNr": 0,
+      "nr": 1,
+      "heim": 2,
+      "gast": 3,
+      "erg": 4
+    }
+  },
+  "halle": {
+    "titel": "h1",
+    "titel_weg": [
+      "\\s*Hallenspielplan\\s*$",
+      "\\s*\\(\\d+\\)\\s*$"
+    ],
+    "adresse_ueberschrift": "hallenadresse",
+    "plz": "\\b\\d{5}\\b"
+  },
+  "abruf": {
+    "minuten": 30,
+    "aktiv_tage": 14,
+    "nachtruhe": [
+      22,
+      7
+    ],
+    "timeout": 30,
+    "user_agent": "Mozilla/5.0 (lehrkram.de trainerwerk)"
+  }
+}
