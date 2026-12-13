@@ -79,3 +79,70 @@ window.SprintSpeicher = (function () {
     einstellungenSpeichern(e) { try { schreiben(EINST, e); } catch (err) { /* Einstellungen sind unkritisch */ } }
   };
 })();
+
+/* =========================================================
+   Konto-Speicher (TOOL-VORGABEN Abschnitt 9) – nur wenn angemeldet
+   Gruppen kommen aus Lehrkram.lerngruppen (gepflegt unter /konto/, nur Aliasnamen).
+   Ergebnisse je Lerngruppe: Art "ergebnisse", id = Lerngruppen-ID,
+     daten = { ergebnisse: [{id, sid = mitglied.id, strecke, zeit, datum, ts, start, lauf}] }
+   Ohne Anmeldung oder ohne /lib/lehrkram.js arbeitet das Tool mit SprintSpeicher (lokal).
+   ========================================================= */
+window.SprintKonto = (function () {
+  "use strict";
+  const L = () => window.Lehrkram;
+  let sp = null, bereiche = null, nachAenderung = null;
+  const GRUPPEN = () => "sprintmessung-gruppen." + ((L().lehrkraft.get() || {}).id || "");
+  const UEBERNAHME = () => "sprintmessung-uebernahme." + ((L().lehrkraft.get() || {}).id || "");
+
+  // Konflikt zweier Geräte: beide Fassungen vereinigen (Läufe nach id), lokale gewinnt bei gleicher id
+  async function zusammenfuehren(art, id, lokal, server) {
+    if (art !== "ergebnisse") return lokal;
+    if (nachAenderung) setTimeout(() => nachAenderung(art, id), 0);   // Anzeige mit der vereinigten Fassung auffrischen
+    const m = new Map();
+    ((server && server.ergebnisse) || []).forEach((r) => m.set(r.id, r));
+    ((lokal && lokal.ergebnisse) || []).forEach((r) => m.set(r.id, r));
+    return { ergebnisse: [...m.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)) };
+  }
+
+  return {
+    verfuegbar: () => !!(L() && L().speicher),
+    angemeldet: () => !!(L() && L().speicher && L().angemeldet()),
+    email: () => ((L() && L().lehrkraft.get()) || {}).email || "",
+    start(beiAenderung) {
+      nachAenderung = beiAenderung;
+      sp = L().speicher("sprintmessung", { zusammenfuehren, beiAenderung });
+      return sp;
+    },
+    sp: () => sp,
+    async abgleichen() { return sp.abgleichen(); },
+    status: () => sp ? sp.status() : { angemeldet: false, offen: 0 },
+    // Lerngruppen; bei schwachem Netz der zuletzt geladene Stand (eigene Kopie, damit offline weiter gemessen werden kann)
+    async gruppen() {
+      try {
+        const g = await L().lerngruppen({ bereiche: ["schule", "handball"] });
+        try { localStorage.setItem(GRUPPEN(), JSON.stringify(g)); } catch (e) {}
+        return g;
+      } catch (e) {
+        let alt = null; try { alt = JSON.parse(localStorage.getItem(GRUPPEN()) || "null"); } catch (x) {}
+        if (alt) return Object.assign(alt, { offline: true });
+        throw e;
+      }
+    },
+    gruppeAnlegen: (name, bereich, mitglieder) => L().lerngruppeAnlegen(name, bereich, mitglieder),
+    mitgliederHinzufuegen: (gruppe, liste) => L().mitgliederHinzufuegen(gruppe, liste),
+    // aktive Bereiche des Kontos (für neue Gruppen)
+    async bereiche() {
+      if (bereiche) return bereiche;
+      try {
+        const st = await L().status();
+        bereiche = (st.bereiche || []).filter((b) => b.status === "aktiv").map((b) => b.bereich || b.id)
+          .filter((b) => b === "schule" || b === "handball");
+      } catch (e) { bereiche = []; }
+      return bereiche;
+    },
+    abmelden() { L().abmelden(); },
+    // Merker: welche lokalen Klassen schon übernommen bzw. abgelehnt wurden (je Konto, nur auf dem Gerät)
+    uebernahme() { try { return JSON.parse(localStorage.getItem(UEBERNAHME()) || "{}"); } catch (e) { return {}; } },
+    uebernahmeMerken(m) { try { localStorage.setItem(UEBERNAHME(), JSON.stringify(m)); } catch (e) {} }
+  };
+})();

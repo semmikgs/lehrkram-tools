@@ -146,6 +146,7 @@ body.vollbild .buehne .leise{display:none}
     <button data-v="aufbau">Aufbau &amp; Einstellungen</button>
   </nav>
   <span id="offl" style="font-size:12px;color:#6b7a8c"></span>
+  <span id="kontoZeile" style="font-size:12.5px;color:#4b5563"></span>
   <a class="zurueck" href="/">← lehrkram.de</a>
 </div>
 
@@ -248,7 +249,9 @@ body.vollbild .buehne .leise{display:none}
 <!-- ===================== KLASSEN ===================== -->
 <section class="ansicht zwei" id="v-klassen" hidden>
   <div class="karte">
-    <h2>Klassen</h2>
+    <h2 id="klassenTitel">Klassen</h2>
+    <div id="kontoHinweis" class="leise" hidden style="margin:0 0 10px"></div>
+    <div id="uebernahmeBox" hidden style="margin:0 0 14px;padding:12px;border-radius:10px;background:#fef3c7;color:#5b3200"></div>
     <p class="leise" style="margin-top:0">Import aus WebUntis (CSV) oder Excel (.xlsx). Erkannt werden die Spalten Langname/Nachname, Vorname, Klasse, Geschlecht. Gleiche Schüler werden nicht doppelt angelegt.</p>
     <div class="reihe">
       <label class="knopf" style="display:inline-block">📄 Liste importieren<input type="file" id="importDatei" accept=".csv,.txt,.xlsx,text/csv" hidden></label>
@@ -265,7 +268,7 @@ body.vollbild .buehne .leise{display:none}
       </div>
       <div id="textVorschau" style="margin-top:8px"></div>
     </div>
-    <h3>Vorhandene Klassen</h3>
+    <h3 id="klassenUeber">Vorhandene Klassen</h3>
     <div id="klassenListe"></div>
   </div>
   <div class="karte" id="klassenDetail"><p class="leise">Klasse auswählen.</p></div>
@@ -356,14 +359,16 @@ body.vollbild .buehne .leise{display:none}
 
 <div class="melden" id="melden"></div>
 
-<script src="lib/speicher.js"></script>
+<script src="/lib/lehrkram.js"></script>
+<script src="lib/speicher.js?v=2"></script>
 <script>
 "use strict";
 /* =========================================================
    Sprint-Zeitmessung · KGS Schwarmstedt
    Start: Knall per Mikrofon (AudioWorklet), Schalllaufzeit wird abgezogen.
    Ziel: Fotofinish (Slit-Scan) – pro Kamerabild eine Pixelspalte an der Ziellinie.
-   Daten: über lib/speicher.js (vorerst nur auf diesem Gerät, ein Eintrag je Klasse).
+   Daten: über lib/speicher.js – ohne Anmeldung nur auf diesem Gerät (ein Eintrag je Klasse),
+   angemeldet im lehrkram-Konto (Lerngruppen aus /konto/, Ergebnisse je Lerngruppe).
    ========================================================= */
 
 const $ = (id) => document.getElementById(id);
@@ -401,7 +406,20 @@ function normalisieren(d) {
                         strecke: 50, linie: 0.5, klasse: "", gruppe: {} }, d.e || {});
   return d;
 }
+/* Konto-Modus (angemeldet): Gruppen = Lerngruppen aus /konto/, Ergebnisse je Lerngruppe im Konto */
+let konto = false;            // true = angemeldet, Daten im lehrkram-Konto
+let gruppenInfo = {};         // Anzeigename -> { id, bereich, archiv }
+let kontoGespeichert = {};    // Lerngruppen-ID -> JSON des zuletzt gespeicherten Stands
+const kontoSp = () => SprintKonto.sp();
+
 async function datenLaden() {
+  if (konto) {
+    try { return await kontoLaden(); }
+    catch (e) { console.error(e); konto = false; melden("Konto nicht erreichbar – es wird nur auf diesem Gerät gespeichert"); kontoZeigen(); }
+  }
+  return lokalLaden();
+}
+async function lokalLaden() {
   const d = { klassen: {}, ergebnisse: [], e: SprintSpeicher.einstellungenLaden() };
   klassenIds = {}; gespeichert = {}; restGespeichert = "";
   for (const k of await SprintSpeicher.liste("klasse")) {
@@ -414,12 +432,46 @@ async function datenLaden() {
   if (rest && rest.ergebnisse) { d.ergebnisse.push(...rest.ergebnisse); restGespeichert = JSON.stringify(rest); }
   return normalisieren(d);
 }
+const BEREICH_NAME = { schule: "Schule", handball: "Handball" };
+async function kontoLaden() {
+  const d = { klassen: {}, ergebnisse: [], e: SprintSpeicher.einstellungenLaden() };
+  gruppenInfo = {}; kontoGespeichert = {};
+  const gruppen = await SprintKonto.gruppen();
+  for (const g of gruppen) {
+    let n = g.name;
+    if (d.klassen[n]) n += " (" + (BEREICH_NAME[g.bereich] || g.bereich) + ")";
+    while (d.klassen[n]) n += "'";
+    d.klassen[n] = (g.mitglieder || []).map((m) => ({ id: m.id, vn: m.alias || ("Nr. " + m.position), nn: "", g: m.geschlecht || "" }));
+    gruppenInfo[n] = { id: g.id, bereich: g.bereich };
+  }
+  const nameVon = (id) => Object.keys(gruppenInfo).find((n) => gruppenInfo[n].id === id);
+  for (const e of await kontoSp().liste("ergebnisse")) {
+    const x = await kontoSp().laden("ergebnisse", e.id); if (!x) continue;
+    let n = nameVon(e.id);
+    if (!n) { n = (e.titel || "Gruppe") + " (archiviert)"; gruppenInfo[n] = { id: e.id, archiv: true }; }
+    kontoGespeichert[e.id] = JSON.stringify({ ergebnisse: x.ergebnisse || [] });
+    d.ergebnisse.push(...(x.ergebnisse || []).map((r) => Object.assign({}, r, { klasse: n })));
+  }
+  return normalisieren(d);
+}
 let speicherKette = Promise.resolve();
 function speichern() {
   SprintSpeicher.einstellungenSpeichern(daten.e);
-  speicherKette = speicherKette.then(klassenSpeichern)
-    .catch((e) => { console.error(e); melden("Speichern fehlgeschlagen – " + e.message); });
+  speicherKette = speicherKette.then(konto ? kontoSpeichern : klassenSpeichern)
+    .catch((e) => { console.error(e); melden("Speichern fehlgeschlagen – " + e.message); })
+    .then(kontoZeigen);
   return speicherKette;
+}
+// Konto: je Lerngruppe ein Eintrag „ergebnisse“, nur Geändertes; Gruppen selbst werden unter /konto/ gepflegt
+async function kontoSpeichern() {
+  for (const n of Object.keys(gruppenInfo)) {
+    const id = gruppenInfo[n].id;
+    const rs = daten.ergebnisse.filter((r) => r.klasse === n).map((r) => { const x = Object.assign({}, r); delete x.klasse; return x; });
+    const j = JSON.stringify({ ergebnisse: rs });
+    if (kontoGespeichert[id] === j || (!rs.length && kontoGespeichert[id] === undefined)) continue;
+    await kontoSp().speichern("ergebnisse", id, JSON.parse(j), { titel: n });
+    kontoGespeichert[id] = j;
+  }
 }
 async function klassenSpeichern() {
   const aktuell = new Set();
@@ -437,6 +489,47 @@ async function klassenSpeichern() {
     else await SprintSpeicher.loeschen("rest", "ergebnisse");
     restGespeichert = j;
   }
+}
+// Kontozeile im Kopf: „angemeldet als … · N Änderungen warten auf Netz“
+function kontoZeigen() {
+  const z = $("kontoZeile"); if (!z) return;
+  if (konto) {
+    const st = SprintKonto.status(), off = st.offen || 0;
+    z.innerHTML = `angemeldet als <b>${esc(SprintKonto.email())}</b>` +
+      (off ? ` · <span style="color:#b45309;font-weight:700">${off} Änderung${off === 1 ? "" : "en"} warten auf Netz</span>` : " · gespeichert ✓") +
+      ` · <a href="#" id="abmelden" style="color:inherit">abmelden</a>`;
+    $("abmelden").onclick = (ev) => { ev.preventDefault(); if (confirm("Abmelden? Danach wird nur auf diesem Gerät gespeichert.")) { SprintKonto.abmelden(); location.reload(); } };
+  } else if (SprintKonto.verfuegbar()) {
+    z.innerHTML = `nur auf diesem Gerät · <a href="/konto/" style="color:inherit;font-weight:700">anmelden</a>`;
+  } else z.textContent = "nur auf diesem Gerät";
+}
+// Eintrag kam von einem anderen Gerät → neu laden und Ansicht auffrischen (nicht während eines Laufs)
+let auffrischenTimer = null;
+function vonAnderemGeraet() {
+  clearTimeout(auffrischenTimer);
+  auffrischenTimer = setTimeout(async () => {
+    if (!konto || lauf || zustand === "laeuft" || zustand === "auswertung") return vonAnderemGeraet();
+    await speicherKette;
+    daten = await datenLaden(); ansichtAuffrischen();
+  }, 600);
+}
+function ansichtAuffrischen() {
+  const v = (document.querySelector('#reiter button[aria-pressed="true"]') || {}).dataset?.v;
+  if (v === "klassen") klassenZeichnen();
+  else if (v === "auswertung") auswertungZeichnen();
+  else if (v === "messen") laufPanelZeichnen();
+  kontoZeigen();
+}
+// Kurzer Alias aus Vor- und Nachname: „Anna R.“
+const aliasAus = (vn, nn) => { vn = (vn || "").trim(); nn = (nn || "").trim(); return vn ? (nn ? vn + " " + nn[0] + "." : vn) : nn; };
+async function bereichFuerNeu() {
+  const b = await SprintKonto.bereiche();
+  if (b.length === 1) return b[0];
+  const vorgabe = new URLSearchParams(location.search).get("welt") || daten.e.welt || "schule";
+  const w = (prompt("Bereich der neuen Gruppe: schule oder handball?", vorgabe) || "").trim().toLowerCase();
+  if (w !== "schule" && w !== "handball") throw new Error("Bitte „schule“ oder „handball“ eingeben.");
+  daten.e.welt = w; SprintSpeicher.einstellungenSpeichern(daten.e);
+  return w;
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -1249,9 +1342,15 @@ document.addEventListener("keydown", (e) => {
    ========================================================= */
 let klasseAktiv = null;
 function klassenZeichnen() {
+  $("klassenTitel").textContent = konto ? "Gruppen" : "Klassen";
+  $("klassenUeber").textContent = konto ? "Deine Lerngruppen" : "Vorhandene Klassen";
+  $("neueKlasse").textContent = konto ? "+ Neue Gruppe" : "+ Neue Klasse";
+  $("kontoHinweis").hidden = !konto;
+  if (konto) $("kontoHinweis").innerHTML = `Deine Lerngruppen aus dem lehrkram-Konto (für alle Tools gemeinsam, nur Aliasnamen). Umbenennen, Löschen und Archivieren unter <a href="/konto/">Konto</a>.`;
+  uebernahmeZeigen();
   const namen = Object.keys(daten.klassen).sort(sortDe);
   $("klassenListe").innerHTML = namen.length ? `<table>${namen.map((k) =>
-    `<tr class="klick" data-k="${esc(k)}"><td><b>${esc(k)}</b></td><td>${daten.klassen[k].length} Schüler</td><td>${daten.ergebnisse.filter((r) => r.klasse === k).length} Zeiten</td></tr>`).join("")}</table>`
+    `<tr class="klick" data-k="${esc(k)}"><td><b>${esc(k)}</b></td><td>${daten.klassen[k].length} ${konto ? "Mitglieder" : "Schüler"}</td><td>${daten.ergebnisse.filter((r) => r.klasse === k).length} Zeiten</td></tr>`).join("")}</table>`
     : `<p class="leise">Noch keine Klasse. Liste importieren oder neue Klasse anlegen.</p>`;
   $("klassenListe").querySelectorAll("tr").forEach((tr) => tr.onclick = () => { klasseAktiv = tr.dataset.k; klasseDetail(); });
   klasseDetail();
@@ -1260,6 +1359,7 @@ function klasseDetail() {
   const box = $("klassenDetail");
   if (!klasseAktiv || !daten.klassen[klasseAktiv]) { box.innerHTML = `<p class="leise">Klasse auswählen.</p>`; return; }
   const liste = [...daten.klassen[klasseAktiv]].sort(sortSchueler);
+  if (konto) { kontoGruppeDetail(box, liste); return; }
   box.innerHTML = `
     <div class="reihe" style="justify-content:space-between"><h2 style="margin:0">${esc(klasseAktiv)}</h2>
       <div class="reihe"><button class="knopf hell klein" id="kUmbenennen">Umbenennen</button><button class="knopf rot klein" id="kLoeschen">Klasse löschen</button></div></div>
@@ -1296,7 +1396,40 @@ function klasseDetail() {
     klasseAktiv = n; speichern(); klassenZeichnen();
   };
 }
-$("neueKlasse").onclick = () => {
+function kontoGruppeDetail(box, liste) {
+  const info = gruppenInfo[klasseAktiv] || {};
+  box.innerHTML = `
+    <h2 style="margin:0">${esc(klasseAktiv)} <span class="leise" style="font-size:14px;font-weight:400">${esc(BEREICH_NAME[info.bereich] || "")}</span></h2>
+    <div class="reihe" style="margin:12px 0">
+      <input type="text" id="nVn" placeholder="Alias, z. B. Anna R." style="flex:2">
+      <select id="nG"><option value="">–</option><option value="m">m</option><option value="w">w</option><option value="d">d</option></select>
+      <button class="knopf klein" id="nPlus">+ hinzufügen</button></div>
+    <table><tr><th>Alias</th><th>G</th><th>Zeiten</th><th></th></tr>
+    ${liste.map((s) => `<tr><td>${esc(s.vn)}</td><td>${esc(s.g)}</td><td>${daten.ergebnisse.filter((r) => r.sid === s.id).length}</td>
+      <td>${daten.ergebnisse.some((r) => r.sid === s.id) ? `<button class="knopf hell klein" data-zeiten="${s.id}">Zeiten löschen</button>` : ""}</td></tr>`).join("")}</table>
+    <p class="leise">Mitglieder entfernen oder umbenennen: unter <a href="/konto/">Konto</a>.</p>`;
+  $("nPlus").onclick = async () => {
+    const alias = $("nVn").value.trim(); if (!alias) return;
+    try {
+      const [m] = await SprintKonto.mitgliederHinzufuegen(info.id, [{ alias, geschlecht: $("nG").value || null }]);
+      daten.klassen[klasseAktiv].push({ id: m.id, vn: m.alias, nn: "", g: m.geschlecht || "" }); klassenZeichnen();
+    } catch (e) { melden("Hinzufügen braucht Netz: " + e.message); }
+  };
+  box.querySelectorAll("[data-zeiten]").forEach((b) => b.onclick = () => {
+    const s = schueler(b.dataset.zeiten);
+    if (!confirm(`Alle Zeiten von ${s.vn} löschen?`)) return;
+    daten.ergebnisse = daten.ergebnisse.filter((r) => r.sid !== b.dataset.zeiten); speichern(); klassenZeichnen();
+  });
+}
+$("neueKlasse").onclick = async () => {
+  if (konto) {
+    const n = (prompt("Name der Gruppe (z. B. 7a oder D-Jugend):") || "").trim(); if (!n) return;
+    try {
+      const g = await SprintKonto.gruppeAnlegen(n, await bereichFuerNeu(), []);
+      daten = await datenLaden(); klasseAktiv = Object.keys(gruppenInfo).find((k) => gruppenInfo[k].id === g.id) || null; klassenZeichnen();
+    } catch (e) { melden("Anlegen fehlgeschlagen: " + e.message); }
+    return;
+  }
   const n = (prompt("Name der Klasse (z. B. 7a):") || "").trim(); if (!n) return;
   if (!daten.klassen[n]) daten.klassen[n] = [];
   klasseAktiv = n; speichern(); klassenZeichnen();
@@ -1307,7 +1440,7 @@ $("importDatei").onchange = async (e) => {
   try {
     const buf = await f.arrayBuffer();
     const zeilen = /\.xlsx$/i.test(f.name) ? await xlsxZeilen(buf) : csvZeilen(textDekodieren(buf));
-    const r = listeUebernehmen(zeilen);
+    const r = await listeUebernehmen(zeilen);
     melden(`${r.neu} neu, ${r.da} schon vorhanden – ${r.klassen.join(", ")}`);
     klasseAktiv = r.klassen[0] || klasseAktiv; klassenZeichnen();
   } catch (err) { console.error(err); melden("Import fehlgeschlagen: " + err.message); }
@@ -1360,7 +1493,8 @@ function zeilenAuswerten(zeilen, ersatzKlasse, fragen) {
   }
   return ergebnis;
 }
-function eintraegeUebernehmen(eintraege) {
+async function eintraegeUebernehmen(eintraege) {
+  if (konto) return kontoEintraegeUebernehmen(eintraege);
   let neu = 0, da = 0; const kl = new Set();
   for (const { nn, vn, k, g } of eintraege) {
     if (!daten.klassen[k]) daten.klassen[k] = [];
@@ -1373,6 +1507,27 @@ function eintraegeUebernehmen(eintraege) {
   return { neu, da, klassen: [...kl].sort(sortDe) };
 }
 const listeUebernehmen = (zeilen) => eintraegeUebernehmen(zeilenAuswerten(zeilen, null, true));
+// Konto: Gruppen/Mitglieder im lehrkram-Konto anlegen – gespeichert wird nur ein Alias (Vorname + Initial)
+async function kontoEintraegeUebernehmen(eintraege) {
+  const jeGruppe = {};
+  for (const { nn, vn, k, g } of eintraege) (jeGruppe[k] = jeGruppe[k] || []).push({ alias: aliasAus(vn, nn), geschlecht: g || null });
+  const namen = Object.keys(jeGruppe).sort(sortDe);
+  if (!namen.length) return { neu: 0, da: 0, klassen: [] };
+  if (!confirm(`Im Konto werden nur Aliasnamen gespeichert (Vorname + Initial, z. B. „${jeGruppe[namen[0]][0].alias}“).\n` +
+               `${eintraege.length} Einträge in ${namen.join(", ")} übernehmen?`)) return { neu: 0, da: 0, klassen: [] };
+  let neu = 0, da = 0, bereich = null;
+  for (const n of namen) {
+    const vorh = gruppenInfo[n] && !gruppenInfo[n].archiv ? gruppenInfo[n] : null;
+    const bekannt = new Set((daten.klassen[n] || []).map((s) => s.vn.toLowerCase()));
+    const liste = jeGruppe[n].filter((m) => !bekannt.has(m.alias.toLowerCase()) || !++da);
+    if (!liste.length) continue;
+    if (vorh) await SprintKonto.mitgliederHinzufuegen(vorh.id, liste);
+    else await SprintKonto.gruppeAnlegen(n, bereich || (bereich = await bereichFuerNeu()), liste);
+    neu += liste.length;
+  }
+  daten = await datenLaden();
+  return { neu, da, klassen: namen };
+}
 
 // Eingefügter Text (z. B. aus der WebUntis-Anzeige kopiert)
 function textAuswerten(text, klasseVorgabe) {
@@ -1414,9 +1569,9 @@ function textVorschau() {
 }
 $("textEingabe").addEventListener("input", textVorschau);
 $("textKlasse").addEventListener("input", textVorschau);
-$("textUebernehmen").onclick = () => {
+$("textUebernehmen").onclick = async () => {
   try {
-    const r = eintraegeUebernehmen(textAuswerten($("textEingabe").value.trim(), $("textKlasse").value.trim()));
+    const r = await eintraegeUebernehmen(textAuswerten($("textEingabe").value.trim(), $("textKlasse").value.trim()));
     melden(`${r.neu} neu, ${r.da} schon vorhanden – ${r.klassen.join(", ")}`);
     $("textEingabe").value = ""; $("textVorschau").innerHTML = ""; $("textBox").hidden = true;
     klasseAktiv = r.klassen[0] || klasseAktiv; klassenZeichnen();
@@ -1871,6 +2026,84 @@ async function pdfBericht() {
   melden("Gespeichert: " + name);
 }
 
+/* ---------- Übernahme lokaler Klassen ins Konto (beim ersten Anmelden) ---------- */
+let uebernahmeQuelle = [];   // [{ quelle: "geraet"|"sicherung", id, name, schueler, ergebnisse }]
+async function uebernahmeQuelleLaden() {
+  const merk = SprintKonto.uebernahme(); uebernahmeQuelle = [];
+  for (const k of await SprintSpeicher.liste("klasse")) {
+    if (merk[k.id]) continue;
+    const x = await SprintSpeicher.laden("klasse", k.id); if (!x || !x.name) continue;
+    if (!(x.schueler || []).length && !(x.ergebnisse || []).length) continue;
+    uebernahmeQuelle.push({ quelle: "geraet", id: k.id, name: x.name, schueler: x.schueler || [], ergebnisse: x.ergebnisse || [] });
+  }
+}
+function uebernahmeZeigen() {
+  const box = $("uebernahmeBox");
+  if (!konto || !uebernahmeQuelle.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const vonSicherung = uebernahmeQuelle[0].quelle === "sicherung";
+  box.innerHTML = `<b>${vonSicherung ? "Klassen aus der Sicherung" : "Auf diesem Gerät gibt es Klassen ohne Konto"}</b>
+    <p style="margin:6px 0">Ins Konto kommen <b>nur Aliasnamen (Vorname + Initial)</b>. Bitte prüfen und bei Bedarf ändern. Die Zeiten werden mit übernommen.</p>
+    ${uebernahmeQuelle.map((k, i) => `<details style="margin:6px 0" ${uebernahmeQuelle.length <= 3 ? "open" : ""}><summary><label><input type="checkbox" data-ue="${i}" checked>
+       <b>${esc(k.name)}</b></label> – ${k.schueler.length} Schüler, ${k.ergebnisse.length} Zeiten</summary>
+       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0 22px">${k.schueler.map((s, j) =>
+         `<input type="text" data-alias="${i}:${j}" value="${esc(aliasAus(s.vn, s.nn))}" style="width:150px">`).join("")}</div></details>`).join("")}
+    <div class="reihe" style="margin-top:8px"><button class="knopf klein" id="ueStart">Ausgewählte ins Konto übernehmen</button>
+      ${vonSicherung ? `<button class="knopf hell klein" id="ueAbbruch">Abbrechen</button>` : `<button class="knopf hell klein" id="ueNie">Nicht übernehmen</button>`}</div>
+    <div id="ueStand" style="margin-top:6px"></div>`;
+  $("ueStart").onclick = uebernahmeAusfuehren;
+  if ($("ueAbbruch")) $("ueAbbruch").onclick = () => { uebernahmeQuelle = []; uebernahmeZeigen(); };
+  if ($("ueNie")) $("ueNie").onclick = () => {
+    if (!confirm("Diese Klassen nicht ins Konto übernehmen? Sie bleiben auf dem Gerät und sind nach dem Abmelden wieder da.")) return;
+    const merk = SprintKonto.uebernahme(); uebernahmeQuelle.forEach((k) => { merk[k.id] = "nein"; }); SprintKonto.uebernahmeMerken(merk);
+    uebernahmeQuelle = []; uebernahmeZeigen();
+  };
+}
+async function uebernahmeAusfuehren() {
+  const knopf = $("ueStart"); knopf.disabled = true;
+  const stand = (t) => { $("ueStand").textContent = t; };
+  const merk = SprintKonto.uebernahme(); let bereich = null, n = 0;
+  try {
+    for (const [i, k] of uebernahmeQuelle.entries()) {
+      if (!document.querySelector(`[data-ue="${i}"]`).checked) continue;
+      stand(`Übernehme ${k.name} …`);
+      const mitglieder = k.schueler.map((s, j) => ({ alias: (document.querySelector(`[data-alias="${i}:${j}"]`).value || "").trim() || aliasAus(s.vn, s.nn), geschlecht: s.g || null }));
+      let name = k.name; while (gruppenInfo[name]) name += " (übernommen)";
+      const g = await SprintKonto.gruppeAnlegen(name, bereich || (bereich = await bereichFuerNeu()), mitglieder);
+      // alte Schüler-ID -> neue mitglied.id (Reihenfolge = position)
+      const neu = [...(g.mitglieder || [])].sort((a, b) => a.position - b.position), zu = {};
+      k.schueler.forEach((s, j) => { if (neu[j]) zu[s.id] = neu[j].id; });
+      const rs = k.ergebnisse.filter((r) => zu[r.sid]).map((r) => { const x = Object.assign({}, r, { sid: zu[r.sid] }); delete x.klasse; return x; });
+      if (rs.length) await kontoSp().speichern("ergebnisse", g.id, { ergebnisse: rs }, { titel: name });
+      if (k.quelle === "geraet") merk[k.id] = "uebernommen";
+      n++;
+    }
+    SprintKonto.uebernahmeMerken(merk);
+    stand("Gleiche mit dem Konto ab …");
+    let ab = null; try { ab = await SprintKonto.abgleichen(); } catch (e) { /* offline: später */ }
+    daten = await datenLaden();
+    const geraet = uebernahmeQuelle.filter((k) => k.quelle === "geraet" && merk[k.id] === "uebernommen");
+    uebernahmeQuelle = []; klassenZeichnen();
+    const box = $("uebernahmeBox"); box.hidden = false;
+    const fertig = ab && ab.offen === 0;
+    box.innerHTML = `<b>${n} Klasse${n === 1 ? "" : "n"} ins Konto übernommen.</b> ` +
+      (fertig ? "Alles ist hochgeladen." : "Noch nicht alles hochgeladen – das passiert automatisch, sobald Netz da ist.") +
+      (geraet.length ? `<p style="margin:6px 0">Die alte Kopie ohne Konto liegt weiter auf diesem Gerät.</p>
+        <button class="knopf hell klein" id="ueLokalWeg" ${fertig ? "" : "disabled"}>Alte Kopie von diesem Gerät entfernen</button>` : "");
+    if ($("ueLokalWeg")) $("ueLokalWeg").onclick = async () => {
+      if (SprintKonto.status().offen) { melden("Erst warten, bis alles hochgeladen ist"); return; }
+      if (!confirm("Alte Kopie (ohne Konto) dieser Klassen von diesem Gerät entfernen? Im Konto bleibt alles erhalten.")) return;
+      for (const k of geraet) await SprintSpeicher.loeschen("klasse", k.id);
+      box.hidden = true; melden("Alte Kopie entfernt");
+    };
+    kontoZeigen();
+  } catch (e) {
+    console.error(e); knopf.disabled = false; SprintKonto.uebernahmeMerken(merk);
+    stand("Übernahme unterbrochen: " + e.message + " – bitte mit Netz erneut versuchen.");
+    await uebernahmeQuelleLaden(); daten = await datenLaden();
+  }
+}
+
 /* ---------- Export / Sicherung ---------- */
 function herunterladen(name, inhalt, typ) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
@@ -1891,6 +2124,11 @@ $("sicherungImport").onchange = async (e) => {
   try {
     const j = JSON.parse(await f.text()); const d = j.daten || j;
     if (!d.klassen || !d.ergebnisse) throw new Error("keine Sicherung dieses Werkzeugs");
+    if (konto) {
+      uebernahmeQuelle = Object.keys(d.klassen).map((n) => ({ quelle: "sicherung", id: n, name: n, schueler: d.klassen[n], ergebnisse: d.ergebnisse.filter((r) => r.klasse === n) }));
+      document.querySelector('#reiter button[data-v="klassen"]').click();
+      melden("Sicherung: Klassen unten auswählen und ins Konto übernehmen"); return;
+    }
     if (!confirm("Sicherung laden? Die aktuellen Daten auf diesem Gerät werden ersetzt.")) return;
     daten = normalisieren(d); await speichern(); melden("Sicherung geladen"); auswertungZeichnen();
   } catch (err) { melden("Laden fehlgeschlagen: " + err.message); }
@@ -1927,6 +2165,14 @@ $("kalibStart").onclick = () => {
 $("allesLoeschen").onclick = () => {
   if (!confirm("Wirklich ALLE Klassen und Zeiten auf diesem Gerät löschen?")) return;
   if (!confirm("Sicher? Das lässt sich nicht rückgängig machen.")) return;
+  if (konto) {
+    (async () => {
+      for (const k of await SprintSpeicher.liste("klasse")) await SprintSpeicher.loeschen("klasse", k.id);
+      await SprintSpeicher.loeschen("rest", "ergebnisse");
+      melden("Daten ohne Anmeldung auf diesem Gerät gelöscht – das Konto bleibt unverändert");
+    })();
+    return;
+  }
   daten = normalisieren({}); speichern(); melden("Alle Daten gelöscht"); einstellungenZeigen();
 };
 
@@ -1955,7 +2201,16 @@ let vollbildWarAktiv = false;
 /* ---------- Start ---------- */
 document.body.classList.add("mess");
 (async () => {
+  if (SprintKonto.angemeldet()) {
+    konto = true;
+    SprintKonto.start(() => vonAnderemGeraet());
+    try { await SprintKonto.abgleichen(); } catch (e) { console.warn("Abgleich später", e); }
+  }
   try { daten = await datenLaden(); } catch (e) { console.error(e); melden("Daten konnten nicht geladen werden"); }
+  kontoZeigen();
+  setInterval(kontoZeigen, 2000);
+  window.addEventListener("online", () => setTimeout(kontoZeigen, 1500));
+  if (konto) uebernahmeQuelleLaden().then(() => { if (uebernahmeQuelle.length) melden("Auf diesem Gerät gibt es noch Klassen ohne Konto – siehe „Gruppen“"); });
   if (!streckenListe().includes(daten.e.strecke)) daten.e.strecke = 50;
   schwelleZeigen();
   laufPanelZeichnen();

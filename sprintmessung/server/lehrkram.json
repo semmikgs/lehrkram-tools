@@ -6,5 +6,6 @@
     "schule"
   ],
   "sql": [],
-  "hinweis": "Neues Tool ohne Datenbank: Speicher gebündelt (lib/speicher.js), eigener Offline-Speicher (sw.js), UMZUG.md angelegt."
+  "speicher": true,
+  "hinweis": "Speichert jetzt im lehrkram-Konto (Lehrkram.speicher, Art ergebnisse je Lerngruppe) und nutzt die Lerngruppen aus /konto/; keine eigene Datenbank, ohne Anmeldung weiter lokal."
 }

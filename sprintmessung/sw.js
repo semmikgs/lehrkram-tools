@@ -1,7 +1,10 @@
 // Offline-Speicher der Sprintmessung (gilt nur für diesen Ordner)
 // Auf dem Sportplatz ist das Netz oft schwach: Seite und Bausteine liegen nach dem ersten Öffnen im Gerät.
-const CACHE = 'sprintmessung-v1';
+const CACHE = 'sprintmessung-v2';
 const FILES = ['index.html', 'lib/speicher.js', 'lib/jspdf.umd.min.js'];
+// Gemeinsame Bibliothek der Plattform (Anmeldung, Konto-Speicher): Netz zuerst, sonst gespeicherter Stand.
+// Fehlt sie ganz (erster Besuch offline), startet die Seite trotzdem – dann nur lokal.
+const PLATTFORM = '/lib/lehrkram.js';
 const BASE = new URL('./', self.location).pathname;            // z. B. /sport/sprintmessung/
 const netzZuerst = (f) => f.endsWith('.html') || f === 'lib/speicher.js';
 
@@ -14,6 +17,7 @@ self.addEventListener('install', (e) => {
       if (!r.ok) throw new Error('fehlt: ' + f);
       await c.put(f, r);
     }
+    try { const r = await fetch(PLATTFORM, { cache: 'no-cache' }); if (r.ok) await c.put(PLATTFORM, r); } catch (err) { /* nicht nötig für den lokalen Modus */ }
     await self.skipWaiting();
   })());
 });
@@ -37,7 +41,9 @@ async function ausNetzOderSpeicher(f, url) {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.origin !== location.origin) return;
+  if (url.pathname === PLATTFORM) { e.respondWith(ausNetzOderSpeicher(PLATTFORM, url)); return; }
+  if (!url.pathname.startsWith(BASE)) return;
   let f = decodeURIComponent(url.pathname.slice(BASE.length));
   if (f === '' || f.endsWith('/')) f += 'index.html';
   if (!FILES.includes(f)) return;

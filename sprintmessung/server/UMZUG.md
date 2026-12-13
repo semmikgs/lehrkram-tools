@@ -34,22 +34,28 @@ Beispiel Ergebnis: `{ "id": "r1", "sid": "s1", "klasse": "7a", "strecke": 50, "z
 - **Nur die Lehrkraft bzw. der Trainer**, der die Daten angelegt hat. Kein Teilen, keine Schülercodes.
 - Weitergabe nur über den vorhandenen Export (CSV, PDF-Bericht, JSON-Sicherung).
 
-## Gruppen: Lerngruppen der Plattform nutzen (Wunsch Ole)
-Eine Lehrkraft soll in allen Sport-Tools (Sprint, Hochsprung, Weitsprung, Wurf …) **dieselben Gruppen** nutzen,
-und zwar Klassen aus der Schule (auch eine Informatik-Klasse) **und** Trainingsgruppen aus dem Handball.
-Deshalb nach dem Umzug, wenn angemeldet:
-- Gruppen kommen aus `kern.lerngruppe` / `kern.mitglied` (aus `/konto/`), das Tool speichert **keine eigene Schülerliste** mehr.
-- Das Tool speichert nur noch Ergebnisse, zugeordnet zu `mitglied.id`: Art `ergebnisse` je Lerngruppe (id = Lerngruppen-ID).
-- Ohne Anmeldung bleiben die lokalen Gruppen wie bisher. Beim ersten Anmelden: lokale Gruppen als Lerngruppen anlegen und Ergebnisse übernehmen (`SprintSpeicher.lokaleEintraege()`).
-
-**Dafür fehlt auf der Plattform noch (Plattform-SQL, Handarbeit Ole + Server):**
-1. `kern.mitglied` braucht ein optionales Merkmal **Geschlecht** (`m`/`w`/`d`). Bisher gibt es nur `alias` und `position`.
-2. `lib/lehrkram.js` braucht eine Funktion, um **die eigenen Lerngruppen mit Mitgliedern** zu lesen (z. B. `Lehrkram.lerngruppen({ bereiche })`).
-3. Tools mit `welten: ["schule", "handball"]` müssen Lerngruppen **aus beiden Bereichen** anzeigen können.
-4. `Lehrkram.speicher` (TOOL-VORGABEN Abschnitt 9).
+## Konto-Speicher (umgesetzt 2026-12-13, Branch `entwicklung`)
+Angemeldet (`Lehrkram.angemeldet()`) arbeitet das Tool mit dem Konto, sonst wie bisher lokal. Der Konto-Teil steht in
+`lib/speicher.js` (`SprintKonto`), die Seite wählt beim Start.
+- **Gruppen** = `Lehrkram.lerngruppen({ bereiche: ['schule','handball'] })`. Keine eigene Schülerliste im Konto.
+  Neue Gruppe / neues Mitglied über `lerngruppeAnlegen` / `mitgliederHinzufuegen` (nur Alias + Geschlecht).
+  Umbenennen, Löschen, Archivieren nur unter `/konto/`. Bei schwachem Netz: zuletzt geladene Gruppen (Kopie `sprintmessung-gruppen.<nutzer>`).
+- **Ergebnisse** = `Lehrkram.speicher('sprintmessung')`, Art `ergebnisse`, id = Lerngruppen-ID,
+  `daten = { ergebnisse: [{ id, sid = mitglied.id, strecke, zeit, datum, ts, start, lauf }] }`.
+  Konflikt: `zusammenfuehren` vereinigt beide Fassungen nach Lauf-`id` (gelöschte Zeiten können dabei zurückkommen).
+- **Import** (WebUntis/Excel/Text) im Konto: Namen werden zu Alias „Vorname N.“ gekürzt (Rückfrage vorher).
+- **Übernahme beim ersten Anmelden:** Box unter „Gruppen“ listet die lokalen Klassen; Aliasnamen vorbelegt und änderbar.
+  Je Klasse `lerngruppeAnlegen` + Ergebnisse auf die neuen `mitglied.id` umschlüsseln + `speichern`.
+  Die lokale Kopie bleibt; „Alte Kopie entfernen“ geht erst bei `offen: 0`. „Nicht übernehmen“ merkt sich das je Konto
+  (`sprintmessung-uebernahme.<nutzer>`). Eine JSON-Sicherung läuft im Konto über dieselbe Box.
+- **Einstellungen** bleiben immer lokal (`sprintmessung-einstellungen`).
+- **Kopf:** „angemeldet als … · N Änderungen warten auf Netz“ bzw. „nur auf diesem Gerät · anmelden“ (Link `/konto/`).
+- **Offline:** `sw.js` speichert auch `/lib/lehrkram.js` (Netz zuerst). Fehlt die Bibliothek, startet die Seite lokal.
+- Getestet gegen einen nachgebauten Server (Übernahme, Alias, Hochladen, Konflikt, schwaches Netz, Import, ohne Bibliothek).
+  **Nicht** gegen den echten Server getestet.
 
 ## Nutzung ohne Anmeldung
-Ja, weiter vollständig lokal und offline.
+Ja, weiter vollständig lokal und offline. Mit Anmeldung ebenfalls offline nutzbar (Abgleich, sobald Netz da ist).
 
 ## Besonderheiten
 - **Offline auf dem Sportplatz:** eigener Service Worker `sw.js` im Tool-Ordner (speichert `index.html`, `lib/speicher.js`, `lib/jspdf.umd.min.js`). Er gilt nur für `/sport/sprintmessung/`.
