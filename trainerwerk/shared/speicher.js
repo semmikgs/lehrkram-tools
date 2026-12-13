@@ -35,6 +35,43 @@
     return null;
   }
 
+  /* ---------- Aliasnamen: vor dem ersten Hochladen eines Kaders Namen kürzen lassen ----------
+     Vorschlag „Vorname N.“ (letztes Wort = Nachname); Einträge mit Nummer oder einem Wort bleiben. */
+  function aliasVorschlag(name) {
+    const t = String(name || '').trim().replace(/\s+/g, ' ').split(' ');
+    if (t.length < 2) return t[0] || '';
+    const nn = t.pop(); return t.join(' ') + ' ' + nn[0].toUpperCase() + '.';
+  }
+  // Zeigt die Spieler mit Alias-Vorschlag; ändert p.name in der Liste; löst nach „Übernehmen“ auf
+  function aliasPruefen(spieler) {
+    const liste = (spieler || []).filter((p) => p && !p.mid);
+    if (!liste.length) return Promise.resolve();
+    return new Promise((fertig) => {
+      const farbe = (window.Verein && Verein.get().farbe) || '#c8102e';
+      const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const ov = document.createElement('div');
+      ov.id = 'alias-pruefen';
+      ov.innerHTML = `<style>
+        #alias-pruefen{position:fixed;inset:0;z-index:10000;background:rgba(10,10,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;font:15px/1.4 -apple-system,system-ui,sans-serif}
+        #alias-pruefen form{background:#fff;color:#1a1a1a;border-radius:16px;padding:20px;width:100%;max-width:460px;max-height:90vh;overflow:auto;border-top:4px solid ${farbe}}
+        #alias-pruefen h2{margin:0 0 6px;font-size:18px}#alias-pruefen p{margin:0 0 12px;color:#555;font-size:13.5px}
+        #alias-pruefen label{display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:13px;color:#666}
+        #alias-pruefen label span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #alias-pruefen input{flex:1;padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+        #alias-pruefen button{width:100%;padding:12px;border:0;border-radius:10px;background:${farbe};color:#fff;font-weight:700;font-size:16px;margin-top:10px}</style>
+        <form><h2>Nur Aliasnamen ins Konto</h2>
+        <p>Im lehrkram-Konto werden Spieler nur mit Alias gespeichert (Vorname + Initial, Spitzname oder Nummer), keine vollen Namen. Bitte prüfen und bei Bedarf ändern.</p>
+        ${liste.map((p, i) => `<label><span>${esc(p.name)}</span><input data-i="${i}" maxlength="30" value="${esc(aliasVorschlag(p.name))}"></label>`).join('')}
+        <button type="submit">Übernehmen</button></form>`;
+      document.body.appendChild(ov);
+      ov.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        ov.querySelectorAll('input[data-i]').forEach((inp) => { const p = liste[+inp.dataset.i]; p.name = inp.value.trim() || aliasVorschlag(p.name) || '?'; });
+        ov.remove(); fertig();
+      });
+    });
+  }
+
   /* ---------- Konto: Lehrkram.speicher('trainerwerk') (TOOL-VORGABEN Abschnitt 9) ----------
      Dokument → Eintrag: art = Dokumentname, id = 'standard'.
      technik → ein Eintrag je Wurf (art 'technik-wurf', id = Wurf-id) + 'technik'/'standard' mit den Einstellungen
@@ -201,7 +238,13 @@
       const key = k.slice(P_DOK.length), [art, id] = artVon(key), d = ls.get(k);
       if (!d || d.data == null) { ls.del(k); continue; }
       const vorhanden = (await sp.liste(art)).some((x) => x.id === id);
-      try { if (!vorhanden) await kontoSpeichern(key, d.data); ls.del(k); }
+      try {
+        if (!vorhanden) {
+          if (art === 'kader' && d.data && Array.isArray(d.data.kader)) await aliasPruefen(d.data.kader);
+          await kontoSpeichern(key, d.data);
+        }
+        ls.del(k);
+      }
       catch (e) { console.warn('Übernahme später', key, e); }
     }
     for (const key in letzte) { try { await kontoSpeichern(key, letzte[key]); } catch (e) {} }
@@ -308,6 +351,7 @@
   window.Cloud = {
     load, save, flush, logout, zurAnmeldung, requireLogin, user, lokal, speicher,
     on: (f) => listeners.add(f),
+    aliasPruefen,
     angemeldet,
     configured: () => true
   };

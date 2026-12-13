@@ -25,7 +25,10 @@ Alle Zugriffe laufen über `shared/speicher.js` (Schnittstelle `Cloud.load/save`
 
 **Mannschaft = Lerngruppe** der Welt `handball` (Name = Mannschaft aus der Einrichtung, sonst Vereinsname).
 Spielernamen stehen nur dort, als Alias (`mitglied.alias`); im Kader-Eintrag verweist `mid` auf das Mitglied.
-Neue Spieler → `mitgliederHinzufuegen`, Umbenennen → `mitgliedAendern`. Gelöschte Spieler verschwinden aus dem Kader,
+Neue Spieler → `mitgliederHinzufuegen`, Umbenennen → `mitgliedAendern`.
+Eingabe überall als **Alias** beschriftet (Kader „Alias, z. B. Max M. oder Nummer“ mit Hinweis wie unter `/konto/`, Gäste in der Wurfmessung).
+Vor dem ersten Hochladen eines Kaders (erstes Anmelden mit lokalem Kader, Kader-Import im Konto) zeigt `Cloud.aliasPruefen`
+alle Namen mit Vorschlag „Vorname N.“ zum Prüfen. Die Wurftechnik hat keine eigene Spielerverwaltung mehr (Spieler nur aus dem Kader, CSV mit Alias). Gelöschte Spieler verschwinden aus dem Kader,
 das Mitglied bleibt in der Lerngruppe (entfernen unter `/konto/`). Ohne Netz bleibt der Name im Eintrag, bis das Mitglied angelegt ist.
 Konflikte zweier Geräte: `wurf` und `todo` werden nach id vereinigt, sonst gilt die zuletzt gespeicherte Fassung.
 

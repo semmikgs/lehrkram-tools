@@ -160,8 +160,9 @@ tr[data-gsel]{cursor:pointer}
     <h2 id="k-title">Spieler hinzufügen</h2>
     <div class="row">
       <label class="f">Nr.<input id="k-nr" type="number" inputmode="numeric" min="0" max="99" style="width:80px"></label>
-      <label class="f" style="flex:1;min-width:180px">Name<input id="k-name" type="text" autocomplete="off"></label>
+      <label class="f" style="flex:1;min-width:180px">Alias<input id="k-name" type="text" autocomplete="off" maxlength="30" placeholder="z. B. Max M. oder Nummer"></label>
     </div>
+    <div class="muted" style="font-size:12.5px;margin:4px 0 0">Nur Aliasnamen (Vorname + Initial, Spitzname oder Nummer), keine vollen Namen – wird im lehrkram-Konto gespeichert.</div>
     <div class="muted" style="margin:10px 0 6px">Positionen (Mehrfachauswahl)</div>
     <div class="row" id="k-pos"></div>
     <div id="k-fav"></div>
@@ -324,7 +325,7 @@ tr[data-gsel]{cursor:pointer}
 <div id="toast"></div>
 
 <script src="/lib/lehrkram.js"></script>
-<script src="../shared/speicher.js?v=20261213b"></script>
+<script src="../shared/speicher.js?v=20261213c"></script>
 <script src="../shared/verein.js?v=20261213"></script>
 <script src="../shared/anleitung.js?v=20261213"></script>
 <script>
@@ -764,10 +765,11 @@ $('#s-export').addEventListener('click',()=>{
 $('#s-import').addEventListener('click',()=>$('#s-file').click());
 $('#s-file').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{
+  r.onload=async()=>{
     try{const d=JSON.parse(r.result);if(!Array.isArray(d.kader)||!Array.isArray(d.auf))throw 0;
       if(!confirm('Import ersetzt alle Daten auf diesem Gerät ('+d.kader.length+' Spieler, '+d.auf.length+' Aufstellungen). Fortfahren?'))return;
       d.cfg=d.cfg||{hz:20,blk:5};d.bew=d.bew||[];d.spiele=d.spiele||[];d.auf.forEach(a=>{a.fehlt=a.fehlt||[];a.angriff=a.angriff||{};a.abwehr=a.abwehr||{};a.plan=a.plan||[];});
+      if(Cloud.angemeldet()&&Cloud.aliasPruefen)await Cloud.aliasPruefen(d.kader);
       S=d;cur();save();toast('Import erfolgreich');render();
     }catch(err){toast('Datei ungültig');}
     e.target.value='';

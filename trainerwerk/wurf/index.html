@@ -167,8 +167,8 @@ input{-webkit-user-select:text;user-select:text}
 <div class="sheet" id="sheet"><div class="sheetIn">
   <h3 id="shTitle">Wer wirft?</h3>
   <div class="sub">Kader</div><div id="shKader" class="chips"></div>
-  <div class="sub" id="shGastH">Gäste</div><div id="shGast" class="chips"></div>
-  <div class="srow"><input id="gName" placeholder="Gast-Name eingeben" maxlength="30"><button class="btn pri" id="gAdd">Übernehmen</button></div>
+  <div class="sub" id="shGastH">Gäste <span style="font-weight:400;opacity:.7">(nur Alias, z. B. Vorname + Initial)</span></div><div id="shGast" class="chips"></div>
+  <div class="srow"><input id="gName" placeholder="Gast: Alias, z. B. Tom S." maxlength="30" title="Nur Aliasnamen, keine vollen Namen – wird im lehrkram-Konto gespeichert"><button class="btn pri" id="gAdd">Übernehmen</button></div>
   <div class="srow"><button class="btn" id="shNone">Ohne Namen</button><button class="btn danger" id="shDel">Wurf löschen</button><span class="sp"></span><button class="btn" id="shClose">Abbrechen</button></div>
 </div></div>
 
@@ -264,7 +264,7 @@ input{-webkit-user-select:text;user-select:text}
 </div>
 
 <script src="/lib/lehrkram.js"></script>
-<script src="../shared/speicher.js?v=20261213b"></script>
+<script src="../shared/speicher.js?v=20261213c"></script>
 <script src="../shared/verein.js?v=20261213"></script>
 <script src="../shared/anleitung.js?v=20261213"></script>
 <script>

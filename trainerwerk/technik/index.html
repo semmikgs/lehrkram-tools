@@ -213,7 +213,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <div id="athl">
     <div class="small" style="margin-bottom:4px">Spieler</div>
     <div class="rng" style="margin-top:0"><select id="aKl" style="display:none"></select><select id="aSid" style="flex:1"></select></div>
-    <div class="rng"><button id="aPrev" class="klein">◀</button><button id="aNext" class="klein">▶</button><button id="aNeu" class="klein" title="Sportler anlegen">＋</button><span id="aInfo" class="small" style="align-self:center"></span></div>
+    <div class="rng"><button id="aPrev" class="klein">◀</button><button id="aNext" class="klein">▶</button><button id="aNeu" class="klein" title="Spieler im Kadertool anlegen">＋</button><span id="aInfo" class="small" style="align-self:center"></span></div>
     <div id="saveBox" hidden>
       <div class="rng" style="margin-top:0;align-items:center"><span class="small">Wurfgeschw. (optional)</span><input id="aWeite" type="text" inputmode="decimal" placeholder="z. B. 62" style="width:80px"><span class="small">km/h</span></div>
       <button id="aSave" class="pri" style="width:100%;margin-top:8px">💾 Wurf speichern</button>
@@ -267,17 +267,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <!-- ===================== SPORTLER (Leistung · Klassen & Gruppen · Auswertung) ===================== -->
 <div id="v-sportler" class="view" hidden>
 <nav id="subnav"><button data-u="leistung">Leistung</button><button data-u="klassen">Kader</button><button data-u="auswertung">Auswertung</button><span style="flex:1"></span><button id="bNeu" class="pri">Spieler im Kadertool bearbeiten →</button></nav>
-<div class="karte" id="neuBox" hidden>
-  <h2>Sportler anlegen</h2>
-  <div class="row" style="margin-top:0">
-    <input type="text" id="neuName" placeholder="Vorname Nachname" style="flex:2 1 200px" autocomplete="off" enterkeyhint="done">
-    <select id="neuG" title="Geschlecht"><option value="">–</option><option value="m">m</option><option value="w">w</option><option value="d">d</option></select>
-    <select id="neuGruppe" style="flex:1 1 160px"></select>
-    <input type="text" id="neuGruppeName" placeholder="Name der neuen Gruppe" style="flex:1 1 160px" hidden>
-  </div>
-  <div class="row"><button class="pri" id="neuOk">＋ anlegen</button><button id="neuZu">Schließen</button><span class="small" id="neuInfo"></span></div>
-  <p class="small" style="margin-bottom:0">Ohne Klasse? Die Sportler kommen in eine <b>Trainingsgruppe</b> (z. B. „Trainingsgruppe“ oder „Leichtathletik-AG“). Gruppen und Klassen gelten gemeinsam für alle Sport-Tools (Sprint, Weit-, Hochsprung, Wurf).</p>
-</div>
 <div id="v-leistung" class="unter" hidden>
   <div class="karte">
     <div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0" id="lTitel">Leistung eintragen</h2><span class="small" id="lDatum"></span></div>
@@ -294,32 +283,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
    <p class="small" style="margin:6px 0 10px">Die Spieler kommen aus dem Kadertool (Name, Rückennummer). Je Spieler: Anzahl der Analysen und Entwicklung des Technik-Scores von der ersten zur letzten Analyse.</p>
    <div id="kaderListe"></div>
  </div>
- <div hidden>
- <div class="zwei">
-  <div class="karte">
-    <h2>Klassen &amp; Gruppen</h2>
-    <p class="small" style="margin-top:0">Gleiche Listen wie in der Sprint-Zeitmessung (auf diesem iPad). Import aus WebUntis (CSV), Excel (.xlsx) oder kopiertem Text. Erkannt werden Langname/Nachname, Vorname, Klasse, Geschlecht. Gleiche Schüler werden nicht doppelt angelegt.</p>
-    <div class="row">
-      <label class="pri" style="display:inline-block;padding:9px 13px;border-radius:10px;background:var(--acc);color:#04121d;font-weight:600;cursor:pointer">📄 Liste importieren<input type="file" id="importDatei" accept=".csv,.txt,.xlsx,text/csv" hidden></label>
-      <button id="textImport">📋 Text einfügen</button>
-      <button id="neueKlasse">+ Neue Klasse / Gruppe</button>
-    </div>
-    <div id="textBox" hidden style="margin-top:12px">
-      <p class="small" style="margin:0 0 6px">WebUntis-Liste anzeigen, alles markieren, kopieren und hier einfügen. Zusätzliche Spalten und # hinter Namen werden ignoriert.</p>
-      <textarea id="textEingabe" rows="7" style="width:100%;font-size:14px" placeholder="Langname;Vorname;Klasse;Geschlecht;…&#10;Röpke;Anna;10R1;w;…"></textarea>
-      <div class="row">
-        <input type="text" id="textKlasse" placeholder="Klasse (nur nötig, wenn nicht im Text)" style="flex:1 1 100%">
-        <button class="pri" id="textUebernehmen" disabled>✓ Übernehmen</button>
-        <button id="textAbbrechen">Abbrechen</button>
-      </div>
-      <div id="textVorschau"></div>
-    </div>
-    <h3>Vorhandene Klassen und Gruppen</h3>
-    <div id="klassenListe"></div>
-  </div>
-  <div class="karte" id="klassenDetail"><p class="small">Klasse oder Gruppe auswählen.</p></div>
- </div>
-</div>
 
 <!-- ===================== AUSWERTUNG ===================== -->
 <div id="v-auswertung" class="unter" hidden>
@@ -413,7 +376,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </dialog>
 
 <script src="/lib/lehrkram.js"></script>
-<script src="../shared/speicher.js?v=20261213b"></script>
+<script src="../shared/speicher.js?v=20261213c"></script>
 <script src="../shared/verein.js?v=20261213"></script>
 <script src="../shared/anleitung.js?v=20261213"></script>
 <script src="lib/mediapipe-pose/pose.js"></script>
@@ -1350,39 +1313,6 @@ byId('help').addEventListener('close', () => { if (byId('help').returnValue === 
 byId('bCfg').onclick = (e) => { e.stopPropagation(); byId('cfg').hidden = !byId('cfg').hidden; };
 document.addEventListener('click', (e) => { if (!byId('cfg').hidden && !e.target.closest('#cfg')) byId('cfg').hidden = true; });
 
-/* ---------- Sportler schnell anlegen (auch ohne Klasse, in einer Trainingsgruppe) ---------- */
-let neuGruppeZuletzt = '';
-function neuGruppenZeichnen() {
-  const namen = klassenNamen(), def = neuGruppeZuletzt || (namen.includes('Trainingsgruppe') ? 'Trainingsgruppe' : namen.length ? '' : 'Trainingsgruppe');
-  const opts = [...new Set([...namen, 'Trainingsgruppe'])].sort(sortDe);
-  byId('neuGruppe').innerHTML = opts.map((k) => `<option ${k === (def || 'Trainingsgruppe') ? 'selected' : ''}>${esc(k)}</option>`).join('') + '<option value="__neu">＋ neue Gruppe …</option>';
-  byId('neuGruppeName').hidden = true;
-}
-function neuOeffnen() { klassen = klLaden(); byId('neuBox').hidden = false; neuGruppenZeichnen(); byId('neuInfo').textContent = ''; setTimeout(() => byId('neuName').focus(), 50); }
-byId('bNeu').onclick = () => { if (byId('neuBox').hidden) neuOeffnen(); else byId('neuBox').hidden = true; };
-byId('neuZu').onclick = () => { byId('neuBox').hidden = true; };
-byId('neuGruppe').onchange = (e) => { byId('neuGruppeName').hidden = e.target.value !== '__neu'; if (e.target.value === '__neu') byId('neuGruppeName').focus(); };
-function neuAnlegen() {
-  const name = byId('neuName').value.trim().replace(/\s+/g, ' ');
-  if (!name) { byId('neuName').focus(); return; }
-  let gruppe = byId('neuGruppe').value;
-  if (gruppe === '__neu') { gruppe = byId('neuGruppeName').value.trim(); if (!gruppe) { toast('Bitte einen Namen für die neue Gruppe eingeben.'); byId('neuGruppeName').focus(); return; } }
-  const teile = name.split(' '), nn = teile.pop(), vn = teile.join(' ');   // letztes Wort = Nachname
-  klassen = klLaden(); if (!klassen[gruppe]) klassen[gruppe] = [];
-  if (klassen[gruppe].some((x) => x.nn.toLowerCase() === nn.toLowerCase() && (x.vn || '').toLowerCase() === vn.toLowerCase())) { toast(`${name} gibt es in ${gruppe} schon.`); return; }
-  klassen[gruppe].push({ id: uid(), nn, vn, g: byId('neuG').value }); klSpeichern();
-  neuGruppeZuletzt = gruppe; byId('neuName').value = ''; neuGruppenZeichnen();
-  byId('neuInfo').textContent = `✓ ${name} in „${gruppe}“ angelegt`;
-  if (ansicht === 'leistung') { lst.klasse = gruppe; leistungZeichnen(); }
-  if (ansicht === 'klassen') { klasseAktiv = gruppe; klassenZeichnen(); }
-  if (ansicht === 'auswertung') auswertungZeichnen();
-  byId('neuName').focus();
-}
-byId('neuOk').onclick = neuAnlegen;
-byId('neuName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); neuAnlegen(); } });
-byId('neuGruppeName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); neuAnlegen(); } });
-byId('aNeu').onclick = () => { ansichtZeigen(unterAnsicht); neuOeffnen(); };
-
 /* =========================================================
    SPRINGER WÄHLEN + SPRUNG SPEICHERN (Analyse-Ansicht)
    ========================================================= */
@@ -1492,7 +1422,7 @@ function leistungZeichnen() {
       <td class="z">${bestH != null ? mFmt(bestH) : ''}</td><td class="z ${neuPb ? 'besser' : ''}">${pb != null ? mFmt(pb) + (neuPb ? ' ★' : '') : ''}</td></tr>`;
   };
   byId('lListe').innerHTML = liste.length ? `<table><tr><th>Name</th><th>neuer Versuch</th><th>Versuche heute</th><th>Best heute</th><th>Bestleistung</th></tr>${liste.map(zeile).join('')}</table>
-    <p class="small">★ = neue Bestleistung · türkis umrandet = Versuch mit Videoanalyse</p>` : '<p class="small">Keine Schüler in dieser Auswahl.</p>';
+    <p class="small">★ = neue Bestleistung · türkis umrandet = Versuch mit Videoanalyse</p>` : '<p class="small">Keine Spieler in dieser Auswahl.</p>';
   const eintragen = (sid, inp) => {
     const v = leistungLesen(inp.value);
     if (v == null) { if (inp.value.trim()) toast(`Ungültig – ${LST.bsp}`); return false; }
@@ -1525,220 +1455,6 @@ function leistungZeichnen() {
   });
 }
 byId('lKl').onchange = (e) => { lst.klasse = e.target.value; lst.zuletzt = null; leistungZeichnen(); };
-
-/* =========================================================
-   KLASSEN & IMPORT (wie Sprint-Zeitmessung)
-   ========================================================= */
-let klasseAktiv = null;
-const sprungZahl = (pred) => wsd.spruenge.filter(pred).length;
-function klassenZeichnen() {
-  const namen = klassenNamen();
-  byId('klassenListe').innerHTML = namen.length ? `<table>${namen.map((k) =>
-    `<tr class="klick ${k === klasseAktiv ? 'sel' : ''}" data-k="${esc(k)}"><td><b>${esc(k)}</b></td><td>${klassen[k].length} Schüler</td><td>${sprungZahl((j) => j.klasse === k)} Würfe</td></tr>`).join('')}</table>`
-    : `<p class="small">Noch keine Klasse. Liste importieren oder neue Klasse anlegen.</p>`;
-  byId('klassenListe').querySelectorAll('tr').forEach((tr) => tr.onclick = () => { klasseAktiv = tr.dataset.k; klassenZeichnen(); });
-  klasseDetail();
-}
-function klasseDetail() {
-  const box = byId('klassenDetail');
-  if (!klasseAktiv || !klassen[klasseAktiv]) { box.innerHTML = `<p class="small">Klasse oder Gruppe auswählen.</p>`; return; }
-  const liste = [...klassen[klasseAktiv]].sort(sortSchueler);
-  box.innerHTML = `
-    <div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">${esc(klasseAktiv)}</h2>
-      <div class="row" style="margin:0"><button class="klein" id="kUmbenennen">Umbenennen</button><button class="klein rot" id="kLoeschen">Klasse löschen</button></div></div>
-    <div class="row" style="margin:12px 0">
-      <input type="text" id="nNn" placeholder="Nachname" style="flex:1"><input type="text" id="nVn" placeholder="Vorname" style="flex:1">
-      <select id="nG"><option value="">–</option><option value="m">m</option><option value="w">w</option><option value="d">d</option></select>
-      <button class="klein" id="nPlus">+ hinzufügen</button></div>
-    <table><tr><th>Name</th><th>Vorname</th><th>G</th><th>Würfe</th><th></th></tr>
-    ${liste.map((s) => `<tr><td>${esc(s.nn)}</td><td>${esc(s.vn)}</td><td>${esc(s.g)}</td><td>${sprungZahl((j) => j.sid === s.id)}</td>
-      <td><button class="klein" data-del="${s.id}">entfernen</button></td></tr>`).join('')}</table>`;
-  byId('nPlus').onclick = () => {
-    const nn = byId('nNn').value.trim(), vn = byId('nVn').value.trim(); if (!nn && !vn) return;
-    klassen[klasseAktiv].push({ id: uid(), nn, vn, g: byId('nG').value }); klSpeichern(); klassenZeichnen();
-  };
-  box.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => {
-    const s = schueler(b.dataset.del), ids = new Set([s.id]), sz = sprintZeitenVon(ids);
-    if (!confirm(`${s.vn} ${s.nn} entfernen? Gespeicherte Würfe${sz ? ' und ' + sz + ' Sprint-Zeiten' : ''} werden ebenfalls gelöscht.`)) return;
-    klassen[klasseAktiv] = klassen[klasseAktiv].filter((x) => x.id !== s.id);
-    alleFiltern((j) => j.sid !== s.id); sprintZeitenEntfernen(ids);
-    klSpeichern(); wsSpeichern(); klassenZeichnen();
-  });
-  byId('kLoeschen').onclick = () => {
-    const ids = new Set(klassen[klasseAktiv].map((s) => s.id)), sz = sprintZeitenVon(ids);
-    if (!confirm(`Klasse ${klasseAktiv} mit allen Würfen${sz ? ' und ' + sz + ' Sprint-Zeiten' : ''} löschen? (Die Klasse verschwindet auch in der Sprint-Zeitmessung.)`)) return;
-    alleFiltern((j) => !ids.has(j.sid)); sprintZeitenEntfernen(ids);
-    delete klassen[klasseAktiv]; klasseAktiv = null; klSpeichern(); wsSpeichern(); klassenZeichnen();
-  };
-  byId('kUmbenennen').onclick = () => {
-    const n = (prompt('Neuer Name der Klasse:', klasseAktiv) || '').trim(); if (!n || n === klasseAktiv) return;
-    if (klassen[n]) { toast('Diese Klasse gibt es schon.'); return; }
-    klassen[n] = klassen[klasseAktiv]; delete klassen[klasseAktiv];
-    alleWuerfe().forEach((j) => { if (j.klasse === klasseAktiv) j.klasse = n; });
-    const d = sprintDaten(); (d.ergebnisse || []).forEach((r) => { if (r.klasse === klasseAktiv) r.klasse = n; });
-    if (d.e && d.e.klasse === klasseAktiv) d.e.klasse = n;
-    if (wsd.e.klasse === klasseAktiv) wsd.e.klasse = n;
-    klasseAktiv = n; wsSpeichern(); klassenZeichnen();
-  };
-}
-byId('neueKlasse').onclick = () => {
-  const n = (prompt('Name der Klasse oder Trainingsgruppe (z. B. 7a oder Leichtathletik-AG):') || '').trim(); if (!n) return;
-  if (!klassen[n]) klassen[n] = [];
-  klasseAktiv = n; klSpeichern(); klassenZeichnen();
-};
-byId('importDatei').onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    const buf = await f.arrayBuffer();
-    const zeilen = /\.xlsx$/i.test(f.name) ? await xlsxZeilen(buf) : csvZeilen(textDekodieren(buf));
-    const r = eintraegeUebernehmen(zeilenAuswerten(zeilen, null, true));
-    toast(`${r.neu} neu, ${r.da} schon vorhanden – ${r.klassen.join(', ')}`);
-    klasseAktiv = r.klassen[0] || klasseAktiv; klassenZeichnen();
-  } catch (err) { console.error(err); toast('Import fehlgeschlagen: ' + err.message); }
-};
-function textDekodieren(buf) {
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); }
-  catch (e) { return new TextDecoder('windows-1252').decode(buf); }
-}
-function csvZeilen(text) {
-  const erste = text.split(/\r?\n/)[0] || '';
-  const zaehl = (c) => erste.split(c).length - 1;
-  const trenn = ['\t', ';', ','].sort((a, b) => zaehl(b) - zaehl(a))[0];
-  const zeilen = []; let zeile = [], feld = '', inQ = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQ) { if (c === '"') { if (text[i + 1] === '"') { feld += '"'; i++; } else inQ = false; } else feld += c; }
-    else if (c === '"' && feld === '') inQ = true;
-    else if (c === trenn) { zeile.push(feld); feld = ''; }
-    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; zeile.push(feld); zeilen.push(zeile); zeile = []; feld = ''; }
-    else feld += c;
-  }
-  if (feld !== '' || zeile.length) { zeile.push(feld); zeilen.push(zeile); }
-  return zeilen.filter((z) => z.some((x) => x.trim() !== ''));
-}
-function zeilenAuswerten(zeilen, ersatzKlasse, fragen) {
-  if (!zeilen.length) throw new Error('keine Daten gefunden');
-  const kopf = zeilen[0].map((h) => String(h).trim().toLowerCase().replace(/[^a-zäöüß]/g, ''));
-  const finde = (...n) => kopf.findIndex((h) => n.includes(h));
-  let iNn = finde('langname', 'nachname', 'name', 'familienname'), iVn = finde('vorname', 'vornamen', 'rufname'),
-      iK = finde('klasse', 'klassen', 'class'), iG = finde('geschlecht', 'g', 'sex');
-  let start = 1;
-  if (iNn < 0 && iVn < 0) {
-    iNn = 0; iVn = 1; start = 0;
-    if (zeilen[0].length > 2) iK = 2;
-    if (zeilen[0].length > 3 && /^[mwdf]$/i.test(String(zeilen[0][3]).trim())) iG = 3;
-  }
-  if (iK < 0 && !ersatzKlasse) {
-    if (!fragen) throw new Error('keine Klassenspalte – bitte Klassenname eintragen');
-    ersatzKlasse = (prompt('Die Liste enthält keine Klassenspalte. Name der Klasse:', klasseAktiv || '') || '').trim();
-    if (!ersatzKlasse) throw new Error('keine Klasse angegeben');
-  }
-  const sauber = (t) => String(t || '').replace(/#/g, '').replace(/\s+/g, ' ').trim();
-  const ergebnis = [];
-  for (const z of zeilen.slice(start)) {
-    const nn = sauber(z[iNn]), vn = iVn >= 0 ? sauber(z[iVn]) : '';
-    if (!nn && !vn) continue;
-    let g = iG >= 0 ? sauber(z[iG]).toLowerCase() : ''; g = g.startsWith('m') ? 'm' : g.startsWith('w') || g.startsWith('f') ? 'w' : g.startsWith('d') ? 'd' : '';
-    ergebnis.push({ nn, vn, k: (iK >= 0 && sauber(z[iK])) || ersatzKlasse || 'ohne Klasse', g });
-  }
-  return ergebnis;
-}
-function eintraegeUebernehmen(eintraege) {
-  klassen = klLaden();
-  let neu = 0, da = 0; const kl = new Set();
-  for (const { nn, vn, k, g } of eintraege) {
-    if (!klassen[k]) klassen[k] = [];
-    kl.add(k);
-    const vorh = klassen[k].find((s) => s.nn.toLowerCase() === nn.toLowerCase() && s.vn.toLowerCase() === vn.toLowerCase());
-    if (vorh) { if (g && !vorh.g) vorh.g = g; da++; }
-    else { klassen[k].push({ id: uid(), nn, vn, g }); neu++; }
-  }
-  klSpeichern();
-  return { neu, da, klassen: [...kl].sort(sortDe) };
-}
-function textAuswerten(text, klasseVorgabe) {
-  text = text.replace(/\r/g, '');
-  if (/[;\t]/.test(text)) {
-    const zeilen = csvZeilen(text.split('\n').filter((l) => /[;\t]/.test(l)).join('\n')).map((z) => z.map((x) => x.trim()));
-    return zeilenAuswerten(zeilen, klasseVorgabe, false);
-  }
-  const istKlasse = (t) => (klasseVorgabe && t.toLowerCase() === klasseVorgabe.toLowerCase()) || /^\d{1,2}[A-Za-z]{0,3}\d{0,2}$/.test(t);
-  const erg = [];
-  text.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => {
-    if (/langname|vorname/i.test(l)) return;
-    const w = l.split(/\s+/);
-    const ki = w.findIndex((t, i) => i >= 1 && istKlasse(t));
-    let rest = ki >= 0 ? w.slice(1, ki) : w.slice(1), g = '';
-    const nach = ki >= 0 ? w[ki + 1] : rest[rest.length - 1];
-    if (nach && /^[mwdf]$/i.test(nach)) { g = nach.toLowerCase() === 'f' ? 'w' : nach.toLowerCase(); if (ki < 0) rest = rest.slice(0, -1); }
-    erg.push({ nn: w[0].replace(/#/g, ''), vn: rest.join(' ').replace(/#/g, '').trim(), k: ki >= 0 ? w[ki] : klasseVorgabe || 'ohne Klasse', g });
-  });
-  if (!erg.length) throw new Error('keine Namen gefunden');
-  return erg;
-}
-byId('textImport').onclick = () => { byId('textBox').hidden = false; byId('textEingabe').focus(); };
-byId('textAbbrechen').onclick = () => { byId('textBox').hidden = true; };
-function textVorschau() {
-  const box = byId('textVorschau'); byId('textUebernehmen').disabled = true;
-  const t = byId('textEingabe').value.trim(); if (!t) { box.innerHTML = ''; return; }
-  try {
-    const e = textAuswerten(t, byId('textKlasse').value.trim());
-    box.innerHTML = `<p class="small">${e.length} Schüler erkannt – bitte prüfen. Ist ein Doppelname falsch getrennt, im Text ein ; zwischen Nachname und Vorname setzen.</p>
-      <div style="max-height:260px;overflow:auto"><table><tr><th>Nachname</th><th>Vorname(n)</th><th>Klasse</th><th>G</th></tr>
-      ${e.map((x) => `<tr><td>${esc(x.nn)}</td><td>${esc(x.vn)}</td><td>${esc(x.k)}</td><td>${esc(x.g)}</td></tr>`).join('')}</table></div>`;
-    byId('textUebernehmen').disabled = false;
-  } catch (err) { box.innerHTML = `<p class="hinweisleiste">${esc(err.message)}</p>`; }
-}
-byId('textEingabe').addEventListener('input', textVorschau);
-byId('textKlasse').addEventListener('input', textVorschau);
-byId('textUebernehmen').onclick = () => {
-  try {
-    const r = eintraegeUebernehmen(textAuswerten(byId('textEingabe').value.trim(), byId('textKlasse').value.trim()));
-    toast(`${r.neu} neu, ${r.da} schon vorhanden – ${r.klassen.join(', ')}`);
-    byId('textEingabe').value = ''; byId('textVorschau').innerHTML = ''; byId('textBox').hidden = true;
-    klasseAktiv = r.klassen[0] || klasseAktiv; klassenZeichnen();
-  } catch (err) { toast('Übernehmen fehlgeschlagen: ' + err.message); }
-};
-async function xlsxZeilen(buf) {
-  if (typeof DecompressionStream === 'undefined') throw new Error('Excel-Import braucht ein aktuelles iPadOS – bitte als CSV speichern');
-  const dv = new DataView(buf);
-  let e = buf.byteLength - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error('keine gültige Excel-Datei');
-  const anz = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
-  const dateien = {}; const td = new TextDecoder();
-  for (let k = 0; k < anz; k++) {
-    const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
-          xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
-    dateien[td.decode(new Uint8Array(buf, p + 46, nl))] = { meth, csz, off }; p += 46 + nl + xl + cl;
-  }
-  const lies = async (name) => {
-    const f = dateien[name]; if (!f) return null;
-    const lnl = dv.getUint16(f.off + 26, true), lxl = dv.getUint16(f.off + 28, true);
-    const roh = new Uint8Array(buf, f.off + 30 + lnl + lxl, f.csz);
-    if (f.meth === 0) return td.decode(roh);
-    return await new Response(new Blob([roh]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-  };
-  const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
-  const ssT = await lies('xl/sharedStrings.xml');
-  const ss = ssT ? [...xml(ssT).getElementsByTagName('si')].map((si) => [...si.getElementsByTagName('t')].map((t) => t.textContent).join('')) : [];
-  const blatt = Object.keys(dateien).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))[0];
-  if (!blatt) throw new Error('kein Tabellenblatt gefunden');
-  const doc = xml(await lies(blatt));
-  const spIdx = (r) => { const m = /^[A-Z]+/.exec(r || 'A'); let n = 0; for (const ch of m[0]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
-  return [...doc.getElementsByTagName('row')].map((row) => {
-    const z = [];
-    [...row.getElementsByTagName('c')].forEach((c) => {
-      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
-      let w = '';
-      if (t === 's' && v) w = ss[Number(v.textContent)] || '';
-      else if (t === 'inlineStr') w = [...c.getElementsByTagName('t')].map((x) => x.textContent).join('');
-      else if (v) w = v.textContent;
-      z[spIdx(c.getAttribute('r'))] = w;
-    });
-    for (let i = 0; i < z.length; i++) if (z[i] == null) z[i] = '';
-    return z;
-  }).filter((z) => z.some((x) => String(x).trim() !== ''));
-}
 
 /* =========================================================
    AUSWERTUNG
@@ -1830,7 +1546,7 @@ function auswertungZeichnen() {
         <td>${z.best != null ? ++platz : ''}</td><td>${esc(z.s.nn)}${z.s.vn ? ', ' + esc(z.s.vn) : ''}</td><td>${z.n || ''}</td>
         <td class="z">${fmtW(z.best)}</td><td class="z">${z.letzte != null ? fmtW(z.letzte) : ''}</td>
         <td class="z ${z.d == null ? '' : z.d > 0 ? 'besser' : z.d < 0 ? 'schlechter' : ''}">${fmtEntw(z.d)}</td></tr>`;
-    }).join('')}</table>` : `<p class="small">Keine Schüler in dieser Auswahl.</p>`);
+    }).join('')}</table>` : `<p class="small">Keine Spieler in dieser Auswahl.</p>`);
   byId('awTabelle').querySelectorAll('tr[data-sid]').forEach((tr) => tr.onclick = () => {
     const id = tr.dataset.sid;
     if (aw.modus === 'auswahl') aw.auswahl.has(id) ? aw.auswahl.delete(id) : aw.auswahl.add(id);
@@ -1875,7 +1591,7 @@ const zeitraumText = () => aw.tag ? `am ${datumDe(aw.tag)}` : 'über alle Tage';
 const STF = ['bad', 'warn', 'ok'], STC = { ok: '#5dd39e', warn: '#ff8a00', bad: '#ff4d5e' };
 function einzelInhalt() {
   const s = aw.sid && schueler(aw.sid);
-  if (!s) return `<p class="small">Schüler in der Tabelle antippen, um den Verlauf zu sehen.</p>`;
+  if (!s) return `<p class="small">Spieler in der Tabelle antippen, um den Verlauf zu sehen.</p>`;
   const mg = mgAkt(), r = spruengeVon(s.id, aw.tag);
   const alle = wsd.spruenge.filter((j) => j.sid === s.id && j.score != null).sort((a, b) => a.ts - b.ts), letzt = alle[alle.length - 1];   // letzter analysierter Wurf
   // Technikprofil des letzten Wurfs
@@ -1902,7 +1618,7 @@ function auswahlInhalt() {
   const ids = [...aw.auswahl], mg = mgAkt();
   const kopf = `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Vergleich · ${esc(mg.name)} ${zeitraumText()}</h2>
     <div class="row" style="margin:0"><button class="klein" id="awAlle">alle mit Werten</button><button class="klein" id="awKeine">keine</button></div></div>
-    <p class="small">Schüler links an- und abhaken. ${aw.tag ? 'Jeder Wurf des Tages ist ein Punkt.' : 'Pro Tag zählt der beste Wert.'}</p>`;
+    <p class="small">Spieler links an- und abhaken. ${aw.tag ? 'Jeder Wurf des Tages ist ein Punkt.' : 'Pro Tag zählt der beste Wert.'}</p>`;
   if (!ids.length) return kopf + `<p class="small">Noch niemand ausgewählt.</p>`;
   const serien = ids.map((id, i) => { const s = schueler(id); return { name: s ? nameKurz(s) : '?', farbe: SERIENFARBEN[i % SERIENFARBEN.length], punkte: verlauf(id) }; });
   const ohne = serien.filter((x) => !x.punkte.length).map((x) => x.name);
@@ -1928,7 +1644,7 @@ function klassenInhalt() {
   const titel = `${esc(aw.klasse)}${aw.g === 'm' ? ' · Jungen' : aw.g === 'w' ? ' · Mädchen' : ''} · ${esc(mg.name)} ${zeitraumText()}`;
   if (!k.besten.length) return `<h2>${titel}</h2><p class="small">Noch keine Werte.</p>`;
   return `<h2>${titel}</h2>
-    <p class="small" style="margin-top:0">${k.besten.length} von ${k.liste.length} Schülern · Schnitt der Bestwerte <b>${fmtW(k.gesamt)}</b>${mg.art === 'soll' ? ' · Soll ' + fmtW(mgSoll(mg)) : ''}</p>
+    <p class="small" style="margin-top:0">${k.besten.length} von ${k.liste.length} Spielern · Schnitt der Bestwerte <b>${fmtW(k.gesamt)}</b>${mg.art === 'soll' ? ' · Soll ' + fmtW(mgSoll(mg)) : ''}</p>
     <h3>${aw.tag ? 'Entwicklung über die Würfe des Tages' : 'Entwicklung der Klasse'}</h3>${k.linie}
     <h3>Bestwerte ${zeitraumText()}</h3>${k.balken}`;
 }
@@ -1978,7 +1694,7 @@ function liniendiagramm(serien, opt = {}) {
   if (opt.legende) s += `<div class="row" style="gap:4px 14px;font-size:13.5px">${serien.map((se) => `<span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${se.farbe};vertical-align:-1px"></span> ${esc(se.name)}</span>`).join('')}</div>`;
   return s;
 }
-// Waagerechte Balken: Bestwert je Schüler; Linie = Schnitt (bzw. Soll bei Winkeln)
+// Waagerechte Balken: Bestwert je Spieler; Linie = Schnitt (bzw. Soll bei Winkeln)
 function balkendiagramm(besten, schnitt) {
   const mg = mgAkt(), soll = mgSoll(mg), tol = mgTol(mg);
   const zeile = 22, L = 140, R = 70, W = 560, H = besten.length * zeile + 20;
@@ -2099,11 +1815,11 @@ function herunterladen(name, inhalt, typ) {
 byId('pdfBericht').onclick = () => pdfBericht().catch((e) => { console.error(e); toast('PDF fehlgeschlagen: ' + e.message); });
 byId('exportCsv').onclick = () => {
   const mgs = mgListe().filter((m) => !MG_BASIS.includes(m) && !m.id.endsWith('.steig'));
-  const z = [['Klasse', 'Nachname', 'Vorname', 'Geschlecht', 'Wurfart', 'Datum', 'Uhrzeit', 'Wurfgeschwindigkeit (km/h)', 'Technik-Score (%)', 'Abwurfwinkel (°)', ...mgs.map((m) => m.name + ' (°)'), 'Video']];
+  const z = [['Gruppe', 'Spieler (Alias)', 'Nr.', 'Wurfart', 'Datum', 'Uhrzeit', 'Wurfgeschwindigkeit (km/h)', 'Technik-Score (%)', 'Abwurfwinkel (°)', ...mgs.map((m) => m.name + ' (°)'), 'Video']];
   const zahl = (v, d = 0) => v == null ? '' : Number(v).toFixed(d).replace('.', ',');
   [...wsd.spruenge].sort((a, b) => a.klasse.localeCompare(b.klasse) || a.ts - b.ts).forEach((j) => {
     const s = schueler(j.sid) || {};
-    z.push([j.klasse, s.nn || '', s.vn || '', s.g || '', TEMPLATE.kurz, datumDe(j.datum), new Date(j.ts).toTimeString().slice(0, 5), zahl(j.weite, 2), zahl(j.score), zahl(j.toa),
+    z.push([j.klasse, s.nn || '', s.nr || '', TEMPLATE.kurz, datumDe(j.datum), new Date(j.ts).toTimeString().slice(0, 5), zahl(j.weite, 2), zahl(j.score), zahl(j.toa),
       ...mgs.map((m) => { const w = j.werte && j.werte[m.id]; return w ? zahl(w.v) : ''; }), j.video || '']);
   });
   herunterladen(`wurftechnik_${S.persp}_${heute()}.csv`, '﻿' + z.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n'), 'text/csv');
@@ -2115,7 +1831,7 @@ byId('sicherungImport').onchange = async (e) => {
     const j = JSON.parse(await f.text());
     if (j.format !== 'mtv-wurftechnik' || !j.daten) throw new Error('keine Wurf-Sicherung');
     const anz = Object.values(j.daten).reduce((a, x) => a + x.length, 0);
-    if (!confirm(`Sicherung mit ${anz} Würfen (Speer und Schlagball) laden? Die Wurf-Daten auf diesem Gerät werden ersetzt. Klassen und Schüler aus der Sicherung werden ergänzt (nichts wird gelöscht).`)) return;
+    if (!confirm(`Sicherung mit ${anz} Würfen (Speer und Schlagball) laden? Die Wurf-Daten auf diesem Gerät werden ersetzt. Kader aus der Sicherung werden ergänzt (nichts wird gelöscht).`)) return;
     klassen = klLaden();
     for (const k in j.klassen || {}) {
       if (!klassen[k]) klassen[k] = [];
@@ -2125,7 +1841,7 @@ byId('sicherungImport').onchange = async (e) => {
   } catch (err) { toast('Laden fehlgeschlagen: ' + err.message); }
 };
 function datenInfo() {
-  byId('datenInfo').textContent = `${alleWuerfe().length} Analysen/Einträge gespeichert · ${klassenNamen().length} Klassen · ${Object.values(klassen).reduce((a, k) => a + k.length, 0)} Schüler`;
+  byId('datenInfo').textContent = `${alleWuerfe().length} Analysen/Einträge gespeichert · ${klassenNamen().length} Klassen · ${Object.values(klassen).reduce((a, k) => a + k.length, 0)} Spieler`;
 }
 byId('allesLoeschen').onclick = () => {
   if (!confirm('Alle gespeicherten Analysen und Wurfgeschwindigkeiten (alle Wurfarten) im Konto löschen? Klassenlisten und Sprint-Zeiten bleiben erhalten.')) return;
