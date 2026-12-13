@@ -25,6 +25,6 @@ Aufbau eines Tool-Ordners:
 | `diagramm/` | `/diagramm/` | schule |
 | `einheiten/` | `/einheiten/` | schule |
 | `funktionsplotter/` | `/funktionsplotter/` | schule |
-| `ti34/` | `/ti34/` | schule |
+| `ti34/` | `/ti34/` | schule (nicht gelistet) |
 | `wuerfelnetze/` | `/wuerfelnetze/` | schule |
 | `schaltzeichen/` | `/schaltzeichen/` | schule |
