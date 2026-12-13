@@ -21,3 +21,10 @@ Aufbau eines Tool-Ordners:
 |---|---|---|
 | `sprintmessung/` | `/sport/sprintmessung/` | handball, schule |
 | `trainerwerk/` | `/handball/trainerwerk/` | handball |
+| `binaer/` | `/binaer/` | schule |
+| `diagramm/` | `/diagramm/` | schule |
+| `einheiten/` | `/einheiten/` | schule |
+| `funktionsplotter/` | `/funktionsplotter/` | schule |
+| `ti34/` | `/ti34/` | schule |
+| `wuerfelnetze/` | `/wuerfelnetze/` | schule |
+| `schaltzeichen/` | `/schaltzeichen/` | schule |

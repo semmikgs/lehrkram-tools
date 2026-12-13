@@ -1,0 +1,9 @@
+{
+  "name": "Einheiten-Umrechner",
+  "adresse": "/einheiten/",
+  "welten": [
+    "schule"
+  ],
+  "sql": [],
+  "hinweis": "Neu aus kgs-digital (mathematik/tools/einheiten-umrechner.html): ohne Speicher und ohne Datenbank, Rücklink auf lehrkram.de, Impressum/Datenschutz verlinkt."
+}

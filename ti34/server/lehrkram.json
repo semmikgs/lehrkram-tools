@@ -1,0 +1,9 @@
+{
+  "name": "TI-34 MultiView",
+  "adresse": "/ti34/",
+  "welten": [
+    "schule"
+  ],
+  "sql": [],
+  "hinweis": "Neu aus kgs-digital (mathematik/tools/ti34-multiview.html): ohne Speicher und ohne Datenbank, Rücklink auf lehrkram.de, Impressum/Datenschutz verlinkt."
+}

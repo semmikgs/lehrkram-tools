@@ -1,0 +1,9 @@
+{
+  "name": "Schaltzeichen",
+  "adresse": "/schaltzeichen/",
+  "welten": [
+    "schule"
+  ],
+  "sql": [],
+  "hinweis": "Neu aus kgs-digital (physik/tools/schaltzeichen.html): ohne Speicher und ohne Datenbank, Rücklink auf lehrkram.de, Impressum/Datenschutz verlinkt."
+}

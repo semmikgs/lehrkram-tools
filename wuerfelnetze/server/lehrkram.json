@@ -1,0 +1,9 @@
+{
+  "name": "Würfelnetze 3D",
+  "adresse": "/wuerfelnetze/",
+  "welten": [
+    "schule"
+  ],
+  "sql": [],
+  "hinweis": "Neu aus kgs-digital (mathematik/tools/wuerfelnetze.html): ohne Speicher und ohne Datenbank, Rücklink auf lehrkram.de, Impressum/Datenschutz verlinkt."
+}
