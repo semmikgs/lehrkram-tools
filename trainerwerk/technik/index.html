@@ -611,6 +611,16 @@ async function openCam() {
 }
 function closeCam() { if (recorder && recorder.state === 'recording') recorder.stop(); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('#rec').style.display = 'none'; }
 $('#bRec').onclick = () => { $('#rec').style.display = 'block'; openCam(); };
+// Kamera nach Unterbrechung (Dialog, App-/Tab-Wechsel) neu verbinden, solange die Aufnahme offen ist und nicht läuft
+function kameraPruefen() {
+  if (!stream || document.visibilityState !== 'visible' || (recorder && recorder.state === 'recording')) return;
+  const tr = stream.getVideoTracks()[0], live = $('#live');
+  if (!tr || tr.readyState === 'ended' || tr.muted) { openCam(); return; }
+  if (live.paused) live.play().catch(() => openCam());
+}
+document.addEventListener('visibilitychange', kameraPruefen);
+window.addEventListener('focus', kameraPruefen);
+setInterval(kameraPruefen, 2000);
 $('#recClose').onclick = () => { chunks = []; if (recorder) recorder.onstop = null; closeCam(); };
 $('#recFlip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; openCam(); };
 $('#recBtn').onclick = () => {

@@ -384,10 +384,30 @@ $('shDel').addEventListener('click',()=>{if(!confirm('Diesen Wurf löschen?'))re
 $('who').addEventListener('click',()=>openSheet(null));
 
 /* ---------- Kamera ---------- */
+let camLaeuft=false,camNeu=false,letztesBild=0,schleife=0;
+async function kameraStarten(){
+  const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
+  if(vid.srcObject)try{vid.srcObject.getTracks().forEach(t=>t.stop());}catch(e){}
+  vid.srcObject=st;await vid.play();camLaeuft=true;letztesBild=performance.now();
+}
+/* iPad/Safari unterbricht die Kamera z. B. bei Dialogen, Tab- oder App-Wechsel (Spur „muted“/beendet, Video steht).
+   Alle 2 s und beim Zurückkehren prüfen; liefert die Kamera keine Bilder mehr, neu verbinden und neu einlernen. */
+async function kameraPruefen(){
+  if(!camLaeuft||camNeu||document.visibilityState!=='visible')return;
+  const tr=vid.srcObject&&vid.srcObject.getVideoTracks()[0];
+  try{if(vid.paused)await vid.play();}catch(e){}
+  const tot=!tr||tr.readyState==='ended'||tr.muted||performance.now()-letztesBild>2500;
+  if(!tot)return;
+  camNeu=true;
+  try{await kameraStarten();schleife++;setupProc();schedule();$('err').textContent='';}
+  catch(e){camLaeuft=false;$('start').style.display='';$('err').textContent='Kamera unterbrochen – bitte neu starten.';}
+  finally{camNeu=false;}
+}
+setInterval(kameraPruefen,2000);
+window.addEventListener('focus',()=>kameraPruefen());
 $('startBtn').addEventListener('click',async()=>{
   try{
-    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
-    vid.srcObject=st;await vid.play();
+    await kameraStarten();
     $('start').style.display='none';
     try{await navigator.wakeLock.request('screen')}catch(e){}
     unlockVoice();setupProc();schedule();
@@ -404,8 +424,9 @@ function setupProc(){
   bg=new Float32Array(PW*PH);cols=new Float32Array(PW);colsY=new Float32Array(PW);relearn();
 }
 function relearn(){state='learn';learnN=0;samples=[];setStatus();}
-function schedule(){if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(onFrame);else requestAnimationFrame(t=>onFrame(t,null));}
+function schedule(){const g=schleife,f=(n,m)=>{if(g===schleife)onFrame(n,m);};if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(f);else requestAnimationFrame(t=>f(t,null));}
 function onFrame(now,meta){
+  letztesBild=performance.now();
   let t=now;
   if(meta){if(meta.captureTime)t=meta.captureTime;else if(meta.mediaTime>0)t=meta.mediaTime*1000;else if(meta.expectedDisplayTime)t=meta.expectedDisplayTime;}
   if(t>lastT){const dt=t-lastT;if(lastT&&dt<500)fpsAvg=fpsAvg?fpsAvg*0.9+(1000/dt)*0.1:1000/dt;lastT=t;process(t);capture(t);}
@@ -990,6 +1011,7 @@ setStatus();
 renderBar();loadData();applyFeatures();
 document.addEventListener('visibilitychange',async()=>{
   if(document.visibilityState!=='visible')return;
+  kameraPruefen();
   if(state==='track')return;await loadData();
 });
 })();
