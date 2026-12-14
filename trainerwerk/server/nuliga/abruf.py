@@ -23,7 +23,7 @@ import os
 import re
 import sys
 import time
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -37,25 +37,56 @@ def text(el):
     return re.sub(r"\s+", " ", el.get_text(" ") if el else "").strip()
 
 
+# Zeichen, die urlparse und requests unterschiedlich lesen könnten (oder die in Links nichts verloren haben)
+VERBOTEN = re.compile(r"[@\\\s\x00-\x1f\x7f]")
+HOSTZEICHEN = re.compile(r"^[a-z0-9.-]+$")
+
+
+def url_pruefen(url, host):
+    """Jede abgerufene Adresse – unabhängig von der Regel: nur https, genau der Host des geprüften Links,
+    kein Benutzer/Passwort, kein anderer Port als 443. Schützt den Server davor, Adressen im Heimnetz abzurufen."""
+    if not isinstance(url, str) or VERBOTEN.search(url):
+        raise LeseFehler("Unzulässige Adresse (Sonderzeichen).")
+    u = urlparse(url)
+    try:
+        port = u.port
+    except ValueError:
+        raise LeseFehler("Unzulässige Adresse (Port).")
+    if u.scheme != "https" or (u.hostname or "").lower() != host or u.username or u.password or port not in (None, 443):
+        raise LeseFehler(f"Unzulässige Adresse: nur https://{host}/… ist erlaubt.")
+    return url
+
+
 def link_zerlegen(link, regel):
     """Gleiche Prüfung wie public.tw_nuliga_link in der Datenbank."""
     link = (link or "").strip()
+    if VERBOTEN.search(link):
+        raise LeseFehler("Der Link enthält unzulässige Zeichen (z. B. @, \\ oder Leerzeichen).")
     u = urlparse(link)
     host = (u.hostname or "").lower()
     if u.scheme != "https" or not host:
         raise LeseFehler("Bitte den vollständigen Link (beginnt mit https://) einfügen.")
+    try:
+        port = u.port
+    except ValueError:
+        port = -1
+    if u.username or u.password or port not in (None, 443) or not HOSTZEICHEN.match(host):
+        raise LeseFehler("Unzulässiger Link (Benutzer, Port oder Hostname).")
     if not any(host == h or host.endswith("." + h) for h in regel.get("hosts", ["liga.nu"])):
         raise LeseFehler(f"Das ist kein nuLiga-Link ({host}).")
-    m = re.match(r"^(https://[^?#]*/wa/)", link)
+    i = u.path.find("/wa/")
     champ = re.search(r"[?&]championship=([^&#]+)", link)
     group = re.search(r"[?&]group=([0-9]+)", link)
+    m = f"https://{host}{u.path[:i + 4]}" if i >= 0 else None     # basis aus geprüften Teilen neu zusammensetzen
     if not (m and champ and group):
         raise LeseFehler("Im Link fehlt die Staffel (championship und group). Bitte den Link der Tabellen-Seite deiner Staffel nehmen.")
     verband = (parse_qs(u.query).get("federation") or [None])[0]
     if not verband:
         vm = re.search((regel.get("verband") or {}).get("aus_host", r"^([a-z]+)-"), host)
         verband = vm.group(1).upper() if vm else ""
-    return {"basis": m.group(1), "championship": champ.group(1), "group": group.group(1), "verband": verband, "host": host}
+    if not re.fullmatch(r"[A-Za-z0-9]*", verband or ""):
+        verband = ""
+    return {"basis": m, "championship": champ.group(1), "group": group.group(1), "verband": verband, "host": host}
 
 
 class Leser:
@@ -70,18 +101,29 @@ class Leser:
         self.sitzung.headers["User-Agent"] = a.get("user_agent", "Mozilla/5.0 (lehrkram.de trainerwerk)")
         self._abrufen = abrufen          # für Tests: Funktion url -> html
         self._erster = True
+        self.host = None                 # wird in lesen() aus dem geprüften Link gesetzt; nur dieser Host darf abgerufen werden
 
     def log(self, s):
         self.protokoll.append(s)
 
     def seite(self, url):
+        if not self.host:
+            raise LeseFehler("Kein geprüfter Link.")
+        url_pruefen(url, self.host)
         if not self._erster and not self._abrufen:
             time.sleep(1)                # nuLiga schonen
         self._erster = False
         if self._abrufen:
             html = self._abrufen(url)
         else:
-            r = self.sitzung.get(url, timeout=self.timeout)
+            for _ in range(4):           # Weiterleitungen selbst prüfen, höchstens 3
+                r = self.sitzung.get(url, timeout=self.timeout, allow_redirects=False)
+                if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("Location"):
+                    url = url_pruefen(urljoin(url, r.headers["Location"]), self.host)
+                    continue
+                break
+            else:
+                raise LeseFehler("Zu viele Weiterleitungen.")
             if r.status_code != 200:
                 raise LeseFehler(f"nuLiga antwortet mit Status {r.status_code} ({url})")
             r.encoding = r.encoding or "utf-8"
@@ -191,6 +233,7 @@ class Leser:
 
     def lesen(self, link, team=None, alte_hallen=None):
         teile = link_zerlegen(link, self.regel)
+        self.host = teile["host"]
         self.log(f"Staffel: championship={teile['championship']} group={teile['group']} verband={teile['verband'] or '–'}")
         tab = self.tabelle(self.seite(self.url("tabelle", teile)))
         plan = self.spielplan(self.seite(self.url("spielplan", teile)))

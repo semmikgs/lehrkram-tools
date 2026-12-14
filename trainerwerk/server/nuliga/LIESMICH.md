@@ -1,34 +1,29 @@
 # nuLiga-Abruf (für den Server-Claude)
 
 Holt Tabelle, Spielplan und Hallen der Staffeln, die Trainer in trainerwerk eingetragen haben, und erledigt die
-Prüfaufträge aus Einrichtung und Konfigurator. **Einmal einrichten (Handarbeit), danach läuft es von selbst.**
+Prüfaufträge aus Einrichtung und Konfigurator. Einmal einrichten (Server), danach läuft es von selbst.
 
 ## Voraussetzungen
-- `server/setup.sql` ist eingespielt (Tabellen `tw_nuliga_regel`, `tw_nuliga_staffel`, `tw_nuliga_test`).
-- Python 3 mit `requests`, `beautifulsoup4`, `psycopg2` (z. B. `apt install python3-requests python3-bs4 python3-psycopg2`).
-- Der Server darf `https://*.liga.nu` erreichen.
+- `server/setup.sql` ist eingespielt (Tabellen `tw_nuliga_regel`, `tw_nuliga_staffel`, `tw_nuliga_test`, `tw_nuliga_refresh`).
+- Der Abruf darf `https://*.liga.nu` erreichen (sonst nichts).
 
-## Einrichten
-1. Verbindung zur Datenbank als Umgebungsvariable `TW_NULIGA_DB` (Rolle mit Schreibrecht auf die drei Tabellen,
-   z. B. `postgres`), z. B. in `/etc/lehrkram/nuliga.env`: `TW_NULIGA_DB=postgresql://postgres:…@127.0.0.1:5432/postgres`
-2. systemd-Dienst und Timer (jede Minute; das Skript selbst entscheidet, welche Staffel fällig ist):
-   ```ini
-   # /etc/systemd/system/tw-nuliga.service
-   [Service]
-   Type=oneshot
-   EnvironmentFile=/etc/lehrkram/nuliga.env
-   ExecStart=/usr/bin/python3 <Pfad zu lehrkram-tools>/trainerwerk/server/nuliga/abruf.py
-   TimeoutStartSec=300
+## Betrieb auf lehrkram.de
+Richtet der Server ein: eigener Container, eigene Datenbank-Rolle `tw_nuliga`, die nur die nuLiga-Tabellen
+(`tw_nuliga_regel` lesen, `tw_nuliga_staffel`, `tw_nuliga_test`, `tw_nuliga_refresh` lesen/schreiben) darf – **nicht** als root und nicht mit `postgres`.
+Das Skript braucht dafür nichts Besonderes: Verbindung über `TW_NULIGA_DB`, jede Minute einmal `python3 abruf.py`.
+Probe ohne Datenbank: `python3 abruf.py --link "<Link einer Staffel>" --team "MTV Schwarmstedt"`
 
-   # /etc/systemd/system/tw-nuliga.timer
-   [Timer]
-   OnCalendar=*-*-* *:*:00
-   Persistent=true
-   [Install]
-   WantedBy=timers.target
-   ```
-   `systemctl enable --now tw-nuliga.timer`
-3. Probe ohne Datenbank: `python3 abruf.py --link "<Link einer Staffel>" --team "MTV Schwarmstedt"`
+## Sicherheit
+- Abgerufen wird nur `https://<Host des geprüften Links>/…` (Port 443, ohne Benutzer/Passwort) – geprüft in `Leser.seite()`
+  **unabhängig von der Regel**, auch für Weiterleitungen (höchstens 3, jede einzeln geprüft). Eine fehlerhafte oder böswillige
+  Regel kann den Server also keine Adressen im Heimnetz abrufen lassen.
+- Links mit `@`, `\`, Leerzeichen oder Steuerzeichen werden abgelehnt (Python `link_zerlegen` und SQL `tw_nuliga_link`);
+  `basis` wird aus Schema, geprüftem Host und Pfad neu zusammengesetzt.
+
+## Beispiel für andere Server (ohne Container)
+`TW_NULIGA_DB` als Umgebungsvariable (Rolle mit Rechten nur auf die nuLiga-Tabellen) und ein Timer, der jede Minute
+`python3 …/trainerwerk/server/nuliga/abruf.py` startet (z. B. systemd-Timer mit `OnCalendar=*-*-* *:*:00`).
+Braucht Python 3 mit `requests`, `beautifulsoup4`, `psycopg2`.
 
 ## Wann abgerufen wird
 Nur Staffeln, die Trainer in trainerwerk eingetragen haben (und die in den letzten `aktiv_tage` genutzt wurden):

@@ -99,16 +99,25 @@ returns table (id text, link text, host text, basis text, championship text, gru
 language plpgsql stable security definer set search_path = '' as $$
 declare
   l text := trim(coalesce(p_link, ''));
-  h text; b text; c text; g text; v text;
+  m text[]; h text; b text; c text; g text; v text;
   hosts jsonb := coalesce((select r.regel -> 'hosts' from public.tw_nuliga_regel r where r.id = 1), '["liga.nu"]');
 begin
   if length(l) > 600 then raise exception 'Der Link ist zu lang.' using errcode = '22023'; end if;
-  h := lower(substring(l from '^https://([^/?#]+)'));
-  if h is null then raise exception 'Bitte den vollständigen Link (beginnt mit https://) einfügen.' using errcode = '22023'; end if;
+  -- Zeichen, die Parser unterschiedlich lesen (@, \, Leerzeichen, Steuerzeichen), gar nicht erst annehmen
+  if l ~ '[@\\[:space:][:cntrl:]]' then
+    raise exception 'Der Link enthält unzulässige Zeichen (z. B. @, \ oder Leerzeichen).' using errcode = '22023';
+  end if;
+  if l !~* '^https://' then raise exception 'Bitte den vollständigen Link (beginnt mit https://) einfügen.' using errcode = '22023'; end if;
+  -- Host nur aus Buchstaben, Ziffern, Punkt, Bindestrich; Port höchstens 443
+  m := regexp_match(l, '^https://([A-Za-z0-9.-]+)(:443)?(/[^?#]*)?([?#].*)?$');
+  if m is null then raise exception 'Unzulässiger Link (Hostname oder Port).' using errcode = '22023'; end if;
+  h := lower(m[1]);
   if not exists (select 1 from jsonb_array_elements_text(hosts) x where h = x or h like '%.' || x) then
     raise exception 'Das ist kein nuLiga-Link (%).', h using errcode = '22023';
   end if;
-  b := substring(l from '^(https://[^?#]*/wa/)');
+  -- basis aus geprüften Teilen neu zusammensetzen (Schema + Host + Pfad bis /wa/)
+  b := substring(coalesce(m[3], '') from '^(/.*?/wa/)');
+  if b is not null then b := 'https://' || h || b; end if;
   c := substring(l from '[?&]championship=([^&#]+)');
   g := substring(l from '[?&]group=([0-9]+)');
   v := substring(l from '[?&]federation=([A-Za-z0-9]+)');
