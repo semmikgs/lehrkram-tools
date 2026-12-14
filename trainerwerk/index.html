@@ -20,7 +20,7 @@ header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
 .ib{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
 .ib.pri{background:var(--red);border-color:var(--red);color:var(--lk-auf-haupt,#fff);font-weight:700}
 main{max-width:1440px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
-body:not(.auth) main,body:not(.auth) #acc{visibility:hidden}
+body:not(.auth) main{visibility:hidden}
 .col{display:contents}
 #c-notes{order:1}#c-games{order:2}#c-todo{order:3}#c-tab{order:4}#c-tools{order:5}#c-exp{order:6}
 @media(min-width:760px){
@@ -101,9 +101,9 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
 </head>
 <body>
 <header>
-  <img data-verein-logo src="shared/vorlagen/standard-logo.svg" alt="">
-  <h1>trainerwerk<small data-verein="zeile"></small></h1>
-  <span class="knoepfe"><span id="hilfe"></span><span data-lk-schalter></span><a class="ib" href="assistent/" title="Einrichtung Schritt für Schritt mit Erklärungen">🧭 Assistent</a><a class="ib" href="einrichtung/" title="Verein, Logo, Module einrichten">⚙︎ Einrichtung</a><span id="acc"></span></span>
+  <img data-kopf-ersetzt data-verein-logo src="shared/vorlagen/standard-logo.svg" alt="">
+  <h1 data-kopf-ersetzt>trainerwerk<small data-verein="zeile"></small></h1>
+  <span class="knoepfe"><span id="hilfe"></span><span data-lk-schalter></span><a class="ib" href="assistent/" title="Einrichtung Schritt für Schritt mit Erklärungen">🧭 Assistent</a><a class="ib" href="einrichtung/" title="Verein, Logo, Module einrichten">⚙︎ Einrichtung</a></span>
 </header>
 <main>
   <div class="col cL">
@@ -160,18 +160,13 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
   </div>
 </main>
 
-<dialog id="dlg-acc"><form id="acc-form" method="dialog">
-  <h3>Konto</h3>
-  <p class="muted" id="acc-text"></p>
-  <div class="row"><a class="ib pri" id="acc-konto" href="/konto/">Konto verwalten</a><button type="button" class="ib" id="acc-anmelden" hidden>Jetzt anmelden</button><button type="button" class="ib" id="acc-close">Schließen</button></div>
-  <hr><button type="button" class="ib" id="acc-out" style="width:100%">Abmelden</button>
-</form></dialog>
+
 <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
 <script src="shared/kalender.js?v=20261213"></script>
-<script src="/lib/lehrkram.js?v=2"></script>
+<script src="/lib/lehrkram.js?v=3"></script>
 <script src="shared/beispiel.js?v=1"></script>
 <script src="shared/speicher.js?v=20261214c"></script>
-<script src="shared/verein.js?v=20261214d"></script>
+<script src="shared/verein.js?v=20261214e"></script>
 <script src="shared/nuliga.js?v=1"></script>
 <script src="shared/anleitung.js?v=20261214"></script>
 <script>
@@ -311,9 +306,6 @@ $('#todo').addEventListener('click',e=>{
 });
 
 /* ---------- Konto ---------- */
-$('#acc-close').onclick=()=>$('#dlg-acc').close();
-$('#acc-out').onclick=()=>{if(confirm('Abmelden? Die Daten bleiben in deinem Konto gespeichert.')){Cloud.logout();location.reload();}};
-$('#acc-anmelden').onclick=()=>{Cloud.zurAnmeldung();location.reload();};
 function toastMsg(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200);}
 async function loadPrivate(){
   await Verein.laden();
@@ -322,16 +314,7 @@ async function loadPrivate(){
   if(!gesehen&&!Cloud.beispiel.liste().length&&await Cloud.beispiel.leer('verein')===true&&await Cloud.beispiel.leer('kader')===true){location.replace('assistent/');return;}
   TODO=(await Cloud.load('todo',null))||{items:[]};renderTodo();renderNotes();nuliga();training();
 }
-function renderAcc(){
-  const u=Cloud.user();
-  $('#acc').innerHTML=`<button class="ib" id="b-acc" title="Konto">${u.lokal?'📱 Nur dieses Gerät':'👤 Konto'}</button>`;
-  $('#b-acc').onclick=()=>{
-    $('#acc-text').innerHTML=u.lokal?'Du nutzt trainerwerk <b>ohne Anmeldung</b>: Die Daten liegen nur auf diesem Gerät. Mit einem Konto von lehrkram.de sind sie auf allen Geräten gleich; beim Anmelden werden sie übernommen.':'Angemeldet als <b>'+esc(u.email)+'</b>. Passwort und Konto verwaltest du unter lehrkram.de/konto.';
-    $('#acc-anmelden').hidden=!u.lokal;$('#acc-konto').hidden=u.lokal;$('#acc-out').hidden=u.lokal;
-    $('#dlg-acc').showModal();
-  };
-}
-Cloud.requireLogin(()=>{document.body.classList.add('auth');renderAcc();renderTodo();loadPrivate();},{title:'trainerwerk'});
+Cloud.requireLogin(()=>{document.body.classList.add('auth');renderTodo();loadPrivate();},{title:'trainerwerk'});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Cloud.user())loadPrivate();});
 })();
 </script>

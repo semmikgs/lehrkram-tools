@@ -8,6 +8,7 @@
 <title>Wurfmessung · trainerwerk</title>
 <style>
 :root{--red:var(--lk-haupt,#d0152b);--red2:color-mix(in srgb,var(--lk-haupt,#d0152b) 75%,#fff);--silver:#c9ced6;--panel:#16181dee;--line:#2b2f37;--muted:#8b919b;--ok:#3ecf7a;--gold:#ffd166;--sheet:var(--lk-flaeche,#16181d);--sheettext:var(--lk-text,#fff);--sheetline:var(--lk-linie,#2b2f37);--sheetfeld:color-mix(in srgb,var(--lk-text,#fff) 8%,var(--lk-flaeche,#16181d))}
+body:has(#tw-beispiel) [data-lk-kopf-platz]{top:44px!important}
 /* Über dem Kamerabild bleibt die Anzeige dunkel (lesbar auf jedem Bild); Fenster, Listen und Startseite folgen hell/dunkel */
 .sheetIn,#pop{--muted:var(--lk-text-leise,#8b919b);--silver:color-mix(in srgb,var(--lk-text,#fff) 78%,var(--lk-flaeche,#16181d));--line:var(--lk-linie,#2b2f37);--gold:var(--goldt,#ffd166)}
 :root[data-lk-modus="hell"]{--goldt:#9a6400}
@@ -255,6 +256,7 @@ input{-webkit-user-select:text;user-select:text}
 </div>
 
 <div id="start">
+  <div data-lk-kopf-platz style="position:absolute;top:0;left:0;right:0;text-align:left"></div>
   <img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt="">
   <div style="font-size:32px;font-weight:700">Wurfgeschwindigkeit messen</div>
   <div style="opacity:.7;max-width:560px">iPad quer aufstellen, Rückkamera zu den Stangen, mittig zwischen den Stangen. Werfer steht außerhalb des Bereichs zwischen den Stangen.</div>
@@ -267,10 +269,10 @@ input{-webkit-user-select:text;user-select:text}
   <div style="font-size:12px;opacity:.7;margin-top:8px"><a href="/impressum/" style="color:inherit">Impressum</a> · <a href="/datenschutz/" style="color:inherit">Datenschutz</a></div>
 </div>
 
-<script src="/lib/lehrkram.js?v=2"></script>
+<script src="/lib/lehrkram.js?v=3"></script>
 <script src="../shared/beispiel.js?v=1"></script>
 <script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214d"></script>
+<script src="../shared/verein.js?v=20261214e"></script>
 <script src="../shared/anleitung.js?v=20261214"></script>
 <script>
 (function(){

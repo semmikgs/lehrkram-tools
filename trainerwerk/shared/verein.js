@@ -129,6 +129,7 @@
       const ziel = c[el.dataset.vereinLink];
       if (ziel) { el.href = url(ziel); el.hidden = false; } else el.hidden = true;
     });
+    if (kopfPlatz && kopfZeile !== zeile(c)) { kopfZeile = zeile(c); kopfEinbauen(); }
     root.querySelectorAll('[data-modul]').forEach((el) => {
       el.hidden = !modulAn(el.dataset.modul, c);
     });
@@ -184,6 +185,26 @@
     },
     eingerichtet: () => !!vorhanden()
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => anwenden());
-  else anwenden();
+  /* Einheitliche Kopfzeile mit Kontomenü (Lehrkram.kopf). Sie ersetzt Logo und Titel der Seiten (data-kopf-ersetzt);
+     eigene Login-Anzeigen gibt es nicht mehr. Wurfmessung: nur auf der Startseite ([data-lk-kopf-platz]). */
+  const TITEL = { trainerwerk: 'trainerwerk', 'trainerwerk-kader': 'Kader & Bewertung', 'trainerwerk-wurf': 'Wurfmessung',
+    'trainerwerk-technik': 'Wurftechnik', 'trainerwerk-heimtraining': 'Heimtraining', 'trainerwerk-einrichtung': 'Einrichtung',
+    'trainerwerk-assistent': 'Einrichtungsassistent' };
+  let kopfPlatz = null;
+  function kopfEinbauen() {
+    if (!window.Lehrkram || !Lehrkram.kopf) return;
+    if (!kopfPlatz) {
+      document.querySelectorAll('[data-kopf-ersetzt]').forEach((e) => e.remove());
+      kopfPlatz = document.querySelector('[data-lk-kopf-platz]');
+      if (!kopfPlatz) { kopfPlatz = document.createElement('div'); document.body.insertBefore(kopfPlatz, document.body.firstChild); }
+    }
+    Lehrkram.kopf(kopfPlatz, { tool: TOOL, titel: TITEL[TOOL] || 'trainerwerk', untertitel: zeile(cfg), welt: 'handball',
+      abmelden: () => { try { if (window.Cloud && Cloud.logout) Cloud.logout(); } catch (e) {} } });
+    // Hell/Dunkel steckt angemeldet im Kontomenü; ohne Anmeldung bleibt der kleine Umschalter auf der Seite
+    if (Lehrkram.angemeldet()) document.querySelectorAll('[data-lk-schalter]').forEach((e) => { e.hidden = true; });
+  }
+  let kopfZeile = null;
+  function bereit() { anwenden(); kopfEinbauen(); kopfZeile = zeile(cfg); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bereit);
+  else bereit();
 })();

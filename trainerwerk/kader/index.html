@@ -12,6 +12,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:2px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 4px 18px rgba(208,21,43,.18)}
+.ib-zurueck{color:var(--text);text-decoration:none;font-weight:700;font-size:14px;border:1px solid var(--line);border-radius:9px;padding:7px 10px}
 .badge{width:50px;height:50px;flex:none;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--silver);box-shadow:0 0 14px rgba(208,21,43,.6)}
 h1{font-size:17px;margin:0;line-height:1.15}
 h1 small{display:block;color:var(--muted);font-weight:500;font-size:12px}
@@ -138,8 +139,8 @@ tr[data-gsel]{cursor:pointer}
 </head>
 <body>
 <header>
-  <a href="../" title="Zum Cockpit"><img class="badge" alt="" data-verein-logo src="../shared/vorlagen/standard-logo.svg"></a>
-  <h1>Kadertool<small data-verein="zeile"></small></h1>
+  <a class="ib-zurueck" href="../" title="Zum Cockpit">← Cockpit</a>
+  <h1 data-kopf-ersetzt>Kadertool<small data-verein="zeile"></small></h1>
   <nav>
     <button class="btn" data-tab="kader">Kader</button>
     <button class="btn" data-tab="auf">Aufstellung</button>
@@ -151,7 +152,6 @@ tr[data-gsel]{cursor:pointer}
   </nav>
   <span data-lk-schalter></span><span id="hilfe"></span>
   <span id="sync" title="Speicherstatus"></span>
-  <button class="btn sm" id="b-out" title="Abmelden" aria-label="Abmelden" style="padding:6px 9px">⏻</button>
 </header>
 
 <main>
@@ -325,10 +325,10 @@ tr[data-gsel]{cursor:pointer}
 <div id="ghost"></div>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js?v=2"></script>
+<script src="/lib/lehrkram.js?v=3"></script>
 <script src="../shared/beispiel.js?v=1"></script>
 <script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214d"></script>
+<script src="../shared/verein.js?v=20261214e"></script>
 <script src="../shared/anleitung.js?v=20261214"></script>
 <script>
 /* Farbe einer CSS-Variable als rgb() zur Zeichenzeit (SVG-Diagramme, hell/dunkel) */
@@ -1176,7 +1176,6 @@ renderKPos();
 /* ---------- Cloud-Start ---------- */
 Cloud.on(st=>{const e=$('#sync');if(!e)return;e.className=st==='saved'?'ok':st==='saving'?'busy':st==='offline'?'off':e.className;
   e.title={saved:'gespeichert',saving:'speichert …',offline:'offline – wird später synchronisiert'}[st]||'';});
-$('#b-out').addEventListener('click',()=>{if(confirm('Abmelden? Die Daten bleiben in deinem Konto gespeichert.')){Cloud.logout();location.href='../';}});
 async function boot(){
   let d=normalize(await Cloud.load('kader',null));
   

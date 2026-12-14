@@ -33,11 +33,11 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 </head>
 <body>
 <header>
-  <h1>nuLiga-Konfigurator<small>Leseregel für alle trainerwerk-Nutzer · nur für Admins</small></h1>
+  <h1 data-kopf-ersetzt>nuLiga-Konfigurator<small>Leseregel für alle trainerwerk-Nutzer · nur für Admins</small></h1>
   <span data-lk-schalter></span><a class="ib" href="../einrichtung/">← Einrichtung</a>
 </header>
 <main>
-  <section class="card" id="kein" hidden><h2>Nur für Admins</h2><p class="muted" id="keinText">Bitte mit einem Admin-Konto von lehrkram.de anmelden.</p><a class="ib pri" href="/konto/">Zum Konto</a></section>
+  <section class="card" id="kein" hidden><h2>Nur für Admins</h2><p class="muted" id="keinText">Bitte mit einem Admin-Konto von lehrkram.de anmelden.</p><a class="ib pri" href="/konto/?zurueck=/handball/trainerwerk/nuliga/">Anmelden</a></section>
 
   <div id="admin" hidden>
   <section class="card">
@@ -85,7 +85,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js?v=2"></script>
+<script src="/lib/lehrkram.js?v=3"></script>
 <script src="../shared/nuliga.js?v=1"></script>
 <script>
 (function () {
@@ -168,6 +168,10 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   start();
 })();
 </script>
-<script>if(window.Lehrkram&&Lehrkram.layout){Lehrkram.layout.anwenden('trainerwerk-nuliga');document.querySelectorAll('[data-lk-schalter]').forEach(e=>Lehrkram.layout.modusSchalter(e,'trainerwerk-nuliga'));}</script>
+<script>if(window.Lehrkram&&Lehrkram.layout){Lehrkram.layout.anwenden('trainerwerk-nuliga');
+  document.querySelectorAll('[data-kopf-ersetzt]').forEach(e=>e.remove());
+  const k=document.createElement('div');document.body.insertBefore(k,document.body.firstChild);
+  Lehrkram.kopf(k,{tool:'trainerwerk-nuliga',titel:'nuLiga-Konfigurator',untertitel:'trainerwerk · Admin',welt:'handball'});
+  if(!Lehrkram.angemeldet())document.querySelectorAll('[data-lk-schalter]').forEach(e=>Lehrkram.layout.modusSchalter(e,'trainerwerk-nuliga'));}</script>
 </body>
 </html>
