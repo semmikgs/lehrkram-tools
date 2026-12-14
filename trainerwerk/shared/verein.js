@@ -28,7 +28,7 @@
   /* Anwesenheit und Abrechnung brauchen ein Konto: MTV-Mitglieder bekommen die MTV-Versionen, alle anderen die
      neutralen Versionen – solange es die noch nicht gibt (leer), bleibt die Kachel ausgeblendet. */
   const MTV_ADR = { anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '/handball/abrechnung/' };
-  const NEUTRAL_ADR = { anwesenheit: '', abrechnung: '' };
+  const NEUTRAL_ADR = { anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '' };   // Anwesenheit: neutrale Version an derselben Adresse
   const KONTO_MODULE = Object.keys(MTV_ADR);
   const adresse = (m) => FEST[m] || (KONTO_MODULE.includes(m) ? (!angemeldet() ? '' : istMtv() ? MTV_ADR[m] : NEUTRAL_ADR[m]) : '');
   const LINK_MODULE = ['advent'];       // erscheinen nur, wenn unter „Erweitert“ eine Adresse steht
