@@ -28,7 +28,7 @@
   /* Anwesenheit und Abrechnung brauchen ein Konto: MTV-Mitglieder bekommen die MTV-Versionen, alle anderen die
      neutralen Versionen – solange es die noch nicht gibt (leer), bleibt die Kachel ausgeblendet. */
   const MTV_ADR = { anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '/handball/abrechnung/' };
-  const NEUTRAL_ADR = { anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '' };   // Anwesenheit: neutrale Version an derselben Adresse
+  const NEUTRAL_ADR = { anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '/handball/abrechnung-verein/' };   // Anwesenheit: gleiche Adresse, Abrechnung: eigene neutrale Version
   const KONTO_MODULE = Object.keys(MTV_ADR);
   const adresse = (m) => FEST[m] || (KONTO_MODULE.includes(m) ? (!angemeldet() ? '' : istMtv() ? MTV_ADR[m] : NEUTRAL_ADR[m]) : '');
   const LINK_MODULE = ['advent'];       // erscheinen nur, wenn unter „Erweitert“ eine Adresse steht
@@ -40,7 +40,7 @@
     planung: 'Trainingseinheiten aus dem Modul-Browser zusammenstellen.',
     taktik: 'Taktikboard für Spielzüge, Aufstellungen und Laufwege.',
     anwesenheit: 'Wer kommt zum Training? Zu- und Absagen, im Cockpit erscheint das nächste Training (braucht ein Konto).',
-    abrechnung: 'Übungsleiter-Abrechnung (braucht ein Konto; MTV-Mitglieder: MTV-Formular).',
+    abrechnung: 'Übungsleiter-Abrechnung (braucht ein Konto; MTV-Mitglieder: MTV-Formular, sonst Abrechnung eures Vereins).',
     advent: 'Adventskalender für die Mannschaft (Adresse unter „Erweitert“).',
     todo: 'Merkliste „Fürs Training“ im Cockpit.'
   };
