@@ -235,15 +235,25 @@
   function beispielBeenden() { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); }
   // alles mit beispiel: true entfernen (Listen in jeder Tiefe); Verein: Kennzeichen und Beispiel-Tabelle weg
   function ohneBeispiel(key, d) {
+    // Absicherung: auch alles, was auf Beispiel-Datensätze verweist (id/sid/pid/auf „bsp-…“), etwa eine eigene
+    // Bewertung eines Beispielspielers, fällt weg; Verweise in Zuordnungen (Position → Spieler) werden geleert.
+    const bsp = (v) => typeof v === 'string' && v.startsWith('bsp-');
+    const istBeispiel = (y) => y && typeof y === 'object' && !Array.isArray(y) &&
+      (y.beispiel === true || bsp(y.id) || bsp(y.sid) || bsp(y.pid) || bsp(y.auf));
     const weg = (x) => {
-      if (Array.isArray(x)) return x.filter((y) => !(y && typeof y === 'object' && y.beispiel === true)).map(weg);
-      if (x && typeof x === 'object') { const o = {}; for (const k in x) if (k !== 'beispiel') o[k] = weg(x[k]); return o; }
+      if (Array.isArray(x)) return x.filter((y) => !istBeispiel(y) && !bsp(y)).map(weg);
+      if (x && typeof x === 'object') {
+        const o = {};
+        for (const k in x) { if (k === 'beispiel' || bsp(k)) continue; o[k] = bsp(x[k]) ? null : weg(x[k]); }
+        return o;
+      }
       return x;
     };
     const r = weg(JSON.parse(JSON.stringify(d)));
     if (key === 'verein' && r.spielplan === 'beispiel') r.spielplan = '';
-    if (key === 'technik' && r.e && String(r.e.sid || '').startsWith('bsp-')) r.e.sid = '';
-    if (key === 'kader' && String(r.cur || '').startsWith('bsp-')) delete r.cur;
+    if (key === 'verein' && r.nuligaTeam === 'SV Musterstadt') r.nuligaTeam = '';
+    if (key === 'technik' && r.e && r.e.sid == null) r.e.sid = '';
+    if (key === 'kader' && r.cur == null) delete r.cur;
     return r;
   }
   function beispielHinweis() {
