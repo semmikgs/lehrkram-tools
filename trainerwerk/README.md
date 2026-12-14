@@ -16,11 +16,23 @@ Gespeicherte Daten (nur für den angemeldeten Trainer sichtbar, über `Lehrkram.
 Mannschaft als Lerngruppe im lehrkram-Konto (Spieler nur mit Alias); Trikotnummern, Positionen, Bewertungen und Spielnoten; Wurfgeschwindigkeiten; Technik-Auswertungen (keine Videos); Merkliste; Vereinsdaten mit Logo.
 Ohne Anmeldung bleibt alles im Browser des Geräts. Heimtraining speichert nur den Fortschritt im Browser des Kindes.
 
-## Beispieldaten für neue Nutzer
+## Einrichtungsassistent (`assistent/`)
+Startet beim ersten Aufruf einmal automatisch (noch kein Verein und kein Kader, Gerät-Merker `trainerwerk:geraet:assistent`),
+sonst über „🧭 Assistent“ im Cockpit und in der Einrichtung. Schritte: Willkommen (selbst einrichten / Beispielverein / später),
+Verein, Farbe & Logo, nuLiga, Module mit Erklärung und Beispiel-Option, Zusammenfassung mit Spieler-Link.
+
+## Module und feste Adressen
+Anwesenheit, Trainingsplanung, Taktikboard und Abrechnung haben feste Adressen auf lehrkram.de (`Verein.FEST`), der Haken
+allein entscheidet über die Kachel. Abrechnung (MTV-Übungsleiterformular) nur mit MTV-Vorlage. Unter „Erweitert“ nur noch
+Seite „alle Spiele“, Adventskalender, alte Spielplan-Datei.
+
+## Beispieldaten
 `shared/beispiel.js` enthält einen erfundenen Verein „SV Musterstadt“: Kader nur mit Aliasnamen, Aufstellung,
-Bewertungen, ein Spiel, Würfe, eine Wurftechnik-Messung (nur Werte, kein Video), Aufgaben und eine
+Bewertungen, ein Spiel, Würfe, Wurftechnik-Messungen (nur Werte, kein Video), Aufgaben und eine
 statische Beispiel-Tabelle (kein nuLiga-Abruf). Alles ist mit `beispiel: true` markiert.
-- Erscheint nur bei leerem Start: keine `trainerwerk:dok:*` auf dem Gerät und (angemeldet) nichts im Konto.
-- Bleibt nur auf dem Gerät (`trainerwerk:geraet:beispiel`, `…beispiel-daten`); nichts geht über `Lehrkram.speicher`, keine Lerngruppe.
-- Gelber Hinweis in jedem Modul mit Knopf „Beispiel löschen“.
-- Erste eigene Änderung fragt: OK = Beispiel löschen, Änderung ohne Beispielteile speichern; Abbrechen = weiter ausprobieren (nur Gerät).
+- Je Modul zuschaltbar (Assistent, Einrichtung „Mit Beispiel starten“), aber nur, solange das Modul leer ist (Gerät und Konto).
+  „Beispielverein ausprobieren“ im Assistenten startet alle leeren Module.
+- Bleibt nur auf dem Gerät (`trainerwerk:geraet:beispiel` = Liste der Module, `…beispiel-daten`); nichts geht über `Lehrkram.speicher`, keine Lerngruppe.
+- Gelber Hinweis in jedem Modul mit Beispiel, Knopf „Beispiel löschen“ (nur die Module der Seite); in der Einrichtung je Modul löschbar.
+- Erste eigene Änderung in einem Modul fragt: OK = Beispiel dort löschen und Änderung ohne Beispielteile (auch Verweise auf `bsp-…`) speichern; Abbrechen = weiter ausprobieren.
+- Wurfmessung/Wurftechnik mit Beispiel bei eigenem Kader: Beispielspieler werden nur zum Anzeigen ergänzt, der Kader bleibt unverändert.

@@ -27,9 +27,12 @@ label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11
 input[type=color]{height:44px;padding:3px}
 .logo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo img{width:88px;height:88px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff}
-.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
-.mods label{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
-.mods input{width:20px;height:20px;accent-color:var(--red)}
+.mod{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.mod label{display:flex;gap:10px;align-items:flex-start;flex:1;min-width:220px}
+.mod input{width:20px;height:20px;accent-color:var(--red);flex:none;margin-top:1px}
+.mod .d{color:var(--muted);font-size:13px}
+.mod .bsp{font-size:12px;color:#5b3a00;align-self:center}
+.mod .bsp .ib{font-size:12px;padding:5px 9px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .leiste{position:sticky;bottom:0;background:rgba(246,246,247,.95);padding:10px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
 code{background:#f0f0f2;border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
@@ -43,6 +46,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   <a href="../" title="Zum Cockpit"><img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt=""></a>
   <h1>Einrichtung<small data-verein="zeile"></small></h1>
   <span id="hilfe"></span>
+  <a class="ib" href="../assistent/" title="Schritt für Schritt mit Erklärungen">🧭 Assistent</a>
   <a class="ib" href="../">← Cockpit</a>
 </header>
 <main>
@@ -100,23 +104,18 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   </section>
 
   <section class="card">
-    <h2>Links</h2>
-    <p class="muted">Adressen auf lehrkram.de. Leer = ausgeblendet.</p>
-    <div class="grid">
-      <label class="f">Spielplan-Datei (alt, nur ohne nuLiga-Link)<input id="spielplan" placeholder="/handball/…/daten.json"></label>
-      <label class="f">Seite „alle Spiele“<input id="spiele" placeholder="/handball/…/"></label>
-      <label class="f">Anwesenheit<input id="anwesenheit" placeholder="/handball/anwesenheit/trainer.html"></label>
-      <label class="f">Abrechnung<input id="abrechnung" placeholder="/handball/abrechnung/"></label>
-      <label class="f">Adventskalender<input id="advent" placeholder="/handball/…/advent/"></label>
-      <label class="f">Trainingsplanung<input id="planung"></label>
-      <label class="f">Taktikboard<input id="taktik"></label>
-    </div>
+    <h2>Module im Cockpit</h2>
+    <p class="muted">Haken = Kachel erscheint im Cockpit, Haken weg = ausgeblendet (gespeicherte Daten bleiben erhalten). Die Adressen der Tools auf lehrkram.de sind fest eingestellt, du musst nichts eintragen.
+      Ein leeres Modul kannst du mit <b>Beispieldaten</b> starten – nur auf diesem Gerät, jederzeit löschbar.</p>
+    <div id="module"></div>
   </section>
 
   <section class="card">
-    <h2>Module im Cockpit</h2>
-    <p class="muted">Haken weg = Kachel ausgeblendet. Gespeicherte Daten bleiben erhalten.</p>
-    <div class="mods" id="module"></div>
+    <details id="erweitert"><summary><b>Erweitert</b> <span class="muted">– nur nötig, wenn du eigene Seiten verlinken möchtest</span></summary>
+      <label class="f" style="margin-top:10px"><b style="color:var(--ink)">Seite „alle Spiele“</b>Adresse einer eigenen Spielplan-Seite. Steht hier etwas, verlinkt das Cockpit dorthin.<input id="spiele"></label>
+      <label class="f" style="margin-top:10px"><b style="color:var(--ink)">Adventskalender</b>Adresse eures Adventskalenders. Nur mit Adresse erscheint das Modul „Adventskalender“.<input id="advent"></label>
+      <label class="f" style="margin-top:10px"><b style="color:var(--ink)">Spielplan-Datei (alt)</b>Nur ohne nuLiga-Link: eigene JSON-Datei mit Tabelle und Spielen.<input id="spielplan"></label>
+    </details>
   </section>
 
   <section class="card">
@@ -141,15 +140,17 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 
 <script src="/lib/lehrkram.js"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261214b"></script>
-<script src="../shared/verein.js?v=20261213b"></script>
+<script src="../shared/speicher.js?v=20261214c"></script>
+<script src="../shared/verein.js?v=20261214"></script>
 <script src="../shared/nuliga.js?v=1"></script>
-<script src="../shared/anleitung.js?v=20261213"></script>
+<script src="../shared/anleitung.js?v=20261214"></script>
 <script>
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'nuligaLink', 'nuligaTeam', 'spielplan', 'spiele', 'anwesenheit', 'abrechnung', 'advent', 'planung', 'taktik'];
+  const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'nuligaLink', 'nuligaTeam', 'spielplan', 'spiele', 'advent'];
+  const MIT_BEISPIEL = ['kader', 'wurf', 'technik', 'todo'];
+  const leer = {};
   let c = Verein.roh();
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200); }
 
@@ -158,10 +159,37 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     $('farbe').value = /^#[0-9a-f]{6}$/i.test(c.farbe) ? c.farbe : '#c8102e';
     $('logoBild').src = Verein.url(c.logo);
     $('vorlage').value = c.vorlage || '';
-    $('module').innerHTML = Object.entries(Verein.MODULE).map(([k, n]) =>
-      `<label><input type="checkbox" data-m="${k}"${c.module[k] !== false ? ' checked' : ''}> ${n}</label>`).join('');
+    $('module').innerHTML = ''; module();
+    if (c.spiele || c.advent || c.spielplan) $('erweitert').open = true;
     $('spielerLink').textContent = Verein.spielerLink('heimtraining/');
   }
+  /* Module: Erklärung, Haken, Beispiel starten/löschen (nur leere Module, nur auf diesem Gerät) */
+  function module() {
+    const B = Cloud.beispiel, an = {};
+    document.querySelectorAll('[data-m]').forEach((i) => { an[i.dataset.m] = i.checked; });
+    $('module').innerHTML = Object.entries(Verein.MODULE).filter(([k]) => Verein.verfuegbar(k, c)).map(([k, n]) => {
+      const ein = k in an ? an[k] : c.module[k] !== false;
+      let b = '';
+      if (MIT_BEISPIEL.includes(k)) {
+        if (B.an(k)) b = `<span class="bsp">🧪 Beispiel aktiv <button class="ib" type="button" data-bweg="${k}">Beispiel löschen</button></span>`;
+        else if (leer[k] === true) b = `<span class="bsp"><button class="ib" type="button" data-bstart="${k}"${ein ? '' : ' disabled'}>Mit Beispiel starten</button></span>`;
+      }
+      return `<div class="mod"><label><input type="checkbox" data-m="${k}"${ein ? ' checked' : ''}><span><b>${n}</b><br><span class="d">${Verein.MODULE_INFO[k] || ''}</span></span></label>${b}</div>`;
+    }).join('');
+  }
+  $('module').addEventListener('change', (e) => { if (e.target.dataset.m) { lesen(); module(); } });
+  $('module').addEventListener('click', async (e) => {
+    const s = e.target.dataset.bstart, w = e.target.dataset.bweg, B = Cloud.beispiel;
+    if (s) {
+      const an = await B.starten([s]);
+      if (!an.length) { leer[s] = false; toast('Hat schon eigene Daten – kein Beispiel'); }
+      else toast('Beispiel gestartet: ' + B.NAMEN[s]);
+      module();
+    }
+    if (w && confirm('Beispieldaten in „' + B.NAMEN[w] + '“ löschen? Eigene Daten bleiben unberührt.')) {
+      B.loeschen([w]); leer[w] = true; toast('Beispiel gelöscht'); module();
+    }
+  });
   function lesen() {
     FELDER.forEach((k) => { c[k] = $(k).value.trim(); });
     c.farbe = $('farbe').value;
@@ -255,7 +283,9 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   Anleitung.knopf($('hilfe'), 'einrichtung');
   Cloud.requireLogin(async (u) => {
     $('speicherInfo').textContent = u.lokal ? 'Gespeichert wird nur auf diesem Gerät.' : 'Gespeichert wird in deinem Konto (' + u.email + ').';
-    await Verein.laden(); c = Verein.roh(); zeigen();
+    await Verein.laden(); c = Verein.roh();
+    for (const k of MIT_BEISPIEL) leer[k] = Cloud.beispiel.an(k) ? true : await Cloud.beispiel.leer(k);
+    zeigen();
   }, { title: 'Einrichtung', back: '../' });
 })();
 </script>

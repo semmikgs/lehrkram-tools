@@ -67,9 +67,11 @@
       teile: [
         ['Verein', 'Vereinsname (z. B. „MTV Schwarmstedt“), Kurzname (z. B. „MTV“) und Mannschaft (z. B. „mJD“). Sie erscheinen in allen Modulen, im Kopf und auf Berichten. Mit „Vorlage übernehmen“ füllst du alles für einen bekannten Verein aus.'],
         ['Logo & Farbe', 'Logo als Bild (PNG, JPG oder SVG) wählen. Es wird verkleinert und in deinen Einstellungen gespeichert. Die Farbe färbt Kopfzeilen und Knöpfe.'],
-        ['Spielplan', 'Adresse einer Spielplan-Datei (daten.json im Format der MTV-Infoseite) auf lehrkram.de. Leer lassen, wenn du keine hast – dann sind Spiele und Tabelle im Cockpit ausgeblendet.'],
-        ['Links', 'Adressen für Spiele-Seite, Abrechnung, Adventskalender, Trainingsplanung und Taktikboard. Leer = Kachel ausgeblendet.'],
-        ['Module', 'Haken weg = Kachel im Cockpit ausgeblendet. Daten bleiben erhalten.'],
+        ['Assistent', '„🧭 Assistent“ führt Schritt für Schritt durch alle Einstellungen und erklärt sie. Er lässt sich jederzeit neu starten.'],
+        ['nuLiga', 'Link deiner Staffel (Seite mit der Tabelle) und Teamname genau wie auf nuLiga. „Prüfen“ zeigt, was lehrkram.de gefunden hat. Leer lassen, wenn du nuLiga nicht nutzt.'],
+        ['Module', 'Haken = Kachel im Cockpit, Haken weg = ausgeblendet (Daten bleiben erhalten). Anwesenheit, Trainingsplanung und Taktikboard liegen fest auf lehrkram.de – nichts eintragen. Die Abrechnung gibt es nur mit der MTV-Vorlage.'],
+        ['Beispieldaten', 'Ein leeres Modul (Kader, Wurfmessung, Wurftechnik, Fürs Training) kannst du mit „Mit Beispiel starten“ ausprobieren. Beispiele bleiben nur auf diesem Gerät, sind gelb markiert und lassen sich hier oder im Modul löschen. Die erste eigene Änderung fragt, ob das Beispiel weg soll.'],
+        ['Erweitert', 'Nur für eigene Seiten: Seite „alle Spiele“, Adventskalender und eine alte Spielplan-Datei (nur ohne nuLiga).'],
         ['Sicherung', '„Alle Daten herunterladen“ speichert alles (Kader, Würfe, Technik, Merkliste, Einstellungen) als eine Datei. „Sicherung laden“ spielt sie wieder ein, z. B. auf einem neuen Gerät oder nach dem Umzug.']
       ]
     }

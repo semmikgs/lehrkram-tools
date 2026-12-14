@@ -326,9 +326,9 @@ tr[data-gsel]{cursor:pointer}
 
 <script src="/lib/lehrkram.js"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261214b"></script>
-<script src="../shared/verein.js?v=20261213b"></script>
-<script src="../shared/anleitung.js?v=20261213"></script>
+<script src="../shared/speicher.js?v=20261214c"></script>
+<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/anleitung.js?v=20261214"></script>
 <script>
 (function(){
 'use strict';
@@ -370,9 +370,9 @@ let WURF=null;
 const wOf=pid=>WURF&&Array.isArray(WURF.wuerfe)?WURF.wuerfe.filter(w=>w.pid===pid):[];
 const top3=pid=>WURF&&Array.isArray(WURF.wuerfe)?WURF.wuerfe.filter(w=>w.pid===pid&&w.art!=='pass').sort((a,b)=>b.v-a.v).slice(0,3):[];
 const kmh=v=>(v*3.6).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
-async function loadWurf(){try{WURF=await Cloud.load('wurf',null);}catch(e){WURF=null;}}
+async function loadWurf(){try{WURF=await Cloud.load('wurf',null,{stumm:true});}catch(e){WURF=null;}}
 /* Wurftechnik (Cloud-Dokument "technik", nur lesen): letzter Technik-Score je Wurfart, in Klammern die Entwicklung seit der ersten Analyse */
-let TECH=null;async function loadTech(){try{TECH=await Cloud.load('technik',null);}catch(e){TECH=null;}}
+let TECH=null;async function loadTech(){try{TECH=await Cloud.load('technik',null,{stumm:true});}catch(e){TECH=null;}}
 const TECH_ART={sprung:'Sprungwurf'};
 const techTag=pid=>{if(!TECH||!TECH.daten)return '';const t=[];for(const k in TECH.daten){const a=(TECH.daten[k]||[]).filter(j=>j.sid===pid&&j.score!=null).sort((x,y)=>x.ts-y.ts);if(a.length){const d=a.length>1?a[a.length-1].score-a[0].score:0;t.push(`${TECH_ART[k]||k} ${a[a.length-1].score} %${d?` (${d>0?'+':''}${d})`:''}`);}}
   return t.length?`<a class="tag" href="../technik/" title="Wurftechnik öffnen" style="text-decoration:none;cursor:pointer">🎯 ${t.join(' · ')} ›</a>`:'';};

@@ -210,38 +210,69 @@
   }
 
   /* ---------- Beispieldaten (shared/beispiel.js) ----------
-     Nur bei leerem Start: auf dem Gerät UND (falls angemeldet) im Konto liegt noch nichts.
+     Je Modul zuschaltbar (Assistent / Einrichtung), aber nur, solange das Modul leer ist:
+     auf dem Gerät UND (falls angemeldet) im Konto liegt dafür noch nichts. Nie in vorhandene Daten mischen.
      Sie bleiben nur auf dem Gerät (trainerwerk:geraet:…), gehen nie ins Konto, legen keine Lerngruppe an.
-     Die erste eigene Änderung fragt: Beispiel löschen und mit eigenen Daten starten – oder weiter ausprobieren. */
+     Die erste eigene Änderung in einem Modul fragt: Beispiel dort löschen und eigene Daten speichern – oder weiter ausprobieren. */
   const B_FLAG = P_GERAET + 'beispiel', B_DATEN = P_GERAET + 'beispiel-daten';
   const B_DOKS = ['verein', 'kader', 'wurf', 'technik', 'todo'];
-  let beispielPruefung = null, beispielGefragt = false;
-  const beispielAn = () => !!window.TW_BEISPIEL && ls.get(B_FLAG) === 'an';
-  async function beispielPruefen() {
-    if (!window.TW_BEISPIEL) return false;
+  const B_NAMEN = { verein: 'Verein (SV Musterstadt)', kader: 'Kader', wurf: 'Wurfmessung', technik: 'Wurftechnik', todo: 'Fürs Training' };
+  let beispielPruefung = null;
+  const gefragt = {}, aufSeite = new Set();
+  function bStatus() {
     const f = ls.get(B_FLAG);
-    if (f === 'aus') return false;
-    if (Object.keys(localStorage).some((k) => k.startsWith(P_DOK))) { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); return false; }
+    if (f === 'an') return Object.fromEntries(B_DOKS.map((k) => [k, true]));   // ältere Form: alles
+    return f && typeof f === 'object' ? f : {};
+  }
+  const istBeispiel = (key) => !!window.TW_BEISPIEL && !!bStatus()[key];
+  function bSetzen(keys, an) {
+    const st = bStatus(), daten = ls.get(B_DATEN) || {};
+    keys.forEach((k) => { if (an) st[k] = true; else { delete st[k]; delete daten[k]; } });
+    ls.set(B_FLAG, st); ls.set(B_DATEN, daten);
+  }
+  // Ist ein Modul leer (Gerät und, angemeldet, Konto)? null = Konto gerade nicht erreichbar.
+  // Ein gespeichertes, aber inhaltsloses Dokument (z. B. leerer Kader) zählt als leer.
+  function inhaltLeer(key, d) {
+    if (!d) return true;
+    if (key === 'kader') return !(d.kader || []).length && !(d.spiele || []).length && !(d.bew || []).length;
+    if (key === 'wurf') return !(d.wuerfe || []).length;
+    if (key === 'technik') return !Object.values(d.daten || {}).some((a) => Array.isArray(a) && a.length);
+    if (key === 'todo') return !(d.items || []).length;
+    return false;
+  }
+  async function leer(key) {
+    const l = ls.get(P_DOK + key);
+    if (l && !inhaltLeer(key, l.data)) return false;
     if (angemeldet() && spx()) {
       const r = await abgleich();
-      for (const a of B_DOKS.concat(['technik-wurf'])) {
-        if ((await sp.liste(a)).length) { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); return false; }
-      }
-      if (r === null && f !== 'an') return false;      // Konto gerade nicht erreichbar: lieber kein Beispiel zeigen
+      let d; try { d = await kontoLaden(key); } catch (e) { return null; }
+      if (!inhaltLeer(key, d)) return false;
+      if (r === null) return null;
     }
-    ls.set(B_FLAG, 'an');
     return true;
   }
-  function beispielBeenden() { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); }
+  async function beispielStarten(keys) {
+    if (!window.TW_BEISPIEL) return [];
+    const an = [];
+    for (const k of keys) if (B_DOKS.includes(k) && (await leer(k)) === true) an.push(k);
+    bSetzen(an, true);
+    return an;
+  }
+  function beispielLoeschen(keys) { bSetzen(keys || B_DOKS, false); }
+  // Beim ersten Laden je Seite: hat ein Modul inzwischen eigene Daten (z. B. von einem anderen Gerät), Beispiel dort beenden
+  async function beispielPruefen() {
+    const an = Object.keys(bStatus()).filter((k) => B_DOKS.includes(k));
+    for (const k of an) if ((await leer(k)) === false) bSetzen([k], false);
+  }
   // alles mit beispiel: true entfernen (Listen in jeder Tiefe); Verein: Kennzeichen und Beispiel-Tabelle weg
   function ohneBeispiel(key, d) {
     // Absicherung: auch alles, was auf Beispiel-Datensätze verweist (id/sid/pid/auf „bsp-…“), etwa eine eigene
     // Bewertung eines Beispielspielers, fällt weg; Verweise in Zuordnungen (Position → Spieler) werden geleert.
     const bsp = (v) => typeof v === 'string' && v.startsWith('bsp-');
-    const istBeispiel = (y) => y && typeof y === 'object' && !Array.isArray(y) &&
+    const markiert = (y) => y && typeof y === 'object' && !Array.isArray(y) &&
       (y.beispiel === true || bsp(y.id) || bsp(y.sid) || bsp(y.pid) || bsp(y.auf));
     const weg = (x) => {
-      if (Array.isArray(x)) return x.filter((y) => !istBeispiel(y) && !bsp(y)).map(weg);
+      if (Array.isArray(x)) return x.filter((y) => !markiert(y) && !bsp(y)).map(weg);
       if (x && typeof x === 'object') {
         const o = {};
         for (const k in x) { if (k === 'beispiel' || bsp(k)) continue; o[k] = bsp(x[k]) ? null : weg(x[k]); }
@@ -257,29 +288,37 @@
     return r;
   }
   function beispielHinweis() {
-    if (document.getElementById('tw-beispiel')) return;
     const zeigen = () => {
-      if (document.getElementById('tw-beispiel') || !document.body) return;
-      const b = document.createElement('div');
-      b.id = 'tw-beispiel';
-      b.setAttribute('style', 'position:relative;z-index:50;background:#fff3c4;color:#5b3a00;border-bottom:2px solid #e0a800;padding:8px 12px;font:14px/1.35 -apple-system,system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap');
-      b.innerHTML = '<b>🧪 Beispieldaten</b><span style="flex:1;min-width:200px">Erfundener Verein „SV Musterstadt“ zum Ausprobieren. Davon wird nichts gespeichert oder hochgeladen.</span>' +
+      if (!document.body) return;
+      const keys = [...aufSeite].filter(istBeispiel);
+      let b = document.getElementById('tw-beispiel');
+      if (!keys.length) { if (b) b.remove(); return; }
+      if (!b) {
+        b = document.createElement('div');
+        b.id = 'tw-beispiel';
+        b.setAttribute('style', 'position:relative;z-index:50;background:#fff3c4;color:#5b3a00;border-bottom:2px solid #e0a800;padding:8px 12px;font:14px/1.35 -apple-system,system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap');
+        document.body.insertBefore(b, document.body.firstChild);
+      }
+      const namen = keys.map((k) => B_NAMEN[k]).join(', ');
+      b.innerHTML = '<b>🧪 Beispieldaten</b><span style="flex:1;min-width:200px">Erfunden, zum Ausprobieren: <b class="tw-bsp-namen"></b>. Davon wird nichts gespeichert oder hochgeladen.</span>' +
         '<button type="button" style="font:inherit;font-weight:700;border:0;border-radius:8px;padding:6px 12px;background:#5b3a00;color:#fff;cursor:pointer">Beispiel löschen</button>';
+      b.querySelector('.tw-bsp-namen').textContent = namen;
       b.querySelector('button').onclick = () => {
-        if (!confirm('Alle Beispieldaten löschen und mit einem leeren trainerwerk starten?')) return;
-        beispielBeenden(); location.reload();
+        if (!confirm('Beispieldaten löschen (' + namen + ')? Deine eigenen Daten bleiben unberührt.')) return;
+        beispielLoeschen(keys); location.reload();
       };
-      document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) zeigen(); else document.addEventListener('DOMContentLoaded', zeigen);
   }
 
   /* Dokument laden: angemeldet aus dem Konto (sofort aus dem Gerät, abgeglichen im Hintergrund), sonst lokal */
-  async function load(key, ersatz) {
-    if (B_DOKS.includes(key)) {
-      if (!beispielPruefung) beispielPruefung = beispielPruefen().catch(() => false);
-      if (await beispielPruefung && beispielAn()) {
-        beispielHinweis();
+  // opt.stumm: nur nebenbei gelesen (z. B. Würfe im Kader) – dafür keinen Beispiel-Hinweis zeigen
+  async function load(key, ersatz, opt) {
+    if (B_DOKS.includes(key) && window.TW_BEISPIEL && Object.keys(bStatus()).length) {
+      if (!beispielPruefung) beispielPruefung = beispielPruefen().catch(() => {});
+      await beispielPruefung;
+      if (istBeispiel(key)) {
+        if (!(opt && opt.stumm)) { aufSeite.add(key); beispielHinweis(); }
         const st = ls.get(B_DATEN) || {};
         return key in st ? st[key] : JSON.parse(JSON.stringify(window.TW_BEISPIEL[key]));
       }
@@ -291,14 +330,14 @@
   }
   const timers = {}, letzte = {};
   function save(key, data) {
-    if (beispielAn() && B_DOKS.includes(key)) {
-      if (!beispielGefragt) {
-        beispielGefragt = true;
-        if (confirm('Du arbeitest gerade mit Beispieldaten (SV Musterstadt).\n\n' +
-                    'OK: Beispiel löschen und ab jetzt mit deinen eigenen Daten arbeiten. Deine Änderung wird gespeichert, alles Beispielhafte entfernt.\n\n' +
+    if (istBeispiel(key)) {
+      if (!gefragt[key]) {
+        gefragt[key] = true;
+        if (confirm('In „' + B_NAMEN[key] + '“ siehst du gerade Beispieldaten.\n\n' +
+                    'OK: Beispiel hier löschen und ab jetzt mit deinen eigenen Daten arbeiten. Deine Änderung wird gespeichert, alles Beispielhafte entfernt.\n\n' +
                     'Abbrechen: weiter ausprobieren. Änderungen bleiben nur auf diesem Gerät und werden nicht gespeichert.')) {
           const rein = ohneBeispiel(key, data);
-          beispielBeenden();
+          bSetzen([key], false);
           // erst wirklich speichern (im Konto ohne Verzögerung), dann neu laden – jetzt mit den eigenen Daten
           const fertig = angemeldet() && spx() ? kontoSpeichern(key, rein).catch((e) => console.warn(e)) : Promise.resolve(speichernEcht(key, rein));
           fertig.then(() => setTimeout(() => location.reload(), 300));
@@ -445,8 +484,14 @@
   window.Cloud = {
     load, save, flush, logout, zurAnmeldung, requireLogin, user, lokal, speicher,
     on: (f) => listeners.add(f),
-    beispiel: () => beispielAn(),
-    beispielBeenden,
+    beispiel: {
+      DOKS: B_DOKS, NAMEN: B_NAMEN,
+      an: istBeispiel,                       // (key) → zeigt dieses Modul Beispieldaten?
+      liste: () => B_DOKS.filter(istBeispiel),
+      leer,                                  // async (key) → true / false / null (Konto nicht erreichbar)
+      starten: beispielStarten,              // async ([keys]) → gestartete keys (nur leere Module)
+      loeschen: beispielLoeschen             // ([keys]) – ohne keys: alle
+    },
     aliasPruefen,
     angemeldet,
     configured: () => true

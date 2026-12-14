@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einrichtungsassistent · trainerwerk</title>
+<link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
+<style>
+:root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e2e2e2;--bg:#f6f6f7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+header{background:#fff;border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px}
+header img{height:44px;width:44px;object-fit:contain;border-radius:50%;background:#fff}
+header h1{flex:1;margin:0;font-size:18px;line-height:1.15}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.ib{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
+.ib.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.ib:disabled{opacity:.5}
+main{max-width:720px;margin:0 auto;padding:14px 14px 90px}
+.schritte{display:flex;gap:6px;margin:4px 0 12px}
+.schritte span{flex:1;height:6px;border-radius:3px;background:#ddd}
+.schritte span.an{background:var(--red)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{margin:0 0 4px;font-size:19px}
+.nr{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+p{margin:6px 0 10px}
+.muted{color:var(--muted);font-size:13px}
+.tipp{background:#f3f6ff;border:1px solid #d9e2ff;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);margin:10px 0}
+label.f b{color:var(--ink);font-size:14px}
+label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid #ccc;border-radius:10px;background:#fff;width:100%}
+input[type=color]{height:44px;padding:3px;max-width:140px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+.logo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo img{width:88px;height:88px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wahl{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.wahl .ib{text-align:left;padding:12px 14px}
+.wahl .ib small{display:block;font-weight:400;opacity:.85;font-size:12px}
+.mod{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.mod .kopf{display:flex;gap:10px;align-items:flex-start}
+.mod input[type=checkbox]{width:22px;height:22px;accent-color:var(--red);flex:none;margin-top:1px}
+.mod .t{font-weight:700}
+.mod .d{color:var(--muted);font-size:13px}
+.mod .bsp{display:flex;gap:8px;align-items:center;margin:8px 0 0 32px;font-size:13px;color:#5b3a00}
+.mod .bsp input{width:18px;height:18px;accent-color:#b07800}
+.leiste{position:fixed;left:0;right:0;bottom:0;background:rgba(246,246,247,.96);padding:10px 14px;display:flex;gap:8px;justify-content:space-between;border-top:1px solid var(--line)}
+code{background:#f0f0f2;border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1a1a1a;color:#fff;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}footer.fuss a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt="">
+  <h1>Einrichtungsassistent<small data-verein="zeile"></small></h1>
+  <a class="ib" href="../">Schließen</a>
+</header>
+<main>
+  <div class="schritte" id="schritte"></div>
+
+  <!-- 0 Willkommen -->
+  <section class="card" data-s="0">
+    <div class="nr">Willkommen</div>
+    <h2>Dein trainerwerk in fünf Schritten</h2>
+    <p>trainerwerk ist dein Cockpit als Trainer: Kader und Aufstellungen, Wurfmessung mit der iPad-Kamera, Technik-Auswertung, Spielplan und Tabelle von nuLiga, Anwesenheit und mehr.</p>
+    <p>Der Assistent erklärt jede Einstellung. Du kannst ihn jederzeit im Cockpit über <b>🧭 Assistent</b> erneut starten und alles später unter <b>⚙︎ Einrichtung</b> ändern.</p>
+    <div class="tipp" id="speicherOrt"></div>
+    <div class="wahl">
+      <button class="ib pri" type="button" id="los">Los geht’s – selbst einrichten<small>Verein, Farbe, nuLiga und Module festlegen. Für jedes Modul kannst du ein Beispiel dazunehmen.</small></button>
+      <button class="ib" type="button" id="ausprobieren">Erst mal mit Beispielverein ausprobieren<small>Erfundener „SV Musterstadt“ mit Spielern, Würfen und Tabelle. Nur auf diesem Gerät, jederzeit löschbar.</small></button>
+      <a class="ib" href="../" id="spaeter">Später<small>Direkt zum Cockpit. Der Assistent bleibt über 🧭 erreichbar.</small></a>
+    </div>
+  </section>
+
+  <!-- 1 Verein -->
+  <section class="card" data-s="1" hidden>
+    <div class="nr">Schritt 1 von 5</div>
+    <h2>Verein &amp; Mannschaft</h2>
+    <p class="muted">Diese Angaben stehen im Kopf aller Module, auf Berichten und im Link für Spieler und Eltern.</p>
+    <label class="f"><b>Vorlage</b>Füllt alles für einen bekannten Verein aus. Ohne Vorlage startest du neutral.
+      <select id="vorlage"><option value="">– keine (neutral) –</option><option value="mtv">MTV Schwarmstedt</option></select></label>
+    <div class="grid">
+      <label class="f"><b>Vereinsname</b>Voller Name, z. B. „TSV Musterdorf“<input id="name" maxlength="60"></label>
+      <label class="f"><b>Kurzname</b>Für knappe Stellen, z. B. „TSV“<input id="kurz" maxlength="20"></label>
+      <label class="f"><b>Mannschaft (kurz)</b>z. B. „mJD“ oder „wJC“<input id="mannschaft" maxlength="30"></label>
+      <label class="f"><b>Mannschaft (lang)</b>z. B. „männliche D-Jugend“<input id="mannschaftLang" maxlength="40"></label>
+    </div>
+  </section>
+
+  <!-- 2 Farbe & Logo -->
+  <section class="card" data-s="2" hidden>
+    <div class="nr">Schritt 2 von 5</div>
+    <h2>Farbe &amp; Logo</h2>
+    <p class="muted">Die Vereinsfarbe färbt Kopfzeilen und Knöpfe. Das Logo erscheint im Kopf und als App-Symbol.</p>
+    <div class="logo">
+      <img id="logoBild" alt="Logo">
+      <div class="row">
+        <label class="ib">Logo wählen …<input id="logoDatei" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
+        <button class="ib" id="logoWeg" type="button">Standard-Logo</button>
+      </div>
+      <label class="f"><b>Vereinsfarbe</b><input id="farbe" type="color"></label>
+    </div>
+    <p class="muted">Das Bild wird auf höchstens 256 Pixel verkleinert und in deinen Einstellungen gespeichert.</p>
+  </section>
+
+  <!-- 3 nuLiga -->
+  <section class="card" data-s="3" hidden>
+    <div class="nr">Schritt 3 von 5 · freiwillig</div>
+    <h2>Spielplan &amp; Tabelle von nuLiga</h2>
+    <p>Mit dem Link deiner Staffel zeigt das Cockpit Tabelle, nächstes Spiel, Halle mit Route und Ergebnisse. lehrkram.de holt die Daten täglich um 12 und 18 Uhr sowie rund um eure Spiele.</p>
+    <div class="tipp"><b>So findest du den Link:</b> nuLiga deines Verbands öffnen (z. B. hvnb-handball.liga.nu), deine Staffel mit der <b>Tabelle</b> aufrufen und die Adresse aus der Adresszeile kopieren. Sie enthält „championship=…“ und „group=…“.</div>
+    <label class="f"><b>Link der Staffel</b>Leer lassen, wenn du nuLiga nicht nutzen möchtest.<input id="nuligaLink" inputmode="url"></label>
+    <label class="f"><b>Teamname wie auf nuLiga</b>Genau wie in der Tabelle, z. B. „TSV Musterdorf“ oder „TSV Musterdorf II“.<input id="nuligaTeam"></label>
+    <div class="row"><button class="ib pri" id="nuligaPruefen" type="button">Prüfen</button><span class="muted" id="nuligaStatus"></span></div>
+    <div id="nuligaVorschau"></div>
+  </section>
+
+  <!-- 4 Module -->
+  <section class="card" data-s="4" hidden>
+    <div class="nr">Schritt 4 von 5</div>
+    <h2>Module im Cockpit</h2>
+    <p class="muted">Haken = Kachel erscheint im Cockpit. Ausgeschaltete Module behalten ihre Daten. Wo es passt, kannst du ein Modul mit <b>Beispieldaten</b> starten – nur solange es noch leer ist. Beispiele bleiben auf diesem Gerät und lassen sich jederzeit löschen.</p>
+    <div id="module"></div>
+  </section>
+
+  <!-- 5 Fertig -->
+  <section class="card" data-s="5" hidden>
+    <div class="nr">Schritt 5 von 5</div>
+    <h2>Fertig – so geht es weiter</h2>
+    <div id="zusammenfassung"></div>
+    <div class="tipp"><b>Für Spieler und Eltern:</b> Dieser Link öffnet das Heimtraining mit deinem Vereinsnamen und deiner Farbe – ohne Konto.
+      <div class="row" style="margin-top:6px"><code id="spielerLink"></code><button class="ib" id="linkKopieren" type="button">Link kopieren</button></div></div>
+    <p class="muted">Spieler legst du im Modul <b>Kader</b> an – bitte nur mit Alias (z. B. „Max M.“) oder Nummer.</p>
+  </section>
+  <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
+</main>
+<div class="leiste" id="leiste" hidden><button class="ib" id="zurueck" type="button">← Zurück</button><button class="ib pri" id="weiter" type="button">Weiter →</button></div>
+<div id="toast"></div>
+
+<script src="/lib/lehrkram.js"></script>
+<script src="../shared/beispiel.js?v=1"></script>
+<script src="../shared/speicher.js?v=20261214c"></script>
+<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/nuliga.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'nuligaLink', 'nuligaTeam'];
+  const LETZTER = 5;
+  const MIT_BEISPIEL = ['kader', 'wurf', 'technik', 'todo'];
+  let c, s = 0, leer = {}, bsp = {};
+  try { localStorage.setItem('trainerwerk:geraet:assistent', 'gesehen'); } catch (e) {}
+  function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200); }
+
+  function zeigen(n) {
+    s = n;
+    document.querySelectorAll('[data-s]').forEach((el) => { el.hidden = +el.dataset.s !== n; });
+    $('schritte').innerHTML = Array.from({ length: LETZTER }, (_, i) => `<span class="${i < n ? 'an' : ''}"></span>`).join('');
+    $('schritte').hidden = n === 0;
+    $('leiste').hidden = n === 0;
+    $('weiter').textContent = n === LETZTER ? 'Speichern und zum Cockpit' : n === 3 && !$('nuligaLink').value.trim() ? 'Überspringen →' : 'Weiter →';
+    if (n === 4) module();
+    if (n === LETZTER) zusammenfassen();
+    window.scrollTo(0, 0);
+  }
+  function felderZeigen() {
+    FELDER.forEach((k) => { $(k).value = c[k] || ''; });
+    $('vorlage').value = c.vorlage || '';
+    $('farbe').value = /^#[0-9a-f]{6}$/i.test(c.farbe) ? c.farbe : '#c8102e';
+    $('logoBild').src = Verein.url(c.logo);
+  }
+  function lesen() {
+    FELDER.forEach((k) => { c[k] = $(k).value.trim(); });
+    c.farbe = $('farbe').value;
+    document.querySelectorAll('[data-m]').forEach((i) => { c.module[i.dataset.m] = i.checked; });
+    document.querySelectorAll('[data-b]').forEach((i) => { bsp[i.dataset.b] = i.checked; });
+    return c;
+  }
+  document.addEventListener('input', (e) => {
+    if (!e.target.closest('main')) return;
+    Verein.vorschau(lesen());
+    if (e.target.id === 'nuligaLink') $('weiter').textContent = e.target.value.trim() ? 'Weiter →' : 'Überspringen →';
+  });
+  $('vorlage').onchange = () => {
+    const id = $('vorlage').value;
+    const behalten = { module: Object.assign({}, c.module) };
+    c = Object.assign(Verein.vorlage(id), id ? {} : { module: Object.assign(Verein.vorlage('').module, behalten.module) });
+    felderZeigen(); Verein.vorschau(c); toast(id ? 'Vorlage übernommen' : 'Neutral');
+  };
+  $('logoWeg').onclick = () => { c.logo = Verein.STANDARD.logo; $('logoBild').src = Verein.url(c.logo); Verein.vorschau(lesen()); };
+  $('logoDatei').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise((ok, fehl) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fehl; i.src = url; });
+      const g = 256, w = img.naturalWidth || g, h = img.naturalHeight || g, k = Math.min(1, g / Math.max(w, h));
+      const cv = document.createElement('canvas'); cv.width = Math.round(w * k) || g; cv.height = Math.round(h * k) || g;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      c.logo = cv.toDataURL('image/png'); $('logoBild').src = c.logo; Verein.vorschau(lesen());
+    } catch (x) { toast('Bild konnte nicht gelesen werden'); } finally { URL.revokeObjectURL(url); }
+  };
+
+  /* nuLiga prüfen (wie in der Einrichtung) */
+  const nlStatus = (t, fehler) => { $('nuligaStatus').innerHTML = fehler ? `<b style="color:#b00020">${esc(t)}</b>` : esc(t); };
+  $('nuligaPruefen').onclick = async () => {
+    const link = $('nuligaLink').value.trim(), team = $('nuligaTeam').value.trim();
+    if (!link) { nlStatus('Bitte zuerst den Link einfügen.', true); return; }
+    if (!NuLiga.verfuegbar()) { nlStatus('Prüfen geht nur mit Anmeldung (lehrkram-Konto). Du kannst trotzdem weitermachen.', true); return; }
+    $('nuligaPruefen').disabled = true; $('nuligaVorschau').innerHTML = ''; nlStatus('Auftrag an den Server …');
+    try {
+      const r = await NuLiga.pruefen(link, team, null, (t) => nlStatus(t));
+      if (r.fehler) nlStatus(r.fehler, true);
+      else {
+        const a = await NuLiga.anmelden(link, team);
+        c.nuligaId = a.id; c.nuligaGeprueft = link;
+        nlStatus('✓ Gelesen.'); $('nuligaVorschau').innerHTML = NuLiga.vorschau(r.ergebnis, team);
+      }
+    } catch (x) { nlStatus(x.message, true); }
+    $('nuligaPruefen').disabled = false;
+  };
+
+  /* Module mit Erklärung und Beispiel-Option */
+  function module() {
+    const B = Cloud.beispiel;
+    $('module').innerHTML = Object.entries(Verein.MODULE).filter(([k]) => Verein.verfuegbar(k, c) && k !== 'advent').map(([k, n]) => {
+      let b = '';
+      if (MIT_BEISPIEL.includes(k)) {
+        if (B.an(k)) b = `<label class="bsp"><input type="checkbox" data-b="${k}"${bsp[k] !== false ? ' checked' : ''}> Beispieldaten behalten (Haken weg = Beispiel löschen)</label>`;
+        else if (leer[k] === true) b = `<label class="bsp"><input type="checkbox" data-b="${k}"${bsp[k] ? ' checked' : ''}> mit Beispieldaten starten</label>`;
+        else if (leer[k] === false) b = '<div class="bsp">Hat schon eigene Daten – kein Beispiel.</div>';
+        else b = '<div class="bsp">Beispiel gerade nicht möglich (Konto nicht erreichbar).</div>';
+      }
+      return `<div class="mod"><label class="kopf"><input type="checkbox" data-m="${k}"${c.module[k] !== false ? ' checked' : ''}>
+        <span><span class="t">${esc(n)}</span><br><span class="d">${esc(Verein.MODULE_INFO[k] || '')}</span></span></label>${b}</div>`;
+    }).join('');
+    // Beispiel nur für eingeschaltete Module
+    document.querySelectorAll('[data-m]').forEach((i) => {
+      const b = document.querySelector(`[data-b="${i.dataset.m}"]`);
+      const f = () => { if (b) { b.disabled = !i.checked; if (!i.checked && !Cloud.beispiel.an(i.dataset.m)) b.checked = false; } };
+      i.addEventListener('change', f); f();
+    });
+  }
+  function zusammenfassen() {
+    lesen();
+    const an = Object.keys(Verein.MODULE).filter((k) => Verein.modulAn(k, c)).map((k) => Verein.MODULE[k]);
+    const beispiele = MIT_BEISPIEL.filter((k) => c.module[k] !== false && bsp[k]).map((k) => Cloud.beispiel.NAMEN[k]);
+    $('zusammenfassung').innerHTML = `<p><b>${esc(c.name || 'Mein Verein')}</b>${c.mannschaft ? ' · ' + esc(c.mannschaft) : ''}</p>
+      <p class="muted">nuLiga: ${c.nuligaLink ? esc(c.nuligaTeam || '(Teamname fehlt)') + ' – Daten kommen nach dem nächsten Abruf' : 'nicht eingerichtet'}</p>
+      <p class="muted">Im Cockpit: ${esc(an.join(', ')) || '–'}</p>
+      ${beispiele.length ? `<p class="muted">🧪 Mit Beispieldaten: ${esc(beispiele.join(', '))} – erkennbar am gelben Hinweis, dort auch „Beispiel löschen“.</p>` : ''}`;
+    Verein.vorschau(c);
+    $('spielerLink').textContent = Verein.spielerLink('heimtraining/');
+  }
+  $('linkKopieren').onclick = async () => {
+    try { await navigator.clipboard.writeText($('spielerLink').textContent); toast('Link kopiert'); }
+    catch (e) { toast('Bitte den Link markieren und kopieren'); }
+  };
+
+  async function fertig() {
+    lesen();
+    $('weiter').disabled = true;
+    const neu = c;
+    if (!neu.nuligaLink) { neu.nuligaId = ''; neu.nuligaGeprueft = ''; }
+    else if (neu.nuligaGeprueft !== neu.nuligaLink && NuLiga.verfuegbar()) {
+      try { neu.nuligaId = (await NuLiga.anmelden(neu.nuligaLink, neu.nuligaTeam)).id; neu.nuligaGeprueft = neu.nuligaLink; }
+      catch (x) { if (!confirm('nuLiga-Link: ' + x.message + '\nTrotzdem speichern?')) { $('weiter').disabled = false; return; } neu.nuligaId = ''; }
+    }
+    const B = Cloud.beispiel;
+    if (B.an('verein')) B.loeschen(['verein']);                   // eigener Verein ersetzt den Beispielverein
+    Verein.speichern(neu);
+    const weg = MIT_BEISPIEL.filter((k) => B.an(k) && (!bsp[k] || neu.module[k] === false));
+    if (weg.length) B.loeschen(weg);
+    await B.starten(MIT_BEISPIEL.filter((k) => !B.an(k) && bsp[k] && neu.module[k] !== false));
+    try { await Cloud.flush(); } catch (e) {}
+    toast('Gespeichert ✓');
+    setTimeout(() => { location.href = '../'; }, 600);
+  }
+
+  $('weiter').onclick = () => { if (s === LETZTER) fertig(); else zeigen(s + 1); };
+  $('zurueck').onclick = () => zeigen(Math.max(0, s - 1));
+  $('los').onclick = () => zeigen(1);
+  $('ausprobieren').onclick = async () => {
+    $('ausprobieren').disabled = true;
+    const an = await Cloud.beispiel.starten(Cloud.beispiel.DOKS);
+    toast(an.length ? 'Beispiel gestartet' : 'Alles hat schon eigene Daten – kein Beispiel nötig');
+    setTimeout(() => { location.href = '../'; }, 600);
+  };
+
+  Cloud.requireLogin(async (u) => {
+    $('speicherOrt').innerHTML = u.lokal
+      ? '📱 Du nutzt trainerwerk <b>ohne Anmeldung</b>: alles bleibt auf diesem Gerät. Mit einem Konto von lehrkram.de hast du die Daten auf allen Geräten.'
+      : '👤 Angemeldet als <b>' + esc(u.email) + '</b>: deine Daten liegen in deinem Konto und sind auf allen Geräten gleich.';
+    await Verein.laden();
+    const B = Cloud.beispiel;
+    c = B.an('verein') ? Verein.vorlage('') : Verein.roh();
+    for (const k of MIT_BEISPIEL) { bsp[k] = B.an(k); leer[k] = B.an(k) ? true : await B.leer(k); }
+    $('ausprobieren').hidden = (await B.leer('verein')) !== true && !B.an('verein');
+    felderZeigen();
+    zeigen(0);
+  }, { title: 'Einrichtungsassistent', back: '../' });
+})();
+</script>
+</body>
+</html>

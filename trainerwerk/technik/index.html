@@ -377,9 +377,9 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 <script src="/lib/lehrkram.js"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261214b"></script>
-<script src="../shared/verein.js?v=20261213b"></script>
-<script src="../shared/anleitung.js?v=20261213"></script>
+<script src="../shared/speicher.js?v=20261214c"></script>
+<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/anleitung.js?v=20261214"></script>
 <script src="lib/mediapipe-pose/pose.js"></script>
 <script>
 'use strict';
@@ -1881,6 +1881,8 @@ async function technikLaden() {
   KADER = kd && Array.isArray(kd.kader) ? kd.kader : [];
   const t = await Cloud.load('technik', null);
   TECH = t && t.daten ? t : { daten: {}, e: { klasse: '', sid: '' } };
+  // Beispiel nur in der Wurftechnik: Beispielspieler zum Anzeigen dazunehmen (der Kader selbst bleibt unverändert)
+  if (Cloud.beispiel && Cloud.beispiel.an('technik') && !Cloud.beispiel.an('kader') && window.TW_BEISPIEL) KADER = KADER.concat(TW_BEISPIEL.kader.kader.filter((p) => !KADER.some((k) => k.id === p.id)));
   wsd = wsLaden(); klassen = klLaden(); wsd.e.klasse = '';
   ansichtZeigen(ansicht);
 }

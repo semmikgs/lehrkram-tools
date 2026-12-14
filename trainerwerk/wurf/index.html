@@ -265,9 +265,9 @@ input{-webkit-user-select:text;user-select:text}
 
 <script src="/lib/lehrkram.js"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261214b"></script>
-<script src="../shared/verein.js?v=20261213b"></script>
-<script src="../shared/anleitung.js?v=20261213"></script>
+<script src="../shared/speicher.js?v=20261214c"></script>
+<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/anleitung.js?v=20261214"></script>
 <script>
 (function(){
 'use strict';
@@ -298,6 +298,8 @@ async function loadData(){
   const kd=await Cloud.load('kader',null);
   K=(kd&&Array.isArray(kd.kader))?kd.kader.slice().sort((a,b)=>((a.nr===''||a.nr==null)?999:+a.nr)-((b.nr===''||b.nr==null)?999:+b.nr)||String(a.name).localeCompare(b.name)):[];
   W=normW(await Cloud.load('wurf',null))||W;
+  // Beispiel nur in der Wurfmessung: die Beispielspieler zum Anzeigen dazunehmen (der Kader selbst bleibt unverändert)
+  if(Cloud.beispiel&&Cloud.beispiel.an('wurf')&&!Cloud.beispiel.an('kader')&&window.TW_BEISPIEL)K=K.concat(TW_BEISPIEL.kader.kader.filter(p=>!K.some(k=>k.id===p.id)));
   {const c=Cloud.lokal.get('wurf-werfer',null);if(c)curP=c;}
   renderWho();renderRecent();renderCH();rlApply();renderRL();
 }

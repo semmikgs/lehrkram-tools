@@ -15,6 +15,26 @@
   const BASIS = new URL('../', document.currentScript.src).href;   // Ordner von trainerwerk
   const url = (p) => (!p ? '' : /^(data:|blob:|https?:|\/)/.test(p) ? p : BASIS + p);
 
+  /* Tools auf lehrkram.de mit fester Adresse – müssen nicht eingetragen werden.
+     Abrechnung ist das Übungsleiter-Formular des MTV und steht nur mit der MTV-Vorlage zur Verfügung. */
+  const FEST = {
+    anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '/handball/abrechnung/',
+    planung: '/handball/djugend/UI_Modul_Browser_STANDALONE.html', taktik: '/handball/djugend/Taktikboard.html'
+  };
+  const NUR_MTV = ['abrechnung'];
+  const LINK_MODULE = ['advent'];       // erscheinen nur, wenn unter „Erweitert“ eine Adresse steht
+  const MODULE_INFO = {
+    kader: 'Spieler (nur Alias oder Nummer), Aufstellungen, Wechselplan, Bewertungen und Spielberichte.',
+    wurf: 'Wurfgeschwindigkeit mit der iPad-Kamera messen, Bestenliste je Spieler.',
+    technik: 'Sprungwurf filmen und Schritt für Schritt auswerten, Entwicklung je Spieler.',
+    heimtraining: 'Übungskarten für zu Hause – per Link an Spieler und Eltern, ohne Konto.',
+    planung: 'Trainingseinheiten aus dem Modul-Browser zusammenstellen.',
+    taktik: 'Taktikboard für Spielzüge, Aufstellungen und Laufwege.',
+    anwesenheit: 'Wer kommt zum Training? Zu- und Absagen, im Cockpit erscheint das nächste Training.',
+    abrechnung: 'Übungsleiter-Abrechnung des MTV Schwarmstedt (nur mit MTV-Vorlage).',
+    advent: 'Adventskalender für die Mannschaft (Adresse unter „Erweitert“).',
+    todo: 'Merkliste „Fürs Training“ im Cockpit.'
+  };
   const MODULE = {
     kader: 'Kader & Bewertung', wurf: 'Wurfmessung', technik: 'Wurftechnik', heimtraining: 'Heimtraining',
     planung: 'Trainingsplanung', taktik: 'Taktikboard', anwesenheit: 'Anwesenheit', abrechnung: 'Abrechnung', advent: 'Adventskalender', todo: 'Fürs Training'
@@ -38,9 +58,12 @@
     }
   };
 
+  const mtv = (c) => (c && c.vorlage) === 'mtv';
+  const verfuegbar = (m, c) => !(NUR_MTV.includes(m) && !mtv(c));
   function zusammen(a, b) {
     const r = Object.assign({}, a, b || {});
     r.module = Object.assign({}, a.module, (b && b.module) || {});
+    Object.keys(FEST).forEach((k) => { r[k] = verfuegbar(k, r) ? FEST[k] : ''; });
     return r;
   }
   function vorhanden() {   // lokale Kopie des Dokuments "verein" (sofort verfügbar, ohne Netz)
@@ -70,12 +93,19 @@
       if (ziel) { el.href = url(ziel); el.hidden = false; } else el.hidden = true;
     });
     root.querySelectorAll('[data-modul]').forEach((el) => {
-      const m = el.dataset.modul, an = c.module[m] !== false && (!(m in c) || !!c[m] || !['abrechnung', 'advent', 'planung', 'taktik', 'anwesenheit'].includes(m));
-      el.hidden = !an;
+      el.hidden = !modulAn(el.dataset.modul, c);
     });
   }
 
+  function modulAn(m, c) {
+    c = c || cfg;
+    if (c.module[m] === false || !verfuegbar(m, c)) return false;
+    if (LINK_MODULE.includes(m)) return !!c[m];
+    return true;
+  }
+
   window.Verein = {
+    FEST, MODULE_INFO, verfuegbar: (m, c) => verfuegbar(m, c || cfg), modulAn,
     MODULE, STANDARD, VORLAGEN, url, zeile: () => zeile(cfg),
     get: () => Object.assign({}, cfg, { logo: url(cfg.logo), logoRoh: cfg.logo }),
     roh: () => JSON.parse(JSON.stringify(cfg)),
