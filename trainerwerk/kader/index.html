@@ -1186,7 +1186,7 @@ async function boot(){
 }
 let booted=false;
 Anleitung.knopf(document.getElementById('hilfe'),'kader','btn sm');
-Cloud.requireLogin(async(u)=>{if(u&&u.lokal)$('#b-out').style.display='none';await Verein.laden();await boot();booted=true;},{title:'Kadertool',back:'../'});
+Cloud.requireLogin(async(u)=>{await Verein.laden();await boot();booted=true;},{title:'Kadertool',back:'../'});
 document.addEventListener('visibilitychange',async()=>{
   if(document.visibilityState!=='visible'||!booted||!Cloud.user())return;
   const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
