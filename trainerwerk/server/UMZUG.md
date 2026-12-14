@@ -69,6 +69,7 @@ Vorlage MTV verweist auf `/handball/mtv/daten.json`, `/handball/mtv/`, `/handbal
 
 ## nuLiga (neu, 2026-12-13)
 - Trainer: Einrichtung → Link der Staffel + Teamname → „Prüfen“ (Server liest nuLiga, zeigt Vorschau) → Speichern.
+- Abruf nur für eingetragene Staffeln: 12:00 und 18:00, 2 h vor und 10 min nach Spielen eingetragener Teams, einmal am Tag „aktualisieren“ je Trainer (Cockpit).
   Das Cockpit zeigt dann Tabelle, nächstes/letztes Spiel und Halle aus `tw_nuliga_daten`.
 - Admin: Konfigurator `nuliga/` – Leseregel (JSON) bearbeiten, mit beliebigem Link testen (auch ungespeichert), für alle speichern,
   Staffeln aller Nutzer mit Stand und Fehlern sehen, neu abrufen lassen.

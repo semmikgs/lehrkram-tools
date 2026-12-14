@@ -8,5 +8,5 @@
     "server/setup.sql"
   ],
   "speicher": true,
-  "hinweis": "Neu: nuLiga-Spielpläne – Tabellen tw_nuliga_regel/_staffel/_test (nur öffentliche nuLiga-Daten) und Funktionen tw_nuliga_*; dazu einmal den Abruf einrichten (server/nuliga/LIESMICH.md)."
+  "hinweis": "Neu: nuLiga-Spielpläne – Tabellen tw_nuliga_regel/_staffel/_test/_refresh und Funktionen tw_nuliga_* (nur öffentliche nuLiga-Daten); Abruf 12/18 Uhr und rund um eigene Spiele, Abruf-Timer einmal einrichten (server/nuliga/LIESMICH.md)."
 }

@@ -81,7 +81,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 
   <section class="card" id="nuligaKarte">
     <h2>Spielplan &amp; Tabelle von nuLiga</h2>
-    <p class="muted">Link deiner Staffel und dein Teamname genügen – lehrkram.de holt Tabelle, Spiele und Hallen automatisch (etwa alle 30 Minuten) und zeigt sie im Cockpit.</p>
+    <p class="muted">Link deiner Staffel und dein Teamname genügen – lehrkram.de holt Tabelle, Spiele und Hallen automatisch: täglich um 12 und 18 Uhr, 2 Stunden vor und kurz nach jedem Spiel deines Teams. Im Cockpit kannst du einmal am Tag selbst aktualisieren.</p>
     <details><summary class="muted">So findest du den Link</summary>
       <ol class="muted">
         <li>nuLiga deines Verbands öffnen (z. B. <code>hvnb-handball.liga.nu</code>) und deine Staffel suchen (Spielbetrieb → Liga → Staffel).</li>
@@ -208,7 +208,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
         nuligaStatus(r.fehler, true);
         $('nuligaVorschau').innerHTML = '<p class="muted">Stimmt der Link, liegt es an nuLiga – dann passt der Admin die Leseregel an. Du musst nichts weiter tun.</p>';
       } else {
-        const a = await NuLiga.anmelden(link);
+        const a = await NuLiga.anmelden(link, team);
         c.nuligaId = a.id; c.nuligaGeprueft = link;
         nuligaStatus('✓ Gelesen – noch speichern.');
         $('nuligaVorschau').innerHTML = NuLiga.vorschau(r.ergebnis, team);
@@ -222,7 +222,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     const neu = lesen();
     if (!neu.nuligaLink) { neu.nuligaId = ''; neu.nuligaGeprueft = ''; }
     else if (neu.nuligaGeprueft !== neu.nuligaLink && NuLiga.verfuegbar()) {
-      try { neu.nuligaId = (await NuLiga.anmelden(neu.nuligaLink)).id; neu.nuligaGeprueft = neu.nuligaLink; }
+      try { neu.nuligaId = (await NuLiga.anmelden(neu.nuligaLink, neu.nuligaTeam)).id; neu.nuligaGeprueft = neu.nuligaLink; }
       catch (x) { if (!confirm('nuLiga-Link: ' + x.message + '\nTrotzdem speichern?')) return; neu.nuligaId = ''; }
     }
     Verein.speichern(neu); toast('Gespeichert ✓'); setTimeout(() => { location.href = '../'; }, 700);

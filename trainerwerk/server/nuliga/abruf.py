@@ -4,7 +4,10 @@
 Ein Durchlauf:
   1. liest die Leseregel (public.tw_nuliga_regel, vom Admin im Konfigurator gepflegt),
   2. erledigt offene Prüfaufträge (public.tw_nuliga_test: Einrichtung und Konfigurator),
-  3. holt fällige Staffeln neu (public.tw_nuliga_staffel; nur solche, die in den letzten Tagen genutzt wurden).
+  3. holt fällige Staffeln neu (public.tw_nuliga_staffel – nur Staffeln, die Trainer eingetragen und zuletzt genutzt haben).
+     Fällig ist eine Staffel zu den festen Zeiten der Regel (Standard 12:00 und 18:00), 2 h vor und 10 min nach
+     jedem Spiel eines eingetragenen Teams (Spielende = Anpfiff + spieldauer_min) und wenn ein Trainer selbst
+     aktualisiert hat (einmal am Tag, Feld jetzt_abrufen).
 
 Die Regel beschreibt, WO auf den nuLiga-Seiten was steht (URLs, Spalten, Muster). Ändert nuLiga etwas,
 passt der Admin nur die Regel an – dieses Skript bleibt gleich.
@@ -235,10 +238,49 @@ def verbinden():
     return con
 
 
-def nachtruhe(regel):
-    von, bis = (regel.get("abruf", {}).get("nachtruhe") or [22, 7])
-    h = datetime.datetime.now().hour
-    return h >= von or h < bis if von > bis else von <= h < bis
+ZONE = None
+
+
+def jetzt():
+    global ZONE
+    if ZONE is None:
+        from zoneinfo import ZoneInfo
+        ZONE = ZoneInfo("Europe/Berlin")
+    return datetime.datetime.now(ZONE)
+
+
+def anpfiffe(daten, teams):
+    """Anpfiff-Zeiten (Berlin) der Spiele, an denen eines der eingetragenen Teams beteiligt ist."""
+    t = [x.lower() for x in (teams or []) if x]
+    aus = []
+    for s in (daten or {}).get("spiele", []):
+        if t and not any(x in s.get("heim", "").lower() or x in s.get("gast", "").lower() for x in t):
+            continue
+        if not t:
+            continue
+        try:
+            d = datetime.datetime.strptime(f"{s['datum']} {s['zeit'][:5]}", "%d.%m.%Y %H:%M")
+        except (KeyError, ValueError):
+            continue
+        aus.append(d.replace(tzinfo=jetzt().tzinfo))
+    return aus
+
+
+def letzter_termin(regel, daten, teams, nun=None):
+    """Letzter Abrufzeitpunkt ≤ jetzt nach der Regel (feste Zeiten heute/gestern, vor und nach eigenen Spielen)."""
+    a = regel.get("abruf", {})
+    nun = nun or jetzt()
+    termine = []
+    for tag in (nun.date() - datetime.timedelta(days=1), nun.date()):
+        for z in a.get("zeiten", ["12:00", "18:00"]):
+            h, m = (int(x) for x in z.split(":"))
+            termine.append(datetime.datetime.combine(tag, datetime.time(h, m), tzinfo=nun.tzinfo))
+    vor = datetime.timedelta(minutes=a.get("vor_spiel_min", 120))
+    nach = datetime.timedelta(minutes=a.get("spieldauer_min", 60) + a.get("nach_spiel_min", 10))
+    for anpfiff in anpfiffe(daten, teams):
+        termine += [anpfiff - vor, anpfiff + nach]
+    vorbei = [t for t in termine if t <= nun]
+    return max(vorbei) if vorbei else None
 
 
 def durchlauf(con, max_tests=5, max_staffeln=10):
@@ -259,16 +301,17 @@ def durchlauf(con, max_tests=5, max_staffeln=10):
             cur.execute("update public.tw_nuliga_test set fertig = now(), fehler = %s, protokoll = %s where id = %s",
                         (str(e), "\n".join(leser.protokoll + [f"FEHLER: {e}"]), tid))
 
-    # 2. fällige Staffeln
-    if nachtruhe(regel):
-        return
+    # 2. fällige Staffeln (nur eingetragene und zuletzt genutzte)
     a = regel.get("abruf", {})
-    cur.execute("""select id, link, daten from public.tw_nuliga_staffel
-                   where angefragt > now() - make_interval(days => %s)
-                     and (abgerufen is null or abgerufen < now() - make_interval(mins => %s))
-                   order by abgerufen nulls first limit %s""",
-                (a.get("aktiv_tage", 14), a.get("minuten", 30), max_staffeln))
-    for sid, link, alt in cur.fetchall():
+    cur.execute("""select id, link, daten, teams, abgerufen, jetzt_abrufen from public.tw_nuliga_staffel
+                   where angefragt > now() - make_interval(days => %s) or jetzt_abrufen""", (a.get("aktiv_tage", 14),))
+    faellig = []
+    for sid, link, alt, teams, abgerufen, selbst in cur.fetchall():
+        t = letzter_termin(regel, alt, teams)
+        if selbst or abgerufen is None or (t is not None and abgerufen < t):
+            faellig.append((sid, link, alt))
+    for sid, link, alt in faellig[:max_staffeln]:
+        cur.execute("update public.tw_nuliga_staffel set jetzt_abrufen = false where id = %s", (sid,))
         leser = Leser(regel)
         try:
             erg = leser.lesen(link, None, (alt or {}).get("hallen"))

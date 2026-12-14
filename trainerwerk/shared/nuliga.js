@@ -4,7 +4,8 @@
    im Konfigurator (nuliga/) pflegt. Trainer geben nur Link und Teamnamen ein.
    Funktionen (alle nur angemeldet):
      NuLiga.pruefen(link, team, regel?, beiStand) → { fertig, ergebnis, fehler, protokoll }
-     NuLiga.anmelden(link) → { id, … }      NuLiga.daten(id) → { daten, stand, fehler }
+     NuLiga.anmelden(link, team) → { id, … }   NuLiga.daten(id) → { daten, stand, fehler, wartet, selbst_heute }
+     NuLiga.aktualisieren(id)  – einmal am Tag selbst neu holen lassen
      NuLiga.istAdmin()                        NuLiga.vorschau(ergebnis, team) → HTML
    ========================================================= */
 (function () {
@@ -60,7 +61,8 @@
 
   window.NuLiga = {
     verfuegbar, pruefen, istAdmin, vorschau,
-    anmelden: (link) => rpc('tw_nuliga_anmelden', { p_link: link }),
+    anmelden: (link, team) => rpc('tw_nuliga_anmelden', { p_link: link, p_team: team || null }),
+    aktualisieren: (id) => rpc('tw_nuliga_aktualisieren', { p_id: id }),
     daten: (id) => rpc('tw_nuliga_daten', { p_id: id }),
     rpc
   };

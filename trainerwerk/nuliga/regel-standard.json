@@ -51,12 +51,14 @@
     "plz": "\\b\\d{5}\\b"
   },
   "abruf": {
-    "minuten": 30,
-    "aktiv_tage": 14,
-    "nachtruhe": [
-      22,
-      7
+    "zeiten": [
+      "12:00",
+      "18:00"
     ],
+    "vor_spiel_min": 120,
+    "nach_spiel_min": 10,
+    "spieldauer_min": 60,
+    "aktiv_tage": 14,
     "timeout": 30,
     "user_agent": "Mozilla/5.0 (lehrkram.de trainerwerk)"
   }

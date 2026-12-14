@@ -59,7 +59,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
         <li><code>urls</code>: Adressen der Seiten. Platzhalter <code>{basis}</code> (Link bis <code>/wa/</code>), <code>{championship}</code>, <code>{group}</code>, <code>{verband}</code>, <code>{location}</code>.</li>
         <li><code>tabelle.team_link</code>: Teil des Links in der Team-Zelle (<code>teamPortrait</code>). <code>felder</code>: Spalte relativ zur Team-Zelle (Rang = −1).</li>
         <li><code>spielplan</code>: Muster für Datum/Zeit/Ergebnis, <code>halle_link</code> erkennt die Hallen-Zelle, <code>felder</code> zählen ab der Hallen-Zelle.</li>
-        <li><code>halle</code>: Überschrift und Muster für Hallenname und Adresse. <code>abruf</code>: alle wie viele Minuten, wie lange nach letzter Nutzung, Nachtruhe.</li>
+        <li><code>halle</code>: Überschrift und Muster für Hallenname und Adresse. <code>abruf</code>: feste Uhrzeiten (<code>zeiten</code>), Minuten vor und nach eigenen Spielen (<code>vor_spiel_min</code>, <code>nach_spiel_min</code>, Spielende = Anpfiff + <code>spieldauer_min</code>), wie lange nach letzter Nutzung (<code>aktiv_tage</code>).</li>
       </ul>
     </details>
     <textarea id="regel" spellcheck="false"></textarea>
@@ -75,7 +75,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 
   <section class="card">
     <h2>3. Staffeln der Nutzer</h2>
-    <p class="muted">Alle Staffeln, die Trainer eingetragen haben. Fehler hier heißt meist: nuLiga hat etwas geändert → Regel anpassen.</p>
+    <p class="muted">Alle Staffeln, die Trainer eingetragen haben, mit ihren Teams. Abgerufen wird nur für diese: täglich zu den Zeiten der Regel und rund um Spiele der Teams. Fehler hier heißt meist: nuLiga hat etwas geändert → Regel anpassen.</p>
     <div class="row" style="margin-top:0"><button class="ib" id="neuLaden">Liste neu laden</button><button class="ib" id="alleNeu">Alle neu abrufen</button></div>
     <div id="staffeln" style="margin-top:8px"></div>
   </section>
@@ -150,7 +150,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     try {
       const l = await NuLiga.rpc('tw_nuliga_uebersicht');
       $('staffeln').innerHTML = l.length ? `<table class="st"><tr><th>Staffel</th><th>Stand</th><th>Inhalt</th><th>Zuletzt genutzt</th><th></th></tr>${l.map((s) => `
-        <tr><td><code>${esc(decodeURIComponent((s.championship || '').replace(/\+/g, ' ')))} · ${esc(s.gruppe)}</code>${s.fehler ? `<br><span class="fehler">${esc(s.fehler)}</span>` : ''}</td>
+        <tr><td><code>${esc(decodeURIComponent((s.championship || '').replace(/\+/g, ' ')))} · ${esc(s.gruppe)}</code><br><span class="muted">${esc((s.teams || []).join(', ') || 'kein Team')}</span>${s.fehler ? `<br><span class="fehler">${esc(s.fehler)}</span>` : ''}</td>
         <td>${zeit(s.stand)}<br><span class="muted">Versuch ${zeit(s.abgerufen)}</span></td><td>${s.tabelle} Teams · ${s.spiele} Spiele</td><td>${zeit(s.angefragt)}</td>
         <td><button class="ib" data-test="${esc(s.link)}">testen</button> <button class="ib" data-neu="${esc(s.id)}">neu abrufen</button></td></tr>`).join('')}</table>`
         : '<p class="muted">Noch keine Staffel eingetragen.</p>';
