@@ -7,7 +7,10 @@
 <link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
 <title>Wurfmessung · trainerwerk</title>
 <style>
-:root{--red:#d0152b;--red2:#ff3347;--silver:#c9ced6;--panel:#16181dee;--line:#2b2f37;--muted:#8b919b;--ok:#3ecf7a;--gold:#ffd166}
+:root{--red:var(--lk-haupt,#d0152b);--red2:color-mix(in srgb,var(--lk-haupt,#d0152b) 75%,#fff);--silver:#c9ced6;--panel:#16181dee;--line:#2b2f37;--muted:#8b919b;--ok:#3ecf7a;--gold:#ffd166;--sheet:var(--lk-flaeche,#16181d);--sheettext:var(--lk-text,#fff);--sheetline:var(--lk-linie,#2b2f37);--sheetfeld:color-mix(in srgb,var(--lk-text,#fff) 8%,var(--lk-flaeche,#16181d))}
+/* Über dem Kamerabild bleibt die Anzeige dunkel (lesbar auf jedem Bild); Fenster, Listen und Startseite folgen hell/dunkel */
+.sheetIn,#pop{--muted:var(--lk-text-leise,#8b919b);--silver:color-mix(in srgb,var(--lk-text,#fff) 78%,var(--lk-flaeche,#16181d));--line:var(--lk-linie,#2b2f37);--gold:var(--goldt,#ffd166)}
+:root[data-lk-modus="hell"]{--goldt:#9a6400}
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 input{-webkit-user-select:text;user-select:text}
 #vid{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
@@ -46,15 +49,15 @@ input{-webkit-user-select:text;user-select:text}
 #hs .empty{opacity:.6;padding:10px 0}
 .sheet{position:fixed;inset:0;background:#000a;z-index:8;display:none;align-items:center;justify-content:center}
 .sheet.open{display:flex}
-.sheetIn{background:#16181d;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:18px;padding:18px;width:min(760px,94vw);max-height:86vh;overflow:auto;box-sizing:border-box}
+.sheetIn{background:var(--sheet);color:var(--sheettext);border:1px solid var(--sheetline);border-top:4px solid var(--red);border-radius:18px;padding:18px;width:min(760px,94vw);max-height:86vh;overflow:auto;box-sizing:border-box}
 .sheetIn h3{margin:0 0 10px;font-size:22px}
 .sub{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{font:inherit;font-size:18px;background:#1f2228;color:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center}
+.chip{font:inherit;font-size:18px;background:var(--sheetfeld);color:var(--sheettext);border:1px solid var(--sheetline);border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center}
 .chip .nr{background:var(--red);border-radius:7px;min-width:26px;padding:1px 5px;text-align:center;font-weight:700;font-size:15px}
 .chip.on{border-color:var(--red2);box-shadow:0 0 0 2px var(--red2)}
 .srow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.srow input{flex:1;min-width:160px;font-size:18px;padding:10px;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
+.srow input{flex:1;min-width:160px;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--sheetline);background:var(--sheetfeld);color:var(--sheettext)}
 .cb{width:28px!important;height:28px}
 #sketch .sheetIn{width:min(900px,96vw)}
 #sketch svg{width:100%;height:auto;background:#0d0e11;border-radius:12px}
@@ -66,12 +69,12 @@ input{-webkit-user-select:text;user-select:text}
 #panel h2{margin:0 0 12px;font-size:22px}
 #panel h4{margin:18px 0 4px;color:var(--red2);font-size:14px;text-transform:uppercase;letter-spacing:1px}
 #panel label{display:flex;justify-content:space-between;align-items:center;margin:9px 0;gap:10px}
-#panel input,#panel select{font-size:18px;width:110px;padding:6px;border-radius:8px;border:1px solid #555;background:#222;color:#fff}
+#panel input,#panel select{font-size:18px;width:110px;padding:6px;border-radius:8px;border:1px solid var(--sheetline);background:var(--sheetfeld);color:var(--sheettext)}
 #panel .full{display:block;width:100%;margin:8px 0;text-align:center}
 #panel .hint{font-size:14px;opacity:.65;margin:6px 0 12px;line-height:1.4}
-#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0d0e11;z-index:6;text-align:center;padding:20px}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--lk-hintergrund,#0d0e11);color:var(--lk-text,#fff);z-index:6;text-align:center;padding:20px}
 #start img{height:90px;border-radius:50%}
-#start .go{font-size:28px;padding:18px 40px;border-radius:16px;border:0;background:var(--red);color:#fff;font-weight:700}
+#start .go{font-size:28px;padding:18px 40px;border-radius:16px;border:0;background:var(--red);color:var(--lk-auf-haupt,#fff);font-weight:700}
 #err{color:#f88;max-width:600px}
 #fbar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:8px;justify-content:center;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d);overflow-x:auto}
 .fb{display:flex;flex:none;border:1px solid #fff4;border-radius:12px;background:#000a;overflow:hidden}
@@ -80,7 +83,7 @@ input{-webkit-user-select:text;user-select:text}
 .fb.on{background:var(--red);border-color:var(--red2)}.fb.on .o{display:block;border-color:#fff6}
 .fb.on button{font-weight:700}
 #editBar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:none;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#000d}
-#pop{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;background:#16181d;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:16px;padding:14px 16px;min-width:300px;max-width:94vw;display:none}
+#pop{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;background:var(--sheet);color:var(--sheettext);border:1px solid var(--sheetline);border-top:4px solid var(--red);border-radius:16px;padding:14px 16px;min-width:300px;max-width:94vw;display:none}
 #pop h4{margin:0 0 8px;font-size:18px}
 #pop .pr{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
 #pop .pr>span{min-width:110px;opacity:.8}
@@ -115,7 +118,7 @@ input{-webkit-user-select:text;user-select:text}
 .rpBar input[type=range]{flex:1;height:34px}
 #rpTime{font-variant-numeric:tabular-nums;min-width:120px;text-align:right;opacity:.8}
 .cs label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-size:18px}
-.cs input[type=number],.cs input[type=text]{font-size:18px;width:170px;padding:8px;border-radius:8px;border:1px solid #555;background:#222;color:#fff}
+.cs input[type=number],.cs input[type=text]{font-size:18px;width:170px;padding:8px;border-radius:8px;border:1px solid var(--sheetline);background:var(--sheetfeld);color:var(--sheettext)}
 </style>
 </head>
 <body>
@@ -256,6 +259,7 @@ input{-webkit-user-select:text;user-select:text}
   <div style="font-size:32px;font-weight:700">Wurfgeschwindigkeit messen</div>
   <div style="opacity:.7;max-width:560px">iPad quer aufstellen, Rückkamera zu den Stangen, mittig zwischen den Stangen. Werfer steht außerhalb des Bereichs zwischen den Stangen.</div>
   <button class="go" id="startBtn">Kamera starten</button>
+  <span data-lk-schalter></span>
   <button class="btn" id="startSketch">📐 So wird aufgebaut</button>
   <span id="hilfe"></span>
   <div id="err"></div>
@@ -263,10 +267,10 @@ input{-webkit-user-select:text;user-select:text}
   <div style="font-size:12px;opacity:.7;margin-top:8px"><a href="/impressum/" style="color:inherit">Impressum</a> · <a href="/datenschutz/" style="color:inherit">Datenschutz</a></div>
 </div>
 
-<script src="/lib/lehrkram.js"></script>
+<script src="/lib/lehrkram.js?v=2"></script>
 <script src="../shared/beispiel.js?v=1"></script>
 <script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/verein.js?v=20261214b"></script>
 <script src="../shared/anleitung.js?v=20261214"></script>
 <script>
 (function(){

@@ -8,16 +8,17 @@
 <link rel="apple-touch-icon" data-verein-logo href="shared/vorlagen/standard-logo.svg">
 <title>trainerwerk</title>
 <style>
-:root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e2e2e2;--bg:#f6f6f7;--pink:#fde6e7;--ok:#1f9d55;--warn:#d97706}
+input,select,textarea{color:inherit}
+:root{--red:var(--lk-haupt,#c8102e);--ink:var(--lk-text,#1a1a1a);--muted:var(--lk-text-leise,#6b6b6b);--line:var(--lk-linie,#e2e2e2);--bg:var(--lk-hintergrund,#f6f6f7);--pink:color-mix(in srgb,var(--lk-haupt,#c8102e) 13%,var(--lk-flaeche,#fff));--ok:#1f9d55;--warn:#d97706}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 a{color:inherit}
-header{background:#fff;border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px}
+header{background:var(--lk-flaeche,#fff);border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px}
 header img{height:48px;width:48px;object-fit:cover;border-radius:50%}
 header h1{flex:1;margin:0;font-size:18px;line-height:1.15}
 header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
-.ib{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
-.ib.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.ib{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ib.pri{background:var(--red);border-color:var(--red);color:var(--lk-auf-haupt,#fff);font-weight:700}
 main{max-width:1440px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
 body:not(.auth) main,body:not(.auth) #acc{visibility:hidden}
 .col{display:contents}
@@ -31,14 +32,14 @@ body:not(.auth) main,body:not(.auth) #acc{visibility:hidden}
   main{grid-template-columns:1.05fr 1fr .95fr}
   .cL{grid-column:1;grid-row:1}.cM{grid-column:2;grid-row:1}.cR{grid-column:3;grid-row:1}
 }
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.card{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--red);display:flex;justify-content:space-between;align-items:center}
 .card h2 a{font-size:12px;text-transform:none;letter-spacing:0;color:var(--muted);text-decoration:none}
 .muted{color:var(--muted);font-size:13px}
 /* Hinweise */
 .notes{display:flex;flex-direction:column;gap:8px}
-.note{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#f3f4f6;text-decoration:none}
-.note.red{background:var(--pink)}.note.ok{background:#e8f6ee}
+.note{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--lk-text,#1a1a1a) 6%,var(--lk-flaeche,#fff));text-decoration:none}
+.note.red{background:var(--pink)}.note.ok{background:color-mix(in srgb,#1f9d55 16%,var(--lk-flaeche,#fff))}
 .note .ic{font-size:20px;width:26px;text-align:center}
 .note b{display:block}
 /* Spiele */
@@ -63,7 +64,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:14px}
 /* ToDo */
 .todo-add{display:flex;gap:6px;margin-bottom:8px}
 .todo-add input{flex:1;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;min-width:0}
-.todo-add button{background:var(--red);color:#fff;border:0;border-radius:10px;padding:0 16px;font-size:20px;font-weight:700}
+.todo-add button{background:var(--red);color:var(--lk-auf-haupt,#fff);border:0;border-radius:10px;padding:0 16px;font-size:20px;font-weight:700}
 .todo{list-style:none;margin:0;padding:0}
 .todo li{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}
 .todo li:last-child{border-bottom:0}
@@ -74,7 +75,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:14px}
 /* Kacheln */
 .tiles{display:grid;grid-template-columns:1fr;gap:8px}
 @media(max-width:759px){.tiles{grid-template-columns:1fr 1fr}}
-.tile{position:relative;display:grid;grid-template-columns:34px 1fr;gap:0 12px;align-items:center;background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:10px 12px;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.tile{position:relative;display:grid;grid-template-columns:34px 1fr;gap:0 12px;align-items:center;background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:10px 12px;text-decoration:none;transition:transform .15s,box-shadow .15s}
 .tile:active,.tile:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(200,16,46,.14)}
 .tile svg{width:30px;height:30px;color:var(--red);grid-row:1/span 2}
 .tile b{font-size:16px}
@@ -102,7 +103,7 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
 <header>
   <img data-verein-logo src="shared/vorlagen/standard-logo.svg" alt="">
   <h1>trainerwerk<small data-verein="zeile"></small></h1>
-  <span class="knoepfe"><span id="hilfe"></span><a class="ib" href="assistent/" title="Einrichtung Schritt für Schritt mit Erklärungen">🧭 Assistent</a><a class="ib" href="einrichtung/" title="Verein, Logo, Module einrichten">⚙︎ Einrichtung</a><span id="acc"></span></span>
+  <span class="knoepfe"><span id="hilfe"></span><span data-lk-schalter></span><a class="ib" href="assistent/" title="Einrichtung Schritt für Schritt mit Erklärungen">🧭 Assistent</a><a class="ib" href="einrichtung/" title="Verein, Logo, Module einrichten">⚙︎ Einrichtung</a><span id="acc"></span></span>
 </header>
 <main>
   <div class="col cL">
@@ -167,10 +168,10 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
 </form></dialog>
 <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
 <script src="shared/kalender.js?v=20261213"></script>
-<script src="/lib/lehrkram.js"></script>
+<script src="/lib/lehrkram.js?v=2"></script>
 <script src="shared/beispiel.js?v=1"></script>
 <script src="shared/speicher.js?v=20261214c"></script>
-<script src="shared/verein.js?v=20261214"></script>
+<script src="shared/verein.js?v=20261214b"></script>
 <script src="shared/nuliga.js?v=1"></script>
 <script src="shared/anleitung.js?v=20261214"></script>
 <script>

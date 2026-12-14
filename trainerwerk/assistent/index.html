@@ -6,30 +6,31 @@
 <title>Einrichtungsassistent · trainerwerk</title>
 <link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
 <style>
-:root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e2e2e2;--bg:#f6f6f7}
+input,select,textarea{color:inherit}
+:root{--red:var(--lk-haupt,#c8102e);--ink:var(--lk-text,#1a1a1a);--muted:var(--lk-text-leise,#6b6b6b);--line:var(--lk-linie,#e2e2e2);--bg:var(--lk-hintergrund,#f6f6f7)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
-header{background:#fff;border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px}
+header{background:var(--lk-flaeche,#fff);border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px}
 header img{height:44px;width:44px;object-fit:contain;border-radius:50%;background:#fff}
 header h1{flex:1;margin:0;font-size:18px;line-height:1.15}
 header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
-.ib{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
-.ib.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.ib{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
+.ib.pri{background:var(--red);border-color:var(--red);color:var(--lk-auf-haupt,#fff);font-weight:700}
 .ib:disabled{opacity:.5}
 main{max-width:720px;margin:0 auto;padding:14px 14px 90px}
 .schritte{display:flex;gap:6px;margin:4px 0 12px}
-.schritte span{flex:1;height:6px;border-radius:3px;background:#ddd}
+.schritte span{flex:1;height:6px;border-radius:3px;background:var(--line)}
 .schritte span.an{background:var(--red)}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .card h2{margin:0 0 4px;font-size:19px}
 .nr{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 p{margin:6px 0 10px}
 .muted{color:var(--muted);font-size:13px}
-.tipp{background:#f3f6ff;border:1px solid #d9e2ff;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0}
+.tipp{background:color-mix(in srgb,#3b6fd8 10%,var(--lk-flaeche,#fff));border:1px solid color-mix(in srgb,#3b6fd8 30%,var(--lk-flaeche,#fff));border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);margin:10px 0}
 label.f b{color:var(--ink);font-size:14px}
-label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid #ccc;border-radius:10px;background:#fff;width:100%}
+label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--lk-flaeche,#fff);width:100%}
 input[type=color]{height:44px;padding:3px;max-width:140px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
@@ -46,8 +47,22 @@ input[type=color]{height:44px;padding:3px;max-width:140px}
 .mod .d{color:var(--muted);font-size:13px}
 .mod .bsp{display:flex;gap:8px;align-items:center;margin:8px 0 0 32px;font-size:13px;color:#5b3a00}
 .mod .bsp input{width:18px;height:18px;accent-color:#b07800}
+.vkarte{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.vkarte img,.lgo{width:56px;height:56px;object-fit:contain;border-radius:50%;background:#fff;border:1px solid var(--line)}
+.lgo{border-radius:10px;width:72px;height:72px;margin:4px 0}
+.wege{display:flex;flex-direction:column;gap:8px}
+.weg{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.weg input{width:20px;height:20px;accent-color:var(--red);margin-top:2px;flex:none}
+.weg small{display:block;color:var(--muted);font-size:13px}
+.wegfeld{margin:-2px 0 6px 32px}
+.farben{display:grid;grid-template-columns:repeat(4,1fr);gap:0 10px}
+@media(max-width:620px){.farben{grid-template-columns:1fr 1fr}}
+.vorschau{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.vv{border:1px solid;border-radius:10px;padding:8px 10px;font-size:13px}
+.vv b{display:block;margin-bottom:4px}
+.vv span{display:inline-block;padding:3px 9px;border-radius:7px;font-weight:700;font-size:12px;margin-top:4px}
 .leiste{position:fixed;left:0;right:0;bottom:0;background:rgba(246,246,247,.96);padding:10px 14px;display:flex;gap:8px;justify-content:space-between;border-top:1px solid var(--line)}
-code{background:#f0f0f2;border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
+code{background:color-mix(in srgb,var(--lk-text,#1a1a1a) 7%,var(--lk-flaeche,#fff));border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1a1a1a;color:#fff;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}footer.fuss a{color:var(--muted)}
@@ -57,7 +72,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
 <header>
   <img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt="">
   <h1>Einrichtungsassistent<small data-verein="zeile"></small></h1>
-  <a class="ib" href="../">Schließen</a>
+<span data-lk-schalter></span>  <a class="ib" href="../">Schließen</a>
 </header>
 <main>
   <div class="schritte" id="schritte"></div>
@@ -80,12 +95,44 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
   <section class="card" data-s="1" hidden>
     <div class="nr">Schritt 1 von 5</div>
     <h2>Verein &amp; Mannschaft</h2>
-    <p class="muted">Diese Angaben stehen im Kopf aller Module, auf Berichten und im Link für Spieler und Eltern.</p>
-    <label class="f"><b>Vorlage</b>Füllt alles für einen bekannten Verein aus. Ohne Vorlage startest du neutral.
-      <select id="vorlage"><option value="">– keine (neutral) –</option><option value="mtv">MTV Schwarmstedt</option></select></label>
+    <p class="muted">Vereinsname, Farben und Logo stehen im Kopf aller Module, auf Berichten und im Link für Spieler und Eltern.</p>
+
+    <!-- mit Verein aus dem Konto -->
+    <div id="vMit" hidden>
+      <div class="vkarte"><img id="vLogo" alt=""><div><b id="vName"></b><div class="muted" id="vRolle"></div></div></div>
+      <p class="muted">Name, Farben und Logos kommen aus deinem Konto (<a href="/konto/#verein">Konto › Mein Verein</a>) und gelten in allen Tools.</p>
+    </div>
+
+    <!-- angemeldet, noch kein Verein: drei Wege -->
+    <div id="vWahl" hidden>
+      <div class="wege">
+        <label class="weg"><input type="radio" name="vweg" value="code"><span><b>Layout-Code eingeben</b><small>Euer Verein ist schon angelegt? Der Code übernimmt nur Name, Farben und Logos – keine Daten.</small></span></label>
+        <div class="wegfeld" data-weg="code" hidden>
+          <label class="f"><b>Layout-Code</b><input id="vCode" autocomplete="off" autocapitalize="characters" maxlength="14" placeholder="10 Zeichen"></label>
+          <button class="ib pri" type="button" id="vBeitreten">Beitreten</button> <span class="muted" id="vCodeStatus"></span>
+        </div>
+        <label class="weg"><input type="radio" name="vweg" value="neu"><span><b>Neuen Verein anlegen</b><small>Du wirst Vertreter: Farben und Logos stellst du im nächsten Schritt ein und gibst den Layout-Code an andere Trainer weiter.</small></span></label>
+        <div class="wegfeld" data-weg="neu" hidden>
+          <div class="grid">
+            <label class="f"><b>Vereinsname</b><input id="vNeuName" maxlength="80" placeholder="z. B. TSV Musterdorf"></label>
+            <label class="f"><b>Kurzname</b><input id="vNeuKurz" maxlength="20" placeholder="z. B. TSV"></label>
+          </div>
+          <button class="ib pri" type="button" id="vAnlegen">Verein anlegen</button> <span class="muted" id="vNeuStatus"></span>
+        </div>
+        <label class="weg"><input type="radio" name="vweg" value="lokal"><span><b>Ohne Verein weiter</b><small>Name, Farbe und Logo stellst du nur hier im trainerwerk ein. Einem Verein kannst du später beitreten.</small></span></label>
+      </div>
+    </div>
+
+    <!-- ohne Verein (lokal) -->
+    <div id="vLokal" hidden>
+      <label class="f" id="vorlageZeile" hidden><b>Vorlage</b>Füllt alles für deinen Verein aus.
+        <select id="vorlage"><option value="">– keine (neutral) –</option><option value="mtv">MTV Schwarmstedt</option></select></label>
+      <div class="grid">
+        <label class="f"><b>Vereinsname</b>Voller Name, z. B. „TSV Musterdorf“<input id="name" maxlength="60"></label>
+        <label class="f"><b>Kurzname</b>Für knappe Stellen, z. B. „TSV“<input id="kurz" maxlength="20"></label>
+      </div>
+    </div>
     <div class="grid">
-      <label class="f"><b>Vereinsname</b>Voller Name, z. B. „TSV Musterdorf“<input id="name" maxlength="60"></label>
-      <label class="f"><b>Kurzname</b>Für knappe Stellen, z. B. „TSV“<input id="kurz" maxlength="20"></label>
       <label class="f"><b>Mannschaft (kurz)</b>z. B. „mJD“ oder „wJC“<input id="mannschaft" maxlength="30"></label>
       <label class="f"><b>Mannschaft (lang)</b>z. B. „männliche D-Jugend“<input id="mannschaftLang" maxlength="40"></label>
     </div>
@@ -94,17 +141,35 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
   <!-- 2 Farbe & Logo -->
   <section class="card" data-s="2" hidden>
     <div class="nr">Schritt 2 von 5</div>
-    <h2>Farbe &amp; Logo</h2>
-    <p class="muted">Die Vereinsfarbe färbt Kopfzeilen und Knöpfe. Das Logo erscheint im Kopf und als App-Symbol.</p>
-    <div class="logo">
-      <img id="logoBild" alt="Logo">
-      <div class="row">
-        <label class="ib">Logo wählen …<input id="logoDatei" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
-        <button class="ib" id="logoWeg" type="button">Standard-Logo</button>
+    <h2>Farben &amp; Logo</h2>
+    <div id="fInfo" hidden><p>Farben und Logos legt der Vertreter eures Vereins im Konto fest. Hier musst du nichts tun.</p><div class="vorschau" id="fVorschauInfo"></div></div>
+    <div id="fVerein" hidden>
+      <p class="muted">Gilt für alle Tools eures Vereins. Die dunkle Variante wird automatisch berechnet und ist immer gut lesbar.</p>
+      <div class="farben">
+        <label class="f"><b>Hauptfarbe</b><input type="color" id="fHaupt"></label>
+        <label class="f"><b>Akzent</b><input type="color" id="fAkzent"></label>
+        <label class="f"><b>Text</b><input type="color" id="fText"></label>
+        <label class="f"><b>Hintergrund</b><input type="color" id="fHg"></label>
       </div>
-      <label class="f"><b>Vereinsfarbe</b><input id="farbe" type="color"></label>
+      <div class="vorschau" id="fVorschau"></div>
+      <div class="grid">
+        <div><b>Offizielles Logo</b><p class="muted">Formulare und PDF.</p><img class="lgo" id="lOff" alt=""><br><label class="ib">Bild wählen …<input type="file" data-vlogo="offiziell" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+        <div><b>Layout-Logo</b><p class="muted">Kopfzeilen der Tools.</p><img class="lgo" id="lLay" alt=""><br><label class="ib">Bild wählen …<input type="file" data-vlogo="layout" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+      </div>
+      <p class="muted">PNG, JPEG oder WebP, wird auf höchstens 512 Pixel verkleinert. Gespeichert wird beim Weiter.</p>
     </div>
-    <p class="muted">Das Bild wird auf höchstens 256 Pixel verkleinert und in deinen Einstellungen gespeichert.</p>
+    <div id="fLokal" hidden>
+      <p class="muted">Die Farbe färbt Kopfzeilen und Knöpfe. Das Logo erscheint im Kopf und als App-Symbol.</p>
+      <div class="logo">
+        <img id="logoBild" alt="Logo">
+        <div class="row">
+          <label class="ib">Logo wählen …<input id="logoDatei" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+          <button class="ib" id="logoWeg" type="button">Standard-Logo</button>
+        </div>
+        <label class="f"><b>Vereinsfarbe</b><input id="farbe" type="color"></label>
+      </div>
+      <p class="muted">PNG, JPEG oder WebP. Das Bild wird auf höchstens 256 Pixel verkleinert und in deinen Einstellungen gespeichert.</p>
+    </div>
   </section>
 
   <!-- 3 nuLiga -->
@@ -141,10 +206,10 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
 <div class="leiste" id="leiste" hidden><button class="ib" id="zurueck" type="button">← Zurück</button><button class="ib pri" id="weiter" type="button">Weiter →</button></div>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js"></script>
+<script src="/lib/lehrkram.js?v=2"></script>
 <script src="../shared/beispiel.js?v=1"></script>
 <script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/verein.js?v=20261214b"></script>
 <script src="../shared/nuliga.js?v=1"></script>
 <script>
 (function () {
@@ -154,7 +219,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
   const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'nuligaLink', 'nuligaTeam'];
   const LETZTER = 5;
   const MIT_BEISPIEL = ['kader', 'wurf', 'technik', 'todo'];
-  let c, s = 0, leer = {}, bsp = {};
+  let c, s = 0, leer = {}, bsp = {}, weg = '', vf = null, vLogos = {};
   try { localStorage.setItem('trainerwerk:geraet:assistent', 'gesehen'); } catch (e) {}
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200); }
 
@@ -165,6 +230,8 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     $('schritte').hidden = n === 0;
     $('leiste').hidden = n === 0;
     $('weiter').textContent = n === LETZTER ? 'Speichern und zum Cockpit' : n === 3 && !$('nuligaLink').value.trim() ? 'Überspringen →' : 'Weiter →';
+    if (n === 1) vereinZeigen();
+    if (n === 2) farbenZeigen();
     if (n === 4) module();
     if (n === LETZTER) zusammenfassen();
     window.scrollTo(0, 0);
@@ -198,12 +265,13 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     const url = URL.createObjectURL(f);
     try {
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error('Bitte ein PNG-, JPEG- oder WebP-Bild wählen.');
       const img = await new Promise((ok, fehl) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fehl; i.src = url; });
       const g = 256, w = img.naturalWidth || g, h = img.naturalHeight || g, k = Math.min(1, g / Math.max(w, h));
       const cv = document.createElement('canvas'); cv.width = Math.round(w * k) || g; cv.height = Math.round(h * k) || g;
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
       c.logo = cv.toDataURL('image/png'); $('logoBild').src = c.logo; Verein.vorschau(lesen());
-    } catch (x) { toast('Bild konnte nicht gelesen werden'); } finally { URL.revokeObjectURL(url); }
+    } catch (x) { toast(x && x.message ? x.message : 'Bild konnte nicht gelesen werden'); } finally { URL.revokeObjectURL(url); }
   };
 
   /* nuLiga prüfen (wie in der Einrichtung) */
@@ -282,7 +350,12 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     setTimeout(() => { location.href = '../'; }, 600);
   }
 
-  $('weiter').onclick = () => { if (s === LETZTER) fertig(); else zeigen(s + 1); };
+  $('weiter').onclick = async () => {
+    if (s === LETZTER) return fertig();
+    if (s === 1 && $('vWahl').hidden === false && weg !== 'lokal') { toast(weg ? 'Bitte erst beitreten bzw. anlegen – oder „Ohne Verein weiter“' : 'Bitte einen Weg wählen'); return; }
+    if (s === 2 && vf) { $('weiter').disabled = true; const ok = await vereinFarbenSpeichern(); $('weiter').disabled = false; if (!ok) return; }
+    zeigen(s + 1);
+  };
   $('zurueck').onclick = () => zeigen(Math.max(0, s - 1));
   $('los').onclick = () => zeigen(1);
   $('ausprobieren').onclick = async () => {
@@ -291,6 +364,104 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     toast(an.length ? 'Beispiel gestartet' : 'Alles hat schon eigene Daten – kein Beispiel nötig');
     setTimeout(() => { location.href = '../'; }, 600);
   };
+
+  /* ---------- Schritt 1: Verein aus dem Konto, Layout-Code, neuer Verein oder ohne Verein ---------- */
+  const K = () => Lehrkram.lehrkraft;
+  function vereinZeigen() {
+    const kv = Verein.kontoVerein(), an = Verein.angemeldet();
+    $('vMit').hidden = !kv;
+    $('vWahl').hidden = !!kv || !an;
+    $('vLokal').hidden = !!kv || (an && weg !== 'lokal');
+    $('vorlageZeile').hidden = !Verein.mtv();
+    if (Verein.mtv() && $('vorlageZeile').parentNode !== $('vMit')) $('vMit').appendChild($('vorlageZeile'));
+    if (kv) {
+      $('vName').textContent = kv.name + (kv.kurz ? ' (' + kv.kurz + ')' : '');
+      $('vRolle').textContent = kv.vertreter ? 'Du bist Vertreter: Farben und Logos stellst du im nächsten Schritt ein.' : 'Mitglied – Farben und Logos kommen vom Verein.';
+      $('vLogo').src = Lehrkram.layout.logo('layout');
+    }
+    document.querySelectorAll('.wegfeld').forEach((el) => { el.hidden = el.dataset.weg !== weg; });
+  }
+  document.querySelectorAll('[name=vweg]').forEach((r) => r.addEventListener('change', () => { weg = r.value; vereinZeigen(); }));
+  // Name, Farbe, Logo aus dem Konto übernehmen, Eingaben (Mannschaft, nuLiga, Module) behalten
+  function kontoFelder() { const r = Verein.roh(); lesen(); ['name', 'kurz', 'farbe', 'logo', 'vorlage'].forEach((k) => { c[k] = r[k]; }); felderZeigen(); }
+  async function vereinGesetzt(v, text) {
+    Lehrkram.vereinMerken(v);
+    await Verein.vereinNeu();
+    kontoFelder(); weg = ''; toast(text); vereinZeigen();
+  }
+  $('vBeitreten').onclick = async () => {
+    $('vBeitreten').disabled = true; $('vCodeStatus').textContent = '';
+    try { await vereinGesetzt(await K().rpc('verein_beitreten', { p_code: $('vCode').value }), 'Verein übernommen ✓'); }
+    catch (e) { $('vCodeStatus').textContent = e.message; }
+    $('vBeitreten').disabled = false;
+  };
+  $('vAnlegen').onclick = async () => {
+    const name = $('vNeuName').value.trim();
+    if (name.length < 2) { $('vNeuStatus').textContent = 'Bitte den Vereinsnamen eintragen.'; return; }
+    $('vAnlegen').disabled = true; $('vNeuStatus').textContent = '';
+    try { await vereinGesetzt(await K().rpc('verein_anlegen', { p_name: name, p_kurz: $('vNeuKurz').value.trim() || null }), 'Verein angelegt ✓'); }
+    catch (e) { $('vNeuStatus').textContent = e.message; }
+    $('vAnlegen').disabled = false;
+  };
+
+  /* ---------- Schritt 2: Farben und Logos (Vertreter: im Konto, sonst lokal) ---------- */
+  function vorschauZeichnen(ziel, farben) {
+    ziel.innerHTML = '';
+    for (const m of ['hell', 'dunkel']) {
+      const v = Lehrkram.layout.berechnen(farben, m), d = document.createElement('div');
+      d.className = 'vv'; d.style.cssText = `background:${v.flaeche};color:${v.text};border-color:${v.linie}`;
+      d.innerHTML = `<b>${m === 'hell' ? 'Hell' : 'Dunkel'}</b><span style="color:${v['text-leise']}">leiser Text</span><br>` +
+        `<span style="background:${v.haupt};color:${v['auf-haupt']}">Knopf</span> <span style="background:${v.akzent};color:${v.text}">Akzent</span>`;
+      ziel.appendChild(d);
+    }
+  }
+  const vFarben = () => ({ haupt: $('fHaupt').value, akzent: $('fAkzent').value, text: $('fText').value, hintergrund: $('fHg').value });
+  function farbenZeigen() {
+    const kv = Verein.kontoVerein();
+    vf = kv && kv.vertreter ? kv : null;
+    $('fInfo').hidden = !(kv && !kv.vertreter); $('fVerein').hidden = !vf; $('fLokal').hidden = !!kv;
+    if (kv && !kv.vertreter) vorschauZeichnen($('fVorschauInfo'), kv.farben);
+    if (vf) {
+      const f = Lehrkram.layout.farbenPruefen(vf.farben);
+      $('fHaupt').value = f.haupt; $('fAkzent').value = f.akzent; $('fText').value = f.text; $('fHg').value = f.hintergrund;
+      $('lOff').src = vLogos.offiziell || Lehrkram.layout.logo('offiziell'); $('lLay').src = vLogos.layout || Lehrkram.layout.logo('layout');
+      vorschauZeichnen($('fVorschau'), vFarben());
+    }
+  }
+  ['fHaupt', 'fAkzent', 'fText', 'fHg'].forEach((id) => $(id).addEventListener('input', () => vorschauZeichnen($('fVorschau'), vFarben())));
+  // Logo im Browser verkleinern (max. 512 px), PNG/WebP/JPEG-data-URL bis 300 KB – kein SVG
+  async function logoVorbereiten(datei, max) {
+    if (!/^image\/(png|jpeg|webp)$/.test(datei.type)) throw new Error('Bitte ein PNG-, JPEG- oder WebP-Bild wählen.');
+    const url = URL.createObjectURL(datei);
+    try {
+      const img = await new Promise((ok, nein) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => nein(new Error('Bild konnte nicht gelesen werden.')); i.src = url; });
+      for (const g of [max, Math.round(max * 0.75), Math.round(max / 2)]) {
+        const k = Math.min(1, g / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        for (const d of [cv.toDataURL('image/png'), cv.toDataURL('image/webp', 0.85)]) if (/^data:image\/(png|webp);base64,/.test(d) && d.length <= 300 * 1024) return d;
+        const cj = document.createElement('canvas'); cj.width = cv.width; cj.height = cv.height;
+        const cx = cj.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cj.width, cj.height); cx.drawImage(cv, 0, 0);
+        const d = cj.toDataURL('image/jpeg', 0.82); if (d.length <= 300 * 1024) return d;
+      }
+      throw new Error('Das Bild ist zu groß.');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  document.querySelectorAll('[data-vlogo]').forEach((inp) => inp.addEventListener('change', async () => {
+    const d = inp.files[0]; inp.value = ''; if (!d) return;
+    try { const art = inp.dataset.vlogo; vLogos[art] = await logoVorbereiten(d, 512); $(art === 'layout' ? 'lLay' : 'lOff').src = vLogos[art]; }
+    catch (e) { toast(e.message); }
+  }));
+  async function vereinFarbenSpeichern() {
+    try {
+      const v = await K().rpc('verein_bearbeiten', { p_farben: vFarben(),
+        p_logo_offiziell: vLogos.offiziell || null, p_logo_layout: vLogos.layout || null });
+      vLogos = {};
+      Lehrkram.vereinMerken(v); await Verein.vereinNeu(); kontoFelder();
+      return true;
+    } catch (e) { toast(e.message); return false; }
+  }
 
   Cloud.requireLogin(async (u) => {
     $('speicherOrt').innerHTML = u.lokal

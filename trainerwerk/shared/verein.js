@@ -8,20 +8,29 @@
      <span data-verein="kurz">     Kurzname             <span data-verein="mannschaft">
      <img data-verein-logo>        Logo                 <a data-verein-link="spiele"> Link aus den Einstellungen
      [data-modul="kader"]          wird ausgeblendet, wenn das Modul abgeschaltet ist
-     --red / --red2 (CSS)          Vereinsfarbe
+     Farben: Lehrkram.layout (--lk-haupt, --lk-text, … hell/dunkel); --red usw. der Seiten zeigen darauf
    ========================================================= */
 (function () {
   'use strict';
   const BASIS = new URL('../', document.currentScript.src).href;   // Ordner von trainerwerk
   const url = (p) => (!p ? '' : /^(data:|blob:|https?:|\/)/.test(p) ? p : BASIS + p);
 
-  /* Tools auf lehrkram.de mit fester Adresse – müssen nicht eingetragen werden.
-     Abrechnung ist das Übungsleiter-Formular des MTV und steht nur mit der MTV-Vorlage zur Verfügung. */
-  const FEST = {
-    anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '/handball/abrechnung/',
-    planung: '/handball/djugend/UI_Modul_Browser_STANDALONE.html', taktik: '/handball/djugend/Taktikboard.html'
-  };
-  const NUR_MTV = ['abrechnung'];
+  /* Verein aus dem lehrkram-Konto (sql/008, Lehrkram.verein()): liefert bei Mitgliedern Name, Kurzname,
+     Farben und Logo. Im Dokument "verein" bleiben dann nur Mannschaft, nuLiga, Module und Links.
+     Ohne Anmeldung bzw. ohne Verein bleibt alles wie bisher lokal. */
+  let kv = null;
+  const angemeldet = () => !!(window.Lehrkram && Lehrkram.angemeldet() && !(window.Cloud && Cloud.user && Cloud.user() && Cloud.user().lokal));
+  const istMtv = () => !!(kv && kv.kennung === 'mtv');
+  const KONTO_FELDER = ['name', 'kurz', 'farbe', 'logo'];
+
+  /* Tools auf lehrkram.de mit fester Adresse – müssen nicht eingetragen werden. */
+  const FEST = { planung: '/handball/djugend/UI_Modul_Browser_STANDALONE.html', taktik: '/handball/djugend/Taktikboard.html' };
+  /* Anwesenheit und Abrechnung brauchen ein Konto: MTV-Mitglieder bekommen die MTV-Versionen, alle anderen die
+     neutralen Versionen – solange es die noch nicht gibt (leer), bleibt die Kachel ausgeblendet. */
+  const MTV_ADR = { anwesenheit: '/handball/anwesenheit/trainer.html', abrechnung: '/handball/abrechnung/' };
+  const NEUTRAL_ADR = { anwesenheit: '', abrechnung: '' };
+  const KONTO_MODULE = Object.keys(MTV_ADR);
+  const adresse = (m) => FEST[m] || (KONTO_MODULE.includes(m) ? (!angemeldet() ? '' : istMtv() ? MTV_ADR[m] : NEUTRAL_ADR[m]) : '');
   const LINK_MODULE = ['advent'];       // erscheinen nur, wenn unter „Erweitert“ eine Adresse steht
   const MODULE_INFO = {
     kader: 'Spieler (nur Alias oder Nummer), Aufstellungen, Wechselplan, Bewertungen und Spielberichte.',
@@ -30,8 +39,8 @@
     heimtraining: 'Übungskarten für zu Hause – per Link an Spieler und Eltern, ohne Konto.',
     planung: 'Trainingseinheiten aus dem Modul-Browser zusammenstellen.',
     taktik: 'Taktikboard für Spielzüge, Aufstellungen und Laufwege.',
-    anwesenheit: 'Wer kommt zum Training? Zu- und Absagen, im Cockpit erscheint das nächste Training.',
-    abrechnung: 'Übungsleiter-Abrechnung des MTV Schwarmstedt (nur mit MTV-Vorlage).',
+    anwesenheit: 'Wer kommt zum Training? Zu- und Absagen, im Cockpit erscheint das nächste Training (braucht ein Konto).',
+    abrechnung: 'Übungsleiter-Abrechnung (braucht ein Konto; MTV-Mitglieder: MTV-Formular).',
     advent: 'Adventskalender für die Mannschaft (Adresse unter „Erweitert“).',
     todo: 'Merkliste „Fürs Training“ im Cockpit.'
   };
@@ -58,18 +67,48 @@
     }
   };
 
-  const mtv = (c) => (c && c.vorlage) === 'mtv';
-  const verfuegbar = (m, c) => !(NUR_MTV.includes(m) && !mtv(c));
+  const verfuegbar = (m) => !KONTO_MODULE.includes(m) || !!adresse(m);
   function zusammen(a, b) {
     const r = Object.assign({}, a, b || {});
     r.module = Object.assign({}, a.module, (b && b.module) || {});
-    Object.keys(FEST).forEach((k) => { r[k] = verfuegbar(k, r) ? FEST[k] : ''; });
+    Object.keys(FEST).concat(KONTO_MODULE).forEach((k) => { r[k] = adresse(k); });
     return r;
+  }
+  // Konto-Verein darüberlegen; MTV-Vorlage nur für MTV-Mitglieder (sonst neutral)
+  function mitKonto(c) {
+    const r = Object.assign({}, c, { module: Object.assign({}, c.module) });
+    if (r.vorlage === 'mtv' && !istMtv()) {
+      r.vorlage = '';
+      if (!kv) ['name', 'kurz', 'farbe', 'logo'].forEach((k) => { r[k] = STANDARD[k]; });
+    }
+    if (kv) {
+      const f = window.Lehrkram ? Lehrkram.layout.farbenPruefen(kv.farben) : { haupt: r.farbe };
+      r.name = kv.name; r.kurz = kv.kurz || kv.name; r.farbe = f.haupt;
+      r.logo = window.Lehrkram ? Lehrkram.layout.logo('layout') : r.logo;
+    }
+    r.ausKonto = !!kv;
+    Object.keys(FEST).concat(KONTO_MODULE).forEach((k) => { r[k] = adresse(k); });
+    return r;
+  }
+  // Werkzeug-Kennung für Lehrkram.layout (Dunkelmodus je Modul): trainerwerk bzw. trainerwerk-kader …
+  const TOOL = (() => {
+    const m = /\/trainerwerk\/([a-z]+)\//.exec(location.pathname);
+    return 'trainerwerk' + (m ? '-' + m[1] : '');
+  })();
+  let layoutAn = false;
+  function layoutAnwenden() {
+    if (!window.Lehrkram || !Lehrkram.layout) return;
+    const ersatz = kv ? null : { haupt: cfg.farbe, akzent: '#ffffff', text: '#1a1a1a', hintergrund: '#f6f6f7' };
+    if (!layoutAn) { layoutAn = true; Lehrkram.layout.anwenden(TOOL, { ersatz }); }
+    else Lehrkram.layout.ersatz(ersatz);
+    // Umschalter hell/dunkel/auto je Modul: <span data-lk-schalter></span> im Kopf
+    document.querySelectorAll('[data-lk-schalter]:empty').forEach((el) => Lehrkram.layout.modusSchalter(el, TOOL));
   }
   function vorhanden() {   // lokale Kopie des Dokuments "verein" (sofort verfügbar, ohne Netz)
     try { const d = JSON.parse(localStorage.getItem('trainerwerk:dok:verein')); return d && d.data; } catch (e) { return null; }
   }
-  let cfg = zusammen(STANDARD, vorhanden());
+  if (window.Lehrkram && Lehrkram.layout && angemeldet()) kv = Lehrkram.layout.verein();   // Gerätekopie, ohne Netz
+  let cfg = mitKonto(zusammen(STANDARD, vorhanden()));
 
   function heller(hex, anteil) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
@@ -80,10 +119,8 @@
 
   function anwenden(root) {
     root = root || document;
-    const c = cfg, de = document.documentElement;
-    de.style.setProperty('--red', c.farbe);
-    de.style.setProperty('--red2', heller(c.farbe, 0.2));
-    de.style.setProperty('--verein', c.farbe);
+    const c = cfg;
+    layoutAnwenden();
     const texte = { name: c.name, kurz: c.kurz, mannschaft: c.mannschaft, mannschaftLang: c.mannschaftLang || c.mannschaft, zeile: zeile(c) };
     root.querySelectorAll('[data-verein]').forEach((el) => { const k = el.dataset.verein; if (k in texte) el.textContent = texte[k]; });
     root.querySelectorAll('img[data-verein-logo]').forEach((el) => { el.src = url(c.logo); el.alt = c.name; });
@@ -99,13 +136,18 @@
 
   function modulAn(m, c) {
     c = c || cfg;
-    if (c.module[m] === false || !verfuegbar(m, c)) return false;
+    if (c.module[m] === false || !verfuegbar(m)) return false;
     if (LINK_MODULE.includes(m)) return !!c[m];
     return true;
   }
 
   window.Verein = {
-    FEST, MODULE_INFO, verfuegbar: (m, c) => verfuegbar(m, c || cfg), modulAn,
+    FEST, MODULE_INFO, verfuegbar: (m) => verfuegbar(m), modulAn, TOOL,
+    kontoVerein: () => kv,                    // Verein aus dem Konto oder null
+    mtv: istMtv,                              // MTV-Mitglied? (nur dann MTV-Vorlage und MTV-Versionen)
+    angemeldet,
+    // Konto-Verein neu holen (z. B. nach Beitritt im Assistenten)
+    async vereinNeu() { kv = angemeldet() && window.Lehrkram ? await Lehrkram.verein().catch(() => kv) : null; cfg = mitKonto(cfg); anwenden(); return kv; },
     MODULE, STANDARD, VORLAGEN, url, zeile: () => zeile(cfg),
     get: () => Object.assign({}, cfg, { logo: url(cfg.logo), logoRoh: cfg.logo }),
     roh: () => JSON.parse(JSON.stringify(cfg)),
@@ -114,17 +156,25 @@
       if (!window.Cloud) return cfg;
       const d = await Cloud.load('verein', null);
       // Neue Felder einer Vorlage (z. B. Anwesenheit) auch für schon gespeicherte Einrichtungen übernehmen
-      const basis = d && d.vorlage && VORLAGEN[d.vorlage] ? zusammen(STANDARD, VORLAGEN[d.vorlage]) : STANDARD;
-      cfg = zusammen(basis, d); anwenden(); return cfg;
+      if (angemeldet() && window.Lehrkram) { try { kv = await Lehrkram.verein(); } catch (e) { /* Gerätekopie bleibt */ } } else kv = null;
+      const basis = d && d.vorlage === 'mtv' && istMtv() ? zusammen(STANDARD, VORLAGEN.mtv) : STANDARD;
+      cfg = mitKonto(zusammen(basis, d)); anwenden(); return cfg;
     },
     speichern(neu) {
-      cfg = zusammen(STANDARD, neu);
-      if (window.Cloud) Cloud.save('verein', cfg);
+      cfg = mitKonto(zusammen(STANDARD, neu));
+      if (window.Cloud) {
+        const dok = Object.assign({}, cfg);
+        delete dok.ausKonto;
+        Object.keys(FEST).concat(KONTO_MODULE).forEach((k) => { delete dok[k]; });   // Adressen ergeben sich immer neu
+        if (kv) KONTO_FELDER.forEach((k) => { delete dok[k]; });                     // kommen aus dem Konto
+        Cloud.save('verein', dok);
+      }
       anwenden(); return cfg;
     },
-    vorlage(id) { return zusammen(STANDARD, VORLAGEN[id]); },
+    vorlage(id) { return mitKonto(zusammen(STANDARD, id === 'mtv' && istMtv() ? VORLAGEN.mtv : null)); },
+    vorlagen: () => (istMtv() ? ['mtv'] : []),
     /* nur anzeigen, nicht speichern (z. B. Heimtraining-Link für Spieler: ?verein=…&team=…&farbe=…) */
-    vorschau(neu) { cfg = zusammen(cfg, neu); anwenden(); return cfg; },
+    vorschau(neu) { cfg = mitKonto(zusammen(cfg, neu)); anwenden(); return cfg; },
     /* Link für Spieler und Eltern, der Vereinsname, Mannschaft und Farbe mitbringt */
     spielerLink(pfad) {
       const u = new URL(BASIS + pfad);

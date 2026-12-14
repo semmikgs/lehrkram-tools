@@ -6,24 +6,25 @@
 <title>Einrichtung · trainerwerk</title>
 <link rel="apple-touch-icon" data-verein-logo href="../shared/vorlagen/standard-logo.svg">
 <style>
-:root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e2e2e2;--bg:#f6f6f7}
+input,select,textarea{color:inherit}
+:root{--red:var(--lk-haupt,#c8102e);--ink:var(--lk-text,#1a1a1a);--muted:var(--lk-text-leise,#6b6b6b);--line:var(--lk-linie,#e2e2e2);--bg:var(--lk-hintergrund,#f6f6f7)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
-header{background:#fff;border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header{background:var(--lk-flaeche,#fff);border-bottom:3px solid var(--red);padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header img{height:48px;width:48px;object-fit:contain;border-radius:50%;background:#fff}
 header h1{flex:1;margin:0;font-size:18px;line-height:1.15}
 header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
-.ib{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
-.ib.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.ib{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
+.ib.pri{background:var(--red);border-color:var(--red);color:var(--lk-auf-haupt,#fff);font-weight:700}
 main{max-width:860px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card{background:var(--lk-flaeche,#fff);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .card h2{margin:0 0 4px;font-size:16px}
 .card p.muted,.muted{color:var(--muted);font-size:13px;margin:0 0 10px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
-label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid #ccc;border-radius:10px;background:#fff;width:100%}
+label.f input,select{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--lk-flaeche,#fff);width:100%}
 input[type=color]{height:44px;padding:3px}
 .logo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo img{width:88px;height:88px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff}
@@ -35,7 +36,7 @@ input[type=color]{height:44px;padding:3px}
 .mod .bsp .ib{font-size:12px;padding:5px 9px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .leiste{position:sticky;bottom:0;background:rgba(246,246,247,.95);padding:10px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
-code{background:#f0f0f2;border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
+code{background:color-mix(in srgb,var(--lk-text,#1a1a1a) 7%,var(--lk-flaeche,#fff));border-radius:6px;padding:1px 5px;font-size:13px;word-break:break-all}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1a1a1a;color:#fff;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 24px}footer.fuss a{color:var(--muted)}
@@ -46,11 +47,11 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   <a href="../" title="Zum Cockpit"><img data-verein-logo src="../shared/vorlagen/standard-logo.svg" alt=""></a>
   <h1>Einrichtung<small data-verein="zeile"></small></h1>
   <span id="hilfe"></span>
-  <a class="ib" href="../assistent/" title="Schritt für Schritt mit Erklärungen">🧭 Assistent</a>
+<span data-lk-schalter></span>  <a class="ib" href="../assistent/" title="Schritt für Schritt mit Erklärungen">🧭 Assistent</a>
   <a class="ib" href="../">← Cockpit</a>
 </header>
 <main>
-  <section class="card">
+  <section class="card" id="vorlageKarte" hidden>
     <h2>Vorlage</h2>
     <p class="muted">Füllt alle Felder für einen bekannten Verein aus. Danach kannst du alles anpassen.</p>
     <div class="row">
@@ -62,6 +63,8 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   <section class="card">
     <h2>Verein &amp; Mannschaft</h2>
     <p class="muted">Erscheint im Kopf aller Module, auf Berichten und im Spieler-Link.</p>
+    <p class="muted" id="kontoVereinHinweis" hidden>Vereinsname, Farben und Logo kommen aus deinem Konto: <a href="/konto/#verein">Konto › Mein Verein</a>. Hier stellst du nur die Mannschaft ein.</p>
+    <p class="muted" id="ohneVereinHinweis" hidden>Ihr nutzt lehrkram.de mit mehreren Trainern? Unter <a href="/konto/#verein">Konto › Mein Verein</a> (oder im 🧭 Assistenten) legt ihr einen Verein an und habt überall dasselbe Aussehen.</p>
     <div class="grid">
       <label class="f">Vereinsname<input id="name" maxlength="60" placeholder="z. B. MTV Schwarmstedt"></label>
       <label class="f">Kurzname<input id="kurz" maxlength="20" placeholder="z. B. MTV"></label>
@@ -70,12 +73,12 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="logoKarte">
     <h2>Logo &amp; Farbe</h2>
     <div class="logo">
       <img id="logoBild" alt="Logo">
       <div class="row">
-        <label class="ib">Logo wählen …<input id="logoDatei" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
+        <label class="ib">Logo wählen …<input id="logoDatei" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
         <button class="ib" id="logoWeg" type="button">Standard-Logo</button>
       </div>
       <label class="f" style="min-width:160px">Vereinsfarbe<input id="farbe" type="color"></label>
@@ -138,10 +141,10 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js"></script>
+<script src="/lib/lehrkram.js?v=2"></script>
 <script src="../shared/beispiel.js?v=1"></script>
 <script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214"></script>
+<script src="../shared/verein.js?v=20261214b"></script>
 <script src="../shared/nuliga.js?v=1"></script>
 <script src="../shared/anleitung.js?v=20261214"></script>
 <script>
@@ -207,6 +210,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   $('logoWeg').onclick = () => { c.logo = Verein.STANDARD.logo; $('logoBild').src = Verein.url(c.logo); Verein.vorschau(lesen()); };
   $('logoDatei').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('Bitte ein PNG-, JPEG- oder WebP-Bild wählen'); return; }
     try { c.logo = await verkleinern(f); $('logoBild').src = c.logo; Verein.vorschau(lesen()); }
     catch (x) { toast('Bild konnte nicht gelesen werden'); }
   };
@@ -284,6 +288,12 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   Cloud.requireLogin(async (u) => {
     $('speicherInfo').textContent = u.lokal ? 'Gespeichert wird nur auf diesem Gerät.' : 'Gespeichert wird in deinem Konto (' + u.email + ').';
     await Verein.laden(); c = Verein.roh();
+    const kv = Verein.kontoVerein();
+    $('vorlageKarte').hidden = !Verein.mtv();          // MTV-Vorlage nur für MTV-Mitglieder
+    $('logoKarte').hidden = !!kv;
+    $('kontoVereinHinweis').hidden = !kv;
+    $('ohneVereinHinweis').hidden = !!kv || !Verein.angemeldet();
+    ['name', 'kurz'].forEach((k) => { $(k).disabled = !!kv; });
     for (const k of MIT_BEISPIEL) leer[k] = Cloud.beispiel.an(k) ? true : await Cloud.beispiel.leer(k);
     zeigen();
   }, { title: 'Einrichtung', back: '../' });
