@@ -106,18 +106,10 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     <!-- angemeldet, noch kein Verein: drei Wege -->
     <div id="vWahl" hidden>
       <div class="wege">
-        <label class="weg"><input type="radio" name="vweg" value="code"><span><b>Layout-Code eingeben</b><small>Euer Verein ist schon angelegt? Der Code übernimmt nur Name, Farben und Logos – keine Daten.</small></span></label>
-        <div class="wegfeld" data-weg="code" hidden>
-          <label class="f"><b>Layout-Code</b><input id="vCode" autocomplete="off" autocapitalize="characters" maxlength="14" placeholder="10 Zeichen"></label>
-          <button class="ib pri" type="button" id="vBeitreten">Beitreten</button> <span class="muted" id="vCodeStatus"></span>
-        </div>
-        <label class="weg"><input type="radio" name="vweg" value="neu"><span><b>Neuen Verein anlegen</b><small>Du wirst Vertreter: Farben und Logos stellst du im nächsten Schritt ein und gibst den Layout-Code an andere Trainer weiter.</small></span></label>
-        <div class="wegfeld" data-weg="neu" hidden>
-          <div class="grid">
-            <label class="f"><b>Vereinsname</b><input id="vNeuName" maxlength="80" placeholder="z. B. TSV Musterdorf"></label>
-            <label class="f"><b>Kurzname</b><input id="vNeuKurz" maxlength="20" placeholder="z. B. TSV"></label>
-          </div>
-          <button class="ib pri" type="button" id="vAnlegen">Verein anlegen</button> <span class="muted" id="vNeuStatus"></span>
+        <label class="weg"><input type="radio" name="vweg" value="konto"><span><b>Verein im Konto einrichten</b><small>Layout-Code eingeben oder neuen Verein anlegen – beides an einer Stelle: Konto › Mein Verein. Danach geht es hier weiter.</small></span></label>
+        <div class="wegfeld" data-weg="konto" hidden>
+          <a class="ib pri" href="/konto/#verein" target="_blank" rel="noopener">Konto › Mein Verein öffnen ↗</a>
+          <button class="ib" type="button" id="vUebernehmen">Fertig – Verein übernehmen</button> <span class="muted" id="vKontoStatus"></span>
         </div>
         <label class="weg"><input type="radio" name="vweg" value="lokal"><span><b>Ohne Verein weiter</b><small>Name, Farbe und Logo stellst du nur hier im trainerwerk ein. Einem Verein kannst du später beitreten.</small></span></label>
       </div>
@@ -142,22 +134,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
   <section class="card" data-s="2" hidden>
     <div class="nr">Schritt 2 von 5</div>
     <h2>Farben &amp; Logo</h2>
-    <div id="fInfo" hidden><p>Farben und Logos legt der Vertreter eures Vereins im Konto fest. Hier musst du nichts tun.</p><div class="vorschau" id="fVorschauInfo"></div></div>
-    <div id="fVerein" hidden>
-      <p class="muted">Gilt für alle Tools eures Vereins. Die dunkle Variante wird automatisch berechnet und ist immer gut lesbar.</p>
-      <div class="farben">
-        <label class="f"><b>Hauptfarbe</b><input type="color" id="fHaupt"></label>
-        <label class="f"><b>Akzent</b><input type="color" id="fAkzent"></label>
-        <label class="f"><b>Text</b><input type="color" id="fText"></label>
-        <label class="f"><b>Hintergrund</b><input type="color" id="fHg"></label>
-      </div>
-      <div class="vorschau" id="fVorschau"></div>
-      <div class="grid">
-        <div><b>Offizielles Logo</b><p class="muted">Formulare und PDF.</p><img class="lgo" id="lOff" alt=""><br><label class="ib">Bild wählen …<input type="file" data-vlogo="offiziell" accept="image/png,image/jpeg,image/webp" hidden></label></div>
-        <div><b>Layout-Logo</b><p class="muted">Kopfzeilen der Tools.</p><img class="lgo" id="lLay" alt=""><br><label class="ib">Bild wählen …<input type="file" data-vlogo="layout" accept="image/png,image/jpeg,image/webp" hidden></label></div>
-      </div>
-      <p class="muted">PNG, JPEG oder WebP, wird auf höchstens 512 Pixel verkleinert. Gespeichert wird beim Weiter.</p>
-    </div>
+    <div id="fInfo" hidden><p id="fInfoText"></p><div class="vorschau" id="fVorschauInfo"></div></div>
     <div id="fLokal" hidden>
       <p class="muted">Die Farbe färbt Kopfzeilen und Knöpfe. Das Logo erscheint im Kopf und als App-Symbol.</p>
       <div class="logo">
@@ -219,7 +196,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
   const FELDER = ['name', 'kurz', 'mannschaft', 'mannschaftLang', 'nuligaLink', 'nuligaTeam'];
   const LETZTER = 5;
   const MIT_BEISPIEL = ['kader', 'wurf', 'technik', 'todo'];
-  let c, s = 0, leer = {}, bsp = {}, weg = '', vf = null, vLogos = {};
+  let c, s = 0, leer = {}, bsp = {}, weg = '';
   try { localStorage.setItem('trainerwerk:geraet:assistent', 'gesehen'); } catch (e) {}
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200); }
 
@@ -352,8 +329,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
 
   $('weiter').onclick = async () => {
     if (s === LETZTER) return fertig();
-    if (s === 1 && $('vWahl').hidden === false && weg !== 'lokal') { toast(weg ? 'Bitte erst beitreten bzw. anlegen – oder „Ohne Verein weiter“' : 'Bitte einen Weg wählen'); return; }
-    if (s === 2 && vf) { $('weiter').disabled = true; const ok = await vereinFarbenSpeichern(); $('weiter').disabled = false; if (!ok) return; }
+    if (s === 1 && $('vWahl').hidden === false && weg !== 'lokal') { toast(weg ? 'Bitte erst im Konto einrichten und „Fertig – Verein übernehmen“ – oder „Ohne Verein weiter“' : 'Bitte einen Weg wählen'); return; }
     zeigen(s + 1);
   };
   $('zurueck').onclick = () => zeigen(Math.max(0, s - 1));
@@ -365,8 +341,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     setTimeout(() => { location.href = '../'; }, 600);
   };
 
-  /* ---------- Schritt 1: Verein aus dem Konto, Layout-Code, neuer Verein oder ohne Verein ---------- */
-  const K = () => Lehrkram.lehrkraft;
+  /* ---------- Schritt 1: Verein aus dem Konto (eingerichtet unter /konto/#verein) oder ohne Verein ---------- */
   function vereinZeigen() {
     const kv = Verein.kontoVerein(), an = Verein.angemeldet();
     $('vMit').hidden = !kv;
@@ -376,7 +351,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     if (Verein.mtv() && $('vorlageZeile').parentNode !== $('vMit')) $('vMit').appendChild($('vorlageZeile'));
     if (kv) {
       $('vName').textContent = kv.name + (kv.kurz ? ' (' + kv.kurz + ')' : '');
-      $('vRolle').textContent = kv.vertreter ? 'Du bist Vertreter: Farben und Logos stellst du im nächsten Schritt ein.' : 'Mitglied – Farben und Logos kommen vom Verein.';
+      $('vRolle').textContent = kv.vertreter ? 'Du bist Vereins-Admin: Farben, Logos und Code verwaltest du unter Konto › Mein Verein.' : 'Mitglied – Farben und Logos kommen vom Verein.';
       $('vLogo').src = Lehrkram.layout.logo('layout');
     }
     document.querySelectorAll('.wegfeld').forEach((el) => { el.hidden = el.dataset.weg !== weg; });
@@ -389,22 +364,18 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     await Verein.vereinNeu();
     kontoFelder(); weg = ''; toast(text); vereinZeigen();
   }
-  $('vBeitreten').onclick = async () => {
-    $('vBeitreten').disabled = true; $('vCodeStatus').textContent = '';
-    try { await vereinGesetzt(await K().rpc('verein_beitreten', { p_code: $('vCode').value }), 'Verein übernommen ✓'); }
-    catch (e) { $('vCodeStatus').textContent = e.message; }
-    $('vBeitreten').disabled = false;
-  };
-  $('vAnlegen').onclick = async () => {
-    const name = $('vNeuName').value.trim();
-    if (name.length < 2) { $('vNeuStatus').textContent = 'Bitte den Vereinsnamen eintragen.'; return; }
-    $('vAnlegen').disabled = true; $('vNeuStatus').textContent = '';
-    try { await vereinGesetzt(await K().rpc('verein_anlegen', { p_name: name, p_kurz: $('vNeuKurz').value.trim() || null }), 'Verein angelegt ✓'); }
-    catch (e) { $('vNeuStatus').textContent = e.message; }
-    $('vAnlegen').disabled = false;
+  // Nach dem Einrichten im Konto (anderer Tab): Verein neu holen und übernehmen
+  $('vUebernehmen').onclick = async () => {
+    $('vUebernehmen').disabled = true; $('vKontoStatus').textContent = '';
+    try {
+      const v = await Verein.vereinNeu();
+      if (v) await vereinGesetzt(v, 'Verein übernommen ✓');
+      else $('vKontoStatus').textContent = 'Im Konto ist noch kein Verein eingetragen – dort Code eingeben oder Verein anlegen.';
+    } catch (e) { $('vKontoStatus').textContent = e.message; }
+    $('vUebernehmen').disabled = false;
   };
 
-  /* ---------- Schritt 2: Farben und Logos (Vertreter: im Konto, sonst lokal) ---------- */
+  /* ---------- Schritt 2: Farben und Logos (mit Verein: nur im Konto, sonst lokal) ---------- */
   function vorschauZeichnen(ziel, farben) {
     ziel.innerHTML = '';
     for (const m of ['hell', 'dunkel']) {
@@ -415,52 +386,14 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
       ziel.appendChild(d);
     }
   }
-  const vFarben = () => ({ haupt: $('fHaupt').value, akzent: $('fAkzent').value, text: $('fText').value, hintergrund: $('fHg').value });
   function farbenZeigen() {
     const kv = Verein.kontoVerein();
-    vf = kv && kv.vertreter ? kv : null;
-    $('fInfo').hidden = !(kv && !kv.vertreter); $('fVerein').hidden = !vf; $('fLokal').hidden = !!kv;
-    if (kv && !kv.vertreter) vorschauZeichnen($('fVorschauInfo'), kv.farben);
-    if (vf) {
-      const f = Lehrkram.layout.farbenPruefen(vf.farben);
-      $('fHaupt').value = f.haupt; $('fAkzent').value = f.akzent; $('fText').value = f.text; $('fHg').value = f.hintergrund;
-      $('lOff').src = vLogos.offiziell || Lehrkram.layout.logo('offiziell'); $('lLay').src = vLogos.layout || Lehrkram.layout.logo('layout');
-      vorschauZeichnen($('fVorschau'), vFarben());
-    }
-  }
-  ['fHaupt', 'fAkzent', 'fText', 'fHg'].forEach((id) => $(id).addEventListener('input', () => vorschauZeichnen($('fVorschau'), vFarben())));
-  // Logo im Browser verkleinern (max. 512 px), PNG/WebP/JPEG-data-URL bis 300 KB – kein SVG
-  async function logoVorbereiten(datei, max) {
-    if (!/^image\/(png|jpeg|webp)$/.test(datei.type)) throw new Error('Bitte ein PNG-, JPEG- oder WebP-Bild wählen.');
-    const url = URL.createObjectURL(datei);
-    try {
-      const img = await new Promise((ok, nein) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => nein(new Error('Bild konnte nicht gelesen werden.')); i.src = url; });
-      for (const g of [max, Math.round(max * 0.75), Math.round(max / 2)]) {
-        const k = Math.min(1, g / Math.max(img.naturalWidth, img.naturalHeight));
-        const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        for (const d of [cv.toDataURL('image/png'), cv.toDataURL('image/webp', 0.85)]) if (/^data:image\/(png|webp);base64,/.test(d) && d.length <= 300 * 1024) return d;
-        const cj = document.createElement('canvas'); cj.width = cv.width; cj.height = cv.height;
-        const cx = cj.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cj.width, cj.height); cx.drawImage(cv, 0, 0);
-        const d = cj.toDataURL('image/jpeg', 0.82); if (d.length <= 300 * 1024) return d;
-      }
-      throw new Error('Das Bild ist zu groß.');
-    } finally { URL.revokeObjectURL(url); }
-  }
-  document.querySelectorAll('[data-vlogo]').forEach((inp) => inp.addEventListener('change', async () => {
-    const d = inp.files[0]; inp.value = ''; if (!d) return;
-    try { const art = inp.dataset.vlogo; vLogos[art] = await logoVorbereiten(d, 512); $(art === 'layout' ? 'lLay' : 'lOff').src = vLogos[art]; }
-    catch (e) { toast(e.message); }
-  }));
-  async function vereinFarbenSpeichern() {
-    try {
-      const v = await K().rpc('verein_bearbeiten', { p_farben: vFarben(),
-        p_logo_offiziell: vLogos.offiziell || null, p_logo_layout: vLogos.layout || null });
-      vLogos = {};
-      Lehrkram.vereinMerken(v); await Verein.vereinNeu(); kontoFelder();
-      return true;
-    } catch (e) { toast(e.message); return false; }
+    $('fInfo').hidden = !kv; $('fLokal').hidden = !!kv;
+    if (!kv) return;
+    $('fInfoText').innerHTML = kv.vertreter
+      ? 'Farben und Logos eures Vereins stellst du als <b>Vereins-Admin</b> unter <a href="/konto/#verein" target="_blank" rel="noopener">Konto › Mein Verein</a> ein. Sie gelten in allen Tools. Hier musst du nichts tun.'
+      : 'Farben und Logos legt der Vereins-Admin eures Vereins im Konto fest. Hier musst du nichts tun.';
+    vorschauZeichnen($('fVorschauInfo'), kv.farben);
   }
 
   Cloud.requireLogin(async (u) => {
