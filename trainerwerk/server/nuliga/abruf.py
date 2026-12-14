@@ -18,6 +18,7 @@ Braucht:  python3-requests, python3-bs4, python3-psycopg2 (nur für den Datenban
 """
 import argparse
 import datetime
+import ipaddress
 import json
 import os
 import re
@@ -40,6 +41,22 @@ def text(el):
 # Zeichen, die urlparse und requests unterschiedlich lesen könnten (oder die in Links nichts verloren haben)
 VERBOTEN = re.compile(r"[@\\\s\x00-\x1f\x7f]")
 HOSTZEICHEN = re.compile(r"^[a-z0-9.-]+$")
+# Fest eingebaute Grundmenge: Die Regel darf die erlaubten Hosts nur einschränken, nie erweitern.
+ERLAUBT = ("liga.nu",)
+
+
+def host_erlaubt(host, regel):
+    """Host muss zu ERLAUBT gehören und – falls die Regel eine Liste hat – auch dazu. IP-Adressen nie."""
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return False
+    except ValueError:
+        pass
+    passt = lambda h, liste: any(h == x or h.endswith("." + x) for x in liste)
+    if not passt(host, ERLAUBT):
+        return False
+    eigene = [x for x in (regel.get("hosts") or []) if isinstance(x, str) and passt(x.lower(), ERLAUBT)]
+    return passt(host, eigene) if eigene else True
 
 
 def url_pruefen(url, host):
@@ -54,6 +71,8 @@ def url_pruefen(url, host):
         raise LeseFehler("Unzulässige Adresse (Port).")
     if u.scheme != "https" or (u.hostname or "").lower() != host or u.username or u.password or port not in (None, 443):
         raise LeseFehler(f"Unzulässige Adresse: nur https://{host}/… ist erlaubt.")
+    if not host_erlaubt(host, {}):
+        raise LeseFehler("Unzulässige Adresse: nur nuLiga-Server.")
     return url
 
 
@@ -72,7 +91,7 @@ def link_zerlegen(link, regel):
         port = -1
     if u.username or u.password or port not in (None, 443) or not HOSTZEICHEN.match(host):
         raise LeseFehler("Unzulässiger Link (Benutzer, Port oder Hostname).")
-    if not any(host == h or host.endswith("." + h) for h in regel.get("hosts", ["liga.nu"])):
+    if not host_erlaubt(host, regel):
         raise LeseFehler(f"Das ist kein nuLiga-Link ({host}).")
     i = u.path.find("/wa/")
     champ = re.search(r"[?&]championship=([^&#]+)", link)

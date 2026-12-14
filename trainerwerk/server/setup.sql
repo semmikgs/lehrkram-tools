@@ -112,7 +112,12 @@ begin
   m := regexp_match(l, '^https://([A-Za-z0-9.-]+)(:443)?(/[^?#]*)?([?#].*)?$');
   if m is null then raise exception 'Unzulässiger Link (Hostname oder Port).' using errcode = '22023'; end if;
   h := lower(m[1]);
-  if not exists (select 1 from jsonb_array_elements_text(hosts) x where h = x or h like '%.' || x) then
+  -- keine IP-Adressen; Grundmenge liga.nu fest, die Regel darf nur einschränken
+  if h ~ '^[0-9.]+$' then raise exception 'Bitte den Namen des nuLiga-Servers verwenden, keine IP-Adresse.' using errcode = '22023'; end if;
+  if not (h = 'liga.nu' or h like '%.liga.nu')
+     or (exists (select 1 from jsonb_array_elements_text(hosts) x where x = 'liga.nu' or x like '%.liga.nu')
+         and not exists (select 1 from jsonb_array_elements_text(hosts) x
+                         where (x = 'liga.nu' or x like '%.liga.nu') and (h = x or h like '%.' || x))) then
     raise exception 'Das ist kein nuLiga-Link (%).', h using errcode = '22023';
   end if;
   -- basis aus geprüften Teilen neu zusammensetzen (Schema + Host + Pfad bis /wa/)

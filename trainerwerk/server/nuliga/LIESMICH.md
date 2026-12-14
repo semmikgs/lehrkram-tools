@@ -19,6 +19,8 @@ Probe ohne Datenbank: `python3 abruf.py --link "<Link einer Staffel>" --team "MT
   Regel kann den Server also keine Adressen im Heimnetz abrufen lassen.
 - Links mit `@`, `\`, Leerzeichen oder Steuerzeichen werden abgelehnt (Python `link_zerlegen` und SQL `tw_nuliga_link`);
   `basis` wird aus Schema, geprüftem Host und Pfad neu zusammengesetzt.
+- Erlaubte Hosts: fest `liga.nu` und Unterdomains (`ERLAUBT` in `abruf.py`, gleich in `tw_nuliga_link`). `hosts` in der Regel kann
+  die Liste nur einschränken, nie erweitern. IP-Adressen als Host werden immer abgelehnt.
 
 ## Beispiel für andere Server (ohne Container)
 `TW_NULIGA_DB` als Umgebungsvariable (Rolle mit Rechten nur auf die nuLiga-Tabellen) und ein Timer, der jede Minute
