@@ -168,7 +168,8 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
 <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
 <script src="shared/kalender.js?v=20261213"></script>
 <script src="/lib/lehrkram.js"></script>
-<script src="shared/speicher.js?v=20261213c"></script>
+<script src="shared/beispiel.js?v=1"></script>
+<script src="shared/speicher.js?v=20261214"></script>
 <script src="shared/verein.js?v=20261213b"></script>
 <script src="shared/nuliga.js?v=1"></script>
 <script src="shared/anleitung.js?v=20261213"></script>
@@ -264,7 +265,8 @@ async function nuliga(){
       if(!r||!r.daten){$('#games').textContent=r&&r.fehler?'nuLiga gerade nicht lesbar – der Admin ist informiert.':'Spielplan wird gerade zum ersten Mal geholt …';$('#c-tab').hidden=true;renderNotes();return;}
       d=r.daten;if(r.fehler)hinweis=' · letzter Abruf fehlgeschlagen';
       aktualisierenZeigen(v.nuligaId,r);
-    }else d=await (await fetch(Verein.url(NULIGA),{cache:'no-cache'})).json();
+    }else if(NULIGA==='beispiel'&&window.TW_BEISPIEL){d=TW_BEISPIEL.spielplan();hinweis=' · Beispiel-Tabelle (nicht von nuLiga)';}
+    else d=await (await fetch(Verein.url(NULIGA),{cache:'no-cache'})).json();
     const games=d.spiele.filter(mtv).map(s=>({...s,iso:isoDe(s.datum)})).sort((a,b)=>(a.iso+a.zeit).localeCompare(b.iso+b.zeit));
     const past=games.filter(s=>s.erg),next=games.find(s=>!s.erg&&s.iso>=today),last=past[past.length-1];
     const hall=s=>d.hallen[s.location]||null;

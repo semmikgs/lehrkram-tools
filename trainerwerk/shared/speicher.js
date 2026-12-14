@@ -209,8 +209,71 @@
     return sp.speichern(art, id, data);
   }
 
+  /* ---------- Beispieldaten (shared/beispiel.js) ----------
+     Nur bei leerem Start: auf dem Gerät UND (falls angemeldet) im Konto liegt noch nichts.
+     Sie bleiben nur auf dem Gerät (trainerwerk:geraet:…), gehen nie ins Konto, legen keine Lerngruppe an.
+     Die erste eigene Änderung fragt: Beispiel löschen und mit eigenen Daten starten – oder weiter ausprobieren. */
+  const B_FLAG = P_GERAET + 'beispiel', B_DATEN = P_GERAET + 'beispiel-daten';
+  const B_DOKS = ['verein', 'kader', 'wurf', 'technik', 'todo'];
+  let beispielPruefung = null, beispielGefragt = false;
+  const beispielAn = () => !!window.TW_BEISPIEL && ls.get(B_FLAG) === 'an';
+  async function beispielPruefen() {
+    if (!window.TW_BEISPIEL) return false;
+    const f = ls.get(B_FLAG);
+    if (f === 'aus') return false;
+    if (Object.keys(localStorage).some((k) => k.startsWith(P_DOK))) { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); return false; }
+    if (angemeldet() && spx()) {
+      const r = await abgleich();
+      for (const a of B_DOKS.concat(['technik-wurf'])) {
+        if ((await sp.liste(a)).length) { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); return false; }
+      }
+      if (r === null && f !== 'an') return false;      // Konto gerade nicht erreichbar: lieber kein Beispiel zeigen
+    }
+    ls.set(B_FLAG, 'an');
+    return true;
+  }
+  function beispielBeenden() { ls.set(B_FLAG, 'aus'); ls.del(B_DATEN); }
+  // alles mit beispiel: true entfernen (Listen in jeder Tiefe); Verein: Kennzeichen und Beispiel-Tabelle weg
+  function ohneBeispiel(key, d) {
+    const weg = (x) => {
+      if (Array.isArray(x)) return x.filter((y) => !(y && typeof y === 'object' && y.beispiel === true)).map(weg);
+      if (x && typeof x === 'object') { const o = {}; for (const k in x) if (k !== 'beispiel') o[k] = weg(x[k]); return o; }
+      return x;
+    };
+    const r = weg(JSON.parse(JSON.stringify(d)));
+    if (key === 'verein' && r.spielplan === 'beispiel') r.spielplan = '';
+    if (key === 'technik' && r.e && String(r.e.sid || '').startsWith('bsp-')) r.e.sid = '';
+    if (key === 'kader' && String(r.cur || '').startsWith('bsp-')) delete r.cur;
+    return r;
+  }
+  function beispielHinweis() {
+    if (document.getElementById('tw-beispiel')) return;
+    const zeigen = () => {
+      if (document.getElementById('tw-beispiel') || !document.body) return;
+      const b = document.createElement('div');
+      b.id = 'tw-beispiel';
+      b.setAttribute('style', 'position:relative;z-index:50;background:#fff3c4;color:#5b3a00;border-bottom:2px solid #e0a800;padding:8px 12px;font:14px/1.35 -apple-system,system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap');
+      b.innerHTML = '<b>🧪 Beispieldaten</b><span style="flex:1;min-width:200px">Erfundener Verein „SV Musterstadt“ zum Ausprobieren. Davon wird nichts gespeichert oder hochgeladen.</span>' +
+        '<button type="button" style="font:inherit;font-weight:700;border:0;border-radius:8px;padding:6px 12px;background:#5b3a00;color:#fff;cursor:pointer">Beispiel löschen</button>';
+      b.querySelector('button').onclick = () => {
+        if (!confirm('Alle Beispieldaten löschen und mit einem leeren trainerwerk starten?')) return;
+        beispielBeenden(); location.reload();
+      };
+      document.body.insertBefore(b, document.body.firstChild);
+    };
+    if (document.body) zeigen(); else document.addEventListener('DOMContentLoaded', zeigen);
+  }
+
   /* Dokument laden: angemeldet aus dem Konto (sofort aus dem Gerät, abgeglichen im Hintergrund), sonst lokal */
   async function load(key, ersatz) {
+    if (B_DOKS.includes(key)) {
+      if (!beispielPruefung) beispielPruefung = beispielPruefen().catch(() => false);
+      if (await beispielPruefung && beispielAn()) {
+        beispielHinweis();
+        const st = ls.get(B_DATEN) || {};
+        return key in st ? st[key] : JSON.parse(JSON.stringify(window.TW_BEISPIEL[key]));
+      }
+    }
     const lokal = ls.get(P_DOK + key);
     if (!angemeldet() || !spx()) return lokal ? lokal.data : ersatz;
     try { const d = await kontoLaden(key); return d == null ? ersatz : d; }
@@ -218,6 +281,27 @@
   }
   const timers = {}, letzte = {};
   function save(key, data) {
+    if (beispielAn() && B_DOKS.includes(key)) {
+      if (!beispielGefragt) {
+        beispielGefragt = true;
+        if (confirm('Du arbeitest gerade mit Beispieldaten (SV Musterstadt).\n\n' +
+                    'OK: Beispiel löschen und ab jetzt mit deinen eigenen Daten arbeiten. Deine Änderung wird gespeichert, alles Beispielhafte entfernt.\n\n' +
+                    'Abbrechen: weiter ausprobieren. Änderungen bleiben nur auf diesem Gerät und werden nicht gespeichert.')) {
+          const rein = ohneBeispiel(key, data);
+          beispielBeenden();
+          // erst wirklich speichern (im Konto ohne Verzögerung), dann neu laden – jetzt mit den eigenen Daten
+          const fertig = angemeldet() && spx() ? kontoSpeichern(key, rein).catch((e) => console.warn(e)) : Promise.resolve(speichernEcht(key, rein));
+          fertig.then(() => setTimeout(() => location.reload(), 300));
+          return;
+        }
+      }
+      const st = ls.get(B_DATEN) || {}; st[key] = data;
+      if (!ls.set(B_DATEN, st)) emit('voll');
+      emit('saved'); return;
+    }
+    speichernEcht(key, data);
+  }
+  function speichernEcht(key, data) {
     if (!angemeldet() || !spx()) {
       if (!ls.set(P_DOK + key, { data, ts: Date.now(), dirty: true })) emit('voll');
       emit('saved'); return;
@@ -351,6 +435,8 @@
   window.Cloud = {
     load, save, flush, logout, zurAnmeldung, requireLogin, user, lokal, speicher,
     on: (f) => listeners.add(f),
+    beispiel: () => beispielAn(),
+    beispielBeenden,
     aliasPruefen,
     angemeldet,
     configured: () => true
