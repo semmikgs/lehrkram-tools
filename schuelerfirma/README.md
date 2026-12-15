@@ -26,3 +26,7 @@ Adresse: `/schuelerfirma/` (Kasse) und `/schuelerfirma/verwaltung/` (Lehrkräfte
 ## Später geplant
 Einkauf mit Belegfoto, Kassenbuch mit Anfangsbestand und gezähltem Bargeld (Tagesabschluss), EÜR-Export für die Steuererklärung.
 Konzept: `server/KONZEPT.md`.
+
+## Demo (Option „Development“)
+`python3 server/demo/demo-bauen.py` baut `server/demo/kasse-demo.html`: die echte Kasse mit simuliertem Server
+(`demo-mock.js`, Beispielprodukte, Schalter „WLAN aus“). Zum Ausprobieren ohne lehrkram.de; wird nicht ausgeliefert.
