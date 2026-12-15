@@ -1,0 +1,9 @@
+{
+  "name": "Prüfwerk",
+  "adresse": "/pruefwerk/",
+  "welten": ["schule"],
+  "sql": ["server/setup.sql"],
+  "codes": true,
+  "sichtbarkeit": "nur-kgs",
+  "hinweis": "Neu: Online-Arbeiten (Theorie + Praxis in Scratchiope) – Tabellen pw_vorlage/_arbeit/_teilnahme, Funktionen pw_s_* (Schüler-Codes) und pw_l_* (nur KGS-Lehrkräfte, eigene Lerngruppen, Lösungen nur für Lehrkräfte); braucht kern.tool 'pruefwerk', siehe server/SERVER-AUFTRAG.md."
+}

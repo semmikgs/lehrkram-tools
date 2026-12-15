@@ -1,0 +1,17 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; background: #e9ecef; }
+.shell { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #2f5d8a; color: #fff; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+.shell b { font-size: 17px; }
+.schild { background: #e0a030; color: #1f2933; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+.shell label { margin-left: auto; }
+.shell select, .shell button { font: inherit; border: 0; border-radius: 8px; padding: 6px 10px; }
+.shell button { background: rgba(255,255,255,.2); color: #fff; cursor: pointer; font-weight: 600; }
+.shell button.aus { background: #b3261e; }
+.paare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; height: calc(100% - 48px); }
+.paare.nurRechts { grid-template-columns: 0 1fr; gap: 0; }
+.paare section { display: flex; flex-direction: column; min-width: 0; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
+.etikett { font-size: 12px; font-weight: 700; padding: 4px 10px; background: #f4f5f7; color: #6d747a; border-bottom: 1px solid #ddd; }
+.paare iframe { flex: 1; border: 0; width: 100%; }
+@media (max-width: 900px) { .paare { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+.tipp { font-size: 12px; opacity: .85; }
+@media (max-width: 1300px) { .tipp { display: none; } }

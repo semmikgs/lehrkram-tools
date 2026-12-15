@@ -28,3 +28,4 @@ Aufbau eines Tool-Ordners:
 | `ti34/` | `/ti34/` | schule (nicht gelistet) |
 | `wuerfelnetze/` | `/wuerfelnetze/` | schule |
 | `schaltzeichen/` | `/schaltzeichen/` | schule |
+| `pruefwerk/` | `/pruefwerk/` | schule (nur KGS, nicht gelistet) |

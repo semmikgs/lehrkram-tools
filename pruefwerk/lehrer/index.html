@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prüfwerk – Arbeiten</title>
+<link rel="stylesheet" href="../stil.css">
+<link rel="stylesheet" href="lehrer.css">
+</head>
+<body>
+<header id="kopf"></header>
+
+<main class="seite">
+  <!-- nicht angemeldet / keine Berechtigung -->
+  <section id="hinweis" class="karte" hidden></section>
+
+  <!-- Übersicht -->
+  <section id="uebersicht" hidden>
+    <div class="titelzeile">
+      <h1>Arbeiten</h1>
+      <div class="knoepfe">
+        <button class="knopf" id="vorlagenKnopf" type="button">Vorlagen</button>
+        <button class="knopf haupt" id="neuKnopf" type="button">+ Neue Arbeit</button>
+      </div>
+    </div>
+    <div id="arbeitenListe" class="liste"></div>
+    <p class="leise klein">Schülerinnen und Schüler melden sich auf <b id="adresse"></b> mit ihrem Code an. Codes für das Tool <b>Prüfwerk</b> erstellst und druckst du unter
+      <a href="/konto/#gruppen">Mein Konto › Gruppen</a>. In der Lerngruppe stehen nur Aliasnamen.</p>
+  </section>
+
+  <!-- Vorlagen -->
+  <section id="vorlagen" hidden>
+    <div class="titelzeile">
+      <h1>Vorlagen</h1>
+      <div class="knoepfe">
+        <button class="knopf" id="vorlagenZurueck" type="button">← Arbeiten</button>
+        <label class="knopf" for="vorlageDatei">Vorlage laden (.json)</label>
+        <input type="file" id="vorlageDatei" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div id="vorlagenListe" class="liste"></div>
+    <p class="leise klein">Eine Vorlage enthält Aufgaben, Startprogramme, Lösungen und Tests. Sie liegt nur in der Datenbank und ist nur für dich sichtbar (gemeinsame Vorlagen für alle KGS-Lehrkräfte richtet der Seiten-Admin ein). Vorlage-Dateien enthalten die Lösungen: bitte nicht öffentlich ablegen und nicht an Schüler weitergeben.</p>
+    <h2>Testgruppe</h2>
+    <p>Zum Ausprobieren legt Prüfwerk eine Lerngruppe <b>Prüfwerk-Test</b> mit vier Testschülern an. Die Codes erstellst du danach unter <a href="/konto/#gruppen">Mein Konto › Gruppen</a>.</p>
+    <button class="knopf" id="testgruppeKnopf" type="button">Testgruppe anlegen</button>
+    <span id="testgruppeMeldung" class="klein"></span>
+  </section>
+
+  <!-- Eine Arbeit -->
+  <section id="arbeit" hidden>
+    <div class="titelzeile">
+      <div>
+        <button class="knopf mini" id="zurueckKnopf" type="button">← Arbeiten</button>
+        <h1 id="aTitel" class="mitZurueck"></h1>
+        <div class="leise" id="aUnter"></div>
+      </div>
+      <div class="knoepfe">
+        <span id="aStatus" class="schild"></span>
+        <button class="knopf haupt" id="startKnopf" type="button">Arbeit starten</button>
+        <button class="knopf warn" id="endeKnopf" type="button">Arbeit beenden</button>
+        <button class="knopf" id="oeffnenKnopf" type="button">Wieder öffnen</button>
+      </div>
+    </div>
+    <nav class="reiter breit" role="tablist">
+      <button role="tab" data-reiter="live" aria-selected="true">Live</button>
+      <button role="tab" data-reiter="korrektur" aria-selected="false">Korrektur</button>
+      <button role="tab" data-reiter="noten" aria-selected="false">Noten &amp; Export</button>
+      <button role="tab" data-reiter="einstellungen" aria-selected="false">Einstellungen</button>
+    </nav>
+
+    <!-- Live -->
+    <section data-teil="live">
+      <div class="zahlen" id="liveZahlen"></div>
+      <div class="tabelle-rahmen"><table class="tabelle" id="liveTabelle">
+        <thead><tr><th>Alias</th><th>Gruppe</th><th>Stand</th><th>Theorie</th><th>Praxis</th><th>zuletzt</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="leise klein" id="liveHinweis">Aktualisiert sich alle 5 Sekunden. Abgegebene Arbeiten werden automatisch korrigiert, solange diese Seite offen ist.</p>
+    </section>
+
+    <!-- Korrektur -->
+    <section data-teil="korrektur" hidden>
+      <div class="werkzeug">
+        <button class="knopf haupt" id="korrigierenKnopf" type="button">Automatisch korrigieren</button>
+        <label class="klein"><input type="checkbox" id="alleNeu"> alle neu korrigieren</label>
+        <span id="korrekturStand" class="klein leise"></span>
+      </div>
+      <div class="korrektur">
+        <div class="tabelle-rahmen"><table class="tabelle klickbar" id="korrTabelle"><thead></thead><tbody></tbody></table></div>
+        <div id="detail" class="karte detail" hidden></div>
+      </div>
+    </section>
+
+    <!-- Noten & Export -->
+    <section data-teil="noten" hidden>
+      <div class="spalten">
+        <div class="karte">
+          <h2 class="ohneAbstand">Notenspiegel</h2>
+          <div id="spiegel"></div>
+          <div class="knopfreihe links">
+            <button class="knopf" id="csvKnopf" type="button">Notenliste als CSV</button>
+            <button class="knopf" id="spiegelPdfKnopf" type="button">Notenspiegel als PDF</button>
+            <button class="knopf haupt" id="allePdfKnopf" type="button">Alle Arbeiten als PDF</button>
+          </div>
+          <p class="leise klein">Die Listen enthalten nur die Aliasnamen. PDF je Person: in der Tabelle unten oder in der Korrektur.</p>
+        </div>
+        <div class="karte">
+          <h2 class="ohneAbstand">Notenschlüssel</h2>
+          <table class="tabelle schmal" id="schluesselTabelle"><thead><tr><th>Note</th><th>ab Prozent</th><th>ab Punkte</th></tr></thead><tbody></tbody></table>
+          <button class="knopf" id="schluesselSpeichern" type="button">Notenschlüssel speichern</button>
+          <span id="schluesselMeldung" class="klein"></span>
+        </div>
+      </div>
+      <div class="tabelle-rahmen"><table class="tabelle" id="notenTabelle"><thead></thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- Einstellungen -->
+    <section data-teil="einstellungen" hidden>
+      <div class="karte">
+        <label class="feld">Titel der Arbeit <input id="eTitel" maxlength="120"></label>
+        <h2>Höchstpunkte je Aufgabe</h2>
+        <p class="leise klein">Zum Gewichten: Die automatische Bewertung wird auf die neue Höchstpunktzahl umgerechnet.</p>
+        <div id="eMax" class="maxraster"></div>
+        <div class="knopfreihe links">
+          <button class="knopf haupt" id="eSpeichern" type="button">Speichern</button>
+          <span id="eMeldung" class="klein"></span>
+        </div>
+        <h2>Arbeit löschen</h2>
+        <p class="leise klein">Löscht die Arbeit mit allen Antworten, Programmen und Korrekturen. Die Lerngruppe bleibt erhalten.</p>
+        <button class="knopf warn" id="loeschenKnopf" type="button">Arbeit löschen</button>
+      </div>
+    </section>
+  </section>
+</main>
+
+<!-- Neue Arbeit -->
+<dialog id="neuDialog">
+  <h2>Neue Arbeit</h2>
+  <form id="neuForm" class="formular">
+    <label class="feld">Vorlage <select id="nVorlage" required></select></label>
+    <label class="feld">Lerngruppe <select id="nGruppe" required></select></label>
+    <label class="feld">Titel <input id="nTitel" maxlength="120" placeholder="z. B. Informatikarbeit 10a"></label>
+    <label class="feld">Gruppen A und B
+      <select id="nVerteilung"><option value="abwechselnd">abwechselnd nach Reihenfolge der Lerngruppe</option><option value="A">alle Gruppe A</option><option value="B">alle Gruppe B</option></select></label>
+    <p class="leise klein">Die Gruppe einzelner Personen kannst du in der Live-Ansicht ändern, solange sie noch nicht begonnen haben.</p>
+    <p id="nFehler" class="fehler"></p>
+    <div class="knopfreihe">
+      <button class="knopf" type="button" id="nAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit">Anlegen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Programm ansehen -->
+<dialog id="programmDialog" class="gross">
+  <div class="titelzeile">
+    <h2 id="progTitel" class="ohneAbstand"></h2>
+    <div class="knoepfe">
+      <button class="knopf" id="progLaden" type="button">Als Datei herunterladen</button>
+      <button class="knopf haupt" id="progZu" type="button">Schließen</button>
+    </div>
+  </div>
+  <p class="leise klein">Du kannst das Programm hier starten und ausprobieren. Änderungen werden nicht gespeichert.</p>
+  <iframe id="progEditor" title="Programm in Scratchiope" src="about:blank"></iframe>
+</dialog>
+
+<!-- Rückfrage -->
+<dialog id="frageDialog">
+  <h2 id="fTitel"></h2>
+  <div id="fText"></div>
+  <div class="knopfreihe">
+    <button class="knopf" id="fNein" type="button">Abbrechen</button>
+    <button class="knopf haupt" id="fJa" type="button">OK</button>
+  </div>
+</dialog>
+
+<iframe id="pruefer" src="pruefer.html" title="Auswertung" hidden></iframe>
+
+<p class="fuss"><a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
+<script src="/lib/lehrkram.js"></script>
+<script src="../lib/bewertung.js"></script>
+<script src="../lib/jspdf.umd.min.js"></script>
+<script src="pdf.js"></script>
+<script src="lehrer.js"></script>
+</body>
+</html>
