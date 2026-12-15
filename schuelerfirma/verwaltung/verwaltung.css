@@ -1,0 +1,35 @@
+body { min-height: 100%; }
+.seite { max-width: 1100px; margin: 0 auto; padding: 16px 16px 60px; }
+.karte.breit { max-width: 700px; margin: 30px auto; }
+label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 15px; }
+input, select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--lk-linie);
+  background: var(--lk-flaeche); color: var(--lk-text); }
+fieldset { border: 1px solid var(--lk-linie); border-radius: 12px; margin: 14px 0; }
+label.wahl { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 400; margin: 6px 0; }
+#neuForm { display: flex; flex-direction: column; gap: 10px; }
+.firmenkopf { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.firmenkopf h1 { margin: 8px 0; flex: 1; }
+.reiter { display: flex; gap: 6px; border-bottom: 2px solid var(--lk-linie); margin: 8px 0 16px; overflow-x: auto; }
+.reiter button { border: 0; background: none; padding: 10px 14px; font-weight: 700; cursor: pointer; color: var(--lk-text-leise);
+  border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
+.reiter button[aria-selected=true] { color: var(--lk-haupt); border-bottom-color: var(--lk-haupt); }
+.werkzeug { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.werkzeug .leise { font-size: 14px; flex: 1; min-width: 240px; }
+.reihe { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 10px 0; }
+.pliste { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 20px; }
+.ptile { display: flex; flex-direction: column; gap: 6px; }
+.ptile .kachel { width: 100%; }
+.ptile .pfeile { display: flex; gap: 6px; }
+.ptile .pfeile button { flex: 1; }
+.pform { display: grid; grid-template-columns: 160px 1fr; gap: 16px; }
+.pfelder { display: flex; flex-direction: column; gap: 10px; }
+.pvorschau .kachel { width: 160px; cursor: default; }
+.dialog-knoepfe .platz { flex: 1; }
+.kollegen { padding-left: 18px; }
+.kollegen li { margin: 6px 0; }
+.kollegen button { margin-left: 8px; }
+.zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.zahl { background: var(--lk-flaeche); border-radius: 12px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.zahl b { display: block; font-size: 26px; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 700px) { .pform, .zwei { grid-template-columns: 1fr; } }

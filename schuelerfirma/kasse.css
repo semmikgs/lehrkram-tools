@@ -1,0 +1,136 @@
+/* Schülerfirma – Kasse und Verwaltung. Farben nur über --lk-* (lehrkram.js). */
+:root {
+  --lk-haupt: #2f5d8a; --lk-akzent: #e0a030; --lk-text: #1f2933; --lk-hintergrund: #f4f5f7;
+  --lk-flaeche: #ffffff; --lk-linie: #dddfe0; --lk-auf-haupt: #ffffff; --lk-text-leise: #6d747a;
+  --warn: #b3261e; --ok: #2e7d32; --rand: 14px; --rund: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--lk-hintergrund); color: var(--lk-text);
+  -webkit-text-size-adjust: 100%; touch-action: manipulation;
+}
+a { color: var(--lk-haupt); }
+a.knopf { text-decoration: none; display: inline-block; }
+[hidden] { display: none !important; }
+.leise { color: var(--lk-text-leise); }
+.fehler { color: var(--warn); min-height: 1.2em; }
+button { font: inherit; color: inherit; touch-action: manipulation; }
+
+.knopf {
+  border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; font-weight: 600;
+  background: var(--lk-flaeche); color: var(--lk-text); box-shadow: inset 0 0 0 1px var(--lk-linie);
+  -webkit-user-select: none; user-select: none;
+}
+.knopf:active { transform: scale(.97); }
+.knopf:disabled { opacity: .45; cursor: default; transform: none; }
+.knopf.haupt { background: var(--lk-haupt); color: var(--lk-auf-haupt); box-shadow: none; }
+.knopf.grau { background: color-mix(in srgb, var(--lk-text) 8%, var(--lk-flaeche)); }
+.knopf.warn { background: var(--warn); color: #fff; box-shadow: none; }
+.knopf.gross { font-size: 22px; padding: 16px 20px; min-height: 64px; }
+.knopf.klein { font-size: 15px; padding: 8px 12px; }
+
+/* ---------- Anmeldung ---------- */
+.anmeldung { display: grid; place-items: center; min-height: calc(100vh - 70px); padding: var(--rand); }
+.karte { background: var(--lk-flaeche); border-radius: var(--rund); padding: 28px; max-width: 460px; width: 100%;
+  box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.karte h1 { margin-top: 0; }
+#codeForm { display: flex; flex-direction: column; gap: 12px; }
+#codeFeld { font-size: 32px; letter-spacing: 6px; text-align: center; padding: 14px; border-radius: 12px;
+  border: 2px solid var(--lk-linie); background: var(--lk-hintergrund); color: var(--lk-text); text-transform: uppercase; }
+
+/* ---------- Kasse ---------- */
+.kasse {
+  display: grid; grid-template-columns: 1fr 340px; gap: var(--rand); padding: var(--rand);
+  height: calc(100vh - 56px - 52px); height: calc(100dvh - 56px - 52px);
+  -webkit-user-select: none; user-select: none;
+}
+.produkte { display: flex; flex-direction: column; min-height: 0; }
+.seiten { display: flex; gap: 8px; margin-bottom: 10px; }
+.seiten:empty { display: none; }
+.seiten button { flex: 1; border: 0; border-radius: 12px; padding: 12px; font-size: 18px; font-weight: 700;
+  background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie); cursor: pointer; }
+.seiten button[aria-pressed=true] { background: var(--lk-haupt); color: var(--lk-auf-haupt); box-shadow: none; }
+.raster {
+  flex: 1; overflow-y: auto; display: grid; gap: 12px; align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  -webkit-overflow-scrolling: touch;
+}
+.kachel {
+  position: relative; border: 0; padding: 0; border-radius: var(--rund); overflow: hidden; cursor: pointer;
+  background: var(--lk-flaeche); box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column;
+  aspect-ratio: 1 / 1.08; text-align: center;
+}
+.kachel:active { transform: scale(.96); }
+.kachel .bild { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: var(--kachel, var(--lk-akzent)); overflow: hidden; }
+.kachel .bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.kachel .bild span { font-size: 44px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.kachel .text { padding: 6px 8px 8px; }
+.kachel .name { display: block; font-weight: 700; font-size: 16px; line-height: 1.15; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kachel .preis { display: block; font-size: 15px; color: var(--lk-text-leise); }
+.kachel .anzahl { position: absolute; top: 8px; right: 8px; min-width: 34px; height: 34px; border-radius: 17px;
+  background: var(--lk-haupt); color: var(--lk-auf-haupt); font-weight: 800; font-size: 18px; display: grid; place-items: center;
+  padding: 0 8px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.leer { padding: 20px; text-align: center; }
+
+.bon { background: var(--lk-flaeche); border-radius: var(--rund); padding: 14px; display: flex; flex-direction: column;
+  min-height: 0; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.bon-kopf { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; padding-bottom: 8px;
+  border-bottom: 1px solid var(--lk-linie); }
+.bon-liste { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; }
+.bon-liste li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--lk-linie); }
+.bon-liste .m { font-weight: 800; min-width: 2.2em; }
+.bon-liste .weg { border: 0; width: 40px; height: 40px; border-radius: 20px; font-size: 22px; line-height: 1; cursor: pointer;
+  background: color-mix(in srgb, var(--warn) 12%, var(--lk-flaeche)); color: var(--warn); }
+.bon-leer { flex: 1; color: var(--lk-text-leise); text-align: center; margin: 30px 0 0; }
+.summe { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; font-size: 20px; }
+.summe b { font-size: 40px; }
+.bon-knoepfe { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+
+.leiste { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; display: flex; align-items: center; gap: 10px;
+  padding: 0 var(--rand) env(safe-area-inset-bottom); background: var(--lk-flaeche); border-top: 1px solid var(--lk-linie); }
+.leiste .platz { flex: 1; }
+.sync { border: 0; background: none; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; padding: 6px; }
+.punkt { width: 14px; height: 14px; border-radius: 7px; background: #999; flex: none; }
+.punkt.ok { background: var(--ok); }
+.punkt.wartet { background: var(--lk-akzent); }
+.punkt.aus { background: var(--warn); }
+.fuss { position: fixed; right: 12px; bottom: 56px; margin: 0; font-size: 11px; opacity: .55; }
+.fuss a { color: inherit; }
+#anmeldung ~ .fuss, .ohne-leiste .fuss { bottom: 8px; }
+body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen unter „Heute“ */
+
+/* ---------- Dialoge ---------- */
+.dialog { border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
+  color: var(--lk-text); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.dialog::backdrop { background: rgba(0,0,0,.45); }
+.dialog h2 { margin: 0 0 12px; }
+.zeile { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 20px; }
+.zeile.gross b { font-size: 36px; }
+.zeile.rueck { margin-top: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 12%, var(--lk-flaeche)); }
+.zeile.rueck b { font-size: 40px; color: var(--ok); }
+.zeile.rueck.fehlt { background: color-mix(in srgb, var(--warn) 10%, var(--lk-flaeche)); }
+.zeile.rueck.fehlt b { color: var(--warn); }
+.geld { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.geld button { min-height: 58px; font-size: 20px; }
+.dialog-knoepfe { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.dialog-knoepfe .gross { flex: 1; }
+.tabelle { width: 100%; border-collapse: collapse; }
+.tabelle td, .tabelle th { padding: 6px 4px; border-bottom: 1px solid var(--lk-linie); text-align: left; }
+.tabelle .z { text-align: right; white-space: nowrap; }
+
+.meldung { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -20px); opacity: 0; pointer-events: none;
+  background: var(--lk-text); color: var(--lk-hintergrund); padding: 12px 20px; border-radius: 12px; font-weight: 700;
+  font-size: 19px; transition: .2s; z-index: 50; }
+.meldung.an { opacity: .95; transform: translate(-50%, 0); }
+
+@media (max-width: 820px) {
+  .kasse { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .bon { max-height: 42vh; }
+  .raster { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+.dialog-knoepfe .platz { flex: 1; }
+.klein-links { align-self: center; font-size: 13px; }

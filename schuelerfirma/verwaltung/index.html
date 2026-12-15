@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schülerfirma – Verwaltung</title>
+<link rel="icon" href="../bilder/kasse-icon.png">
+<link rel="stylesheet" href="../kasse.css">
+<link rel="stylesheet" href="verwaltung.css">
+</head>
+<body class="ohne-leiste">
+<header id="kopf"></header>
+
+<main class="seite">
+  <!-- nicht angemeldet / keine Berechtigung -->
+  <section id="hinweis" class="karte breit" hidden></section>
+
+  <!-- neue Firma -->
+  <section id="neu" class="karte breit" hidden>
+    <h1>Schülerfirma einrichten</h1>
+    <p>Jede Kasse (iPad) meldet sich mit einem eigenen Code an. Die Kassen sind die Mitglieder einer Lerngruppe in deinem Konto.</p>
+    <form id="neuForm">
+      <label>Name der Schülerfirma <input id="neuName" required maxlength="60" placeholder="z. B. Pausenkiosk"></label>
+      <fieldset>
+        <legend>Kassen</legend>
+        <label class="wahl"><input type="radio" name="gruppeArt" value="neu" checked> Neue Gruppe mit
+          <select id="neuAnzahl"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select> Kassen anlegen</label>
+        <label class="wahl"><input type="radio" name="gruppeArt" value="alt"> Vorhandene Gruppe verwenden:
+          <select id="neuGruppe"></select></label>
+      </fieldset>
+      <button class="knopf haupt" type="submit">Einrichten</button>
+      <p id="neuFehler" class="fehler"></p>
+    </form>
+  </section>
+
+  <!-- Firma -->
+  <section id="firma" hidden>
+    <div class="firmenkopf">
+      <h1 id="firmaTitel">Schülerfirma</h1>
+      <select id="firmaWahl" aria-label="Schülerfirma wählen" hidden></select>
+      <a class="knopf" href="../">Zur Kasse</a>
+    </div>
+    <nav class="reiter" role="tablist">
+      <button role="tab" data-reiter="produkte" aria-selected="true">Produkte</button>
+      <button role="tab" data-reiter="kassen">Kassen</button>
+      <button role="tab" data-reiter="auswertung">Auswertung</button>
+      <button role="tab" data-reiter="einstellungen">Einstellungen</button>
+    </nav>
+
+    <section data-teil="produkte">
+      <div class="werkzeug">
+        <button class="knopf haupt" id="produktNeu" type="button">+ Produkt</button>
+        <span class="leise">Reihenfolge mit ◀ ▶ ändern. Änderungen erscheinen an den Kassen beim nächsten Abgleich (spätestens nach 5 Minuten oder mit Tipp auf den Status unten links).</span>
+      </div>
+      <div id="produktSeiten"></div>
+      <details id="ausgeblendet" hidden><summary>Ausgeblendete Produkte</summary><div id="ausgeblendetListe" class="pliste"></div></details>
+    </section>
+
+    <section data-teil="kassen" hidden>
+      <p>Jede Kasse braucht einen Code für das Tool <b>Schülerfirma</b>. Codes erstellst und druckst du unter
+        <a href="/konto/#gruppen">Mein Konto › Gruppen &amp; Teams</a> (Gruppe <b id="gruppenName"></b>).
+        Auf dem iPad die Kasse öffnen, Code eingeben, dann „Zum Home-Bildschirm“ hinzufügen.</p>
+      <table class="tabelle" id="kassenTabelle"></table>
+      <p><button class="knopf" id="kasseNeu" type="button">+ Kasse hinzufügen</button></p>
+    </section>
+
+    <section data-teil="auswertung" hidden>
+      <div class="werkzeug">
+        <label>von <input type="date" id="von"></label>
+        <label>bis <input type="date" id="bis"></label>
+        <button class="knopf" type="button" data-zeitraum="heute">Heute</button>
+        <button class="knopf" type="button" data-zeitraum="woche">Woche</button>
+        <button class="knopf" type="button" data-zeitraum="monat">Monat</button>
+        <button class="knopf" type="button" data-zeitraum="jahr">Kalenderjahr</button>
+        <button class="knopf haupt" type="button" id="csv">Buchungen als CSV</button>
+      </div>
+      <div id="auswertungInhalt"></div>
+    </section>
+
+    <section data-teil="einstellungen" hidden>
+      <form id="umbenennenForm" class="reihe">
+        <label>Name <input id="firmaName" maxlength="60" required></label>
+        <button class="knopf" type="submit">Speichern</button>
+      </form>
+      <h2>Lehrkräfte dieser Firma</h2>
+      <p class="leise">Nur Konten mit @kgsschwarmstedt.de. Hinzufügen kann, wem die Kassen-Gruppe gehört.</p>
+      <ul id="kollegen" class="kollegen"></ul>
+      <form id="kollegeForm" class="reihe">
+        <label>E-Mail <input id="kollegeMail" type="email" placeholder="name@kgsschwarmstedt.de" required></label>
+        <button class="knopf" type="submit">Hinzufügen</button>
+      </form>
+      <p id="kollegeFehler" class="fehler"></p>
+    </section>
+  </section>
+</main>
+
+<!-- Produkt bearbeiten -->
+<dialog id="produktDialog" class="dialog">
+  <form id="produktForm" method="dialog">
+    <h2 id="pTitel">Produkt</h2>
+    <div class="pform">
+      <div class="pvorschau"><div id="pVorschau" class="kachel"></div></div>
+      <div class="pfelder">
+        <label>Name <input id="pName" maxlength="40" required></label>
+        <label>Preis in € <input id="pPreis" inputmode="decimal" required placeholder="1,20"></label>
+        <label>Bild <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
+        <button class="knopf klein" type="button" id="pBildWeg">Bild entfernen</button>
+        <label>Farbe (ohne Bild) <input id="pFarbe" type="color" value="#e0a030"></label>
+        <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
+        <label>Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
+      </div>
+    </div>
+    <p id="pFehler" class="fehler"></p>
+    <div class="dialog-knoepfe">
+      <button class="knopf warn" type="button" id="pEntfernen">Entfernen</button>
+      <span class="platz"></span>
+      <button class="knopf grau" type="button" id="pAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit" id="pSpeichern">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<p class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
+
+<script src="/lib/lehrkram.js"></script>
+<script src="verwaltung.js"></script>
+</body>
+</html>

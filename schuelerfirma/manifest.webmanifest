@@ -1,0 +1,11 @@
+{
+  "name": "Schülerfirma – Kasse",
+  "short_name": "Kasse",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#f4f5f7",
+  "theme_color": "#2f5d8a",
+  "icons": [{ "src": "bilder/kasse-icon.png", "sizes": "512x512", "type": "image/png" }]
+}

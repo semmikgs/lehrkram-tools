@@ -1,0 +1,35 @@
+/* Service Worker der Kasse: Seite und Dateien auch ohne Netz öffnen.
+ * Netz zuerst (damit Änderungen sofort ankommen), sonst die gespeicherte Kopie.
+ * Schnittstellen (/rest, /auth, /functions) werden nie zwischengespeichert. */
+const VERSION = 'sf-kasse-1';
+const DATEIEN = ['./', 'index.html', 'kasse.css', 'kasse.js', 'manifest.webmanifest', 'bilder/kasse-icon.png', '/lib/lehrkram.js'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('sf-kasse-') && n !== VERSION).map((n) => caches.delete(n))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const r = e.request;
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.origin !== location.origin || /^\/(rest|auth|functions|storage)\//.test(u.pathname)) return;
+  const meins = u.pathname.startsWith(new URL('./', location).pathname) || u.pathname === '/lib/lehrkram.js';
+  if (!meins) return;
+  e.respondWith((async () => {
+    const c = await caches.open(VERSION);
+    try {
+      const netz = await Promise.race([fetch(r), new Promise((_, nein) => setTimeout(() => nein(new Error('langsam')), 4000))]);
+      if (netz && netz.ok) c.put(u.pathname === '/lib/lehrkram.js' ? '/lib/lehrkram.js' : r, netz.clone());
+      return netz;
+    } catch (err) {
+      const k = (u.pathname === '/lib/lehrkram.js' && await c.match('/lib/lehrkram.js'))
+             || await c.match(r, { ignoreSearch: true })
+             || (r.mode === 'navigate' && await c.match('index.html'));
+      if (k) return k;
+      throw err;
+    }
+  })());
+});

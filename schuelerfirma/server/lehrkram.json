@@ -1,0 +1,9 @@
+{
+  "name": "Schülerfirma",
+  "adresse": "/schuelerfirma/",
+  "welten": ["schule"],
+  "sql": ["server/setup.sql"],
+  "codes": true,
+  "sichtbarkeit": "nur-kgs",
+  "hinweis": "Neu: Kasse für Schülerfirmen – Tabellen sf_firma/_lehrkraft/_produkt/_verkauf/_position und Funktionen sf_kasse_*/sf_l_* (nur KGS-Konten, Belege werden nur angehängt); braucht kern.tool 'schuelerfirma' (Codes) und Sichtbarkeit nur KGS, siehe server/SERVER-AUFTRAG.md."
+}
