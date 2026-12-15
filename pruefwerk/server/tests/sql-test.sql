@@ -100,21 +100,7 @@ insert into kern.mitglied (id, gruppe, alias, position) values ('88888888-0000-0
 set role authenticated;
 select jsonb_array_length(public.pw_l_fortschritt(:'arbeit')->'teilnahmen') as tn2 \gset
 \echo Teilnehmer nach neuem Mitglied: :tn2
--- Server-Korrektur (als Datenbank-Besitzer)
-reset role;
-set test.uid = '';
-select jsonb_array_length(public.pw_server_offen()->'arbeiten') as offen \gset
-\echo Server offen (Arbeiten): :offen
-select public.pw_server_bewertung(jsonb_build_object('bewertungen', jsonb_build_array(jsonb_build_object('arbeit', :'arbeit', 'mitglied', '88888888-0000-0000-0000-000000000001', 'auto', '{"T1":{"punkte":1}}'::jsonb)), 'zusammenfassung', '1 Arbeit korrigiert')) as meldung \gset
-\echo Server-Meldung: :meldung
-select jsonb_array_length(public.pw_server_offen()->'arbeiten') as offen2 \gset
-\echo Danach offen: :offen2
-set role authenticated;
-\set ON_ERROR_STOP off
-\echo erwarteter Fehler (Serverfunktion als Lehrkraft):
 set test.uid = '11111111-1111-1111-1111-111111111111';
-select public.pw_server_offen();
-\set ON_ERROR_STOP on
 select public.pw_l_status(:'arbeit', 'beendet')->>'status' as st \gset
 \echo Status: :st
 set test.uid = 'aaaaaaaa-0000-0000-0000-000000000002';

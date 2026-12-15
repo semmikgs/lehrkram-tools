@@ -486,37 +486,6 @@ end;
 $$;
 
 -- ------------------------------------------------------------
--- Server (Korrektur ohne Browser, z. B. per Telegram) – nur für den Datenbank-Besitzer
--- ------------------------------------------------------------
-
--- Abgegebene Arbeiten, die noch nicht (oder vor der letzten Änderung) bewertet wurden
-create or replace function public.pw_server_offen() returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('arbeiten', coalesce(jsonb_agg(x), '[]')) from (
-    select jsonb_build_object('id', a.id, 'titel', a.titel, 'inhalt', a.inhalt, 'loesung', a.loesung,
-      'teilnahmen', jsonb_agg(jsonb_build_object('mitglied', t.mitglied, 'version', t.version, 'theorie', t.theorie, 'praxis', t.praxis))) x
-      from public.pw_arbeit a join public.pw_teilnahme t on t.arbeit = a.id
-     where t.abgegeben is not null and (t.auto_zeit is null or t.auto_zeit < coalesce(t.aktiv, t.abgegeben))
-     group by a.id) s;
-$$;
-
--- Ergebnis von server/korrektur.js speichern → Text für die Rückmeldung
-create or replace function public.pw_server_bewertung(p jsonb) returns text
-language plpgsql volatile security definer set search_path = '' as $$
-declare
-  e jsonb;
-  n integer := 0;
-begin
-  for e in select x from jsonb_array_elements(coalesce(p->'bewertungen', '[]')) x loop
-    update public.pw_teilnahme set auto = e->'auto', auto_zeit = now()
-     where arbeit = (e->>'arbeit')::uuid and mitglied = (e->>'mitglied')::uuid;
-    if found then n := n + 1; end if;
-  end loop;
-  return coalesce(p->>'zusammenfassung', n || ' Arbeit(en) korrigiert');
-end;
-$$;
-
--- ------------------------------------------------------------
 -- Rechte
 -- ------------------------------------------------------------
 revoke all on function public.pw_ist_kgs(uuid), public.pw_lehrkraft(), public.pw_meine_arbeit(uuid),
@@ -528,7 +497,7 @@ revoke all on function public.pw_ist_kgs(uuid), public.pw_lehrkraft(), public.pw
   public.pw_l_fortschritt(uuid), public.pw_l_status(uuid, text), public.pw_l_zurueckgeben(uuid, uuid, text),
   public.pw_l_version(uuid, uuid, text), public.pw_l_auto_speichern(uuid, jsonb),
   public.pw_l_korrektur_speichern(uuid, uuid, jsonb), public.pw_l_einstellungen(uuid, text, jsonb),
-  public.pw_l_arbeit_loeschen(uuid), public.pw_server_offen(), public.pw_server_bewertung(jsonb)
+  public.pw_l_arbeit_loeschen(uuid)
   from public, anon, authenticated;
 
 grant execute on function

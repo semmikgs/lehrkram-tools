@@ -1,11 +1,10 @@
 # Auftrag an den Server-Claude: Prüfwerk (nur KGS Schwarmstedt)
 
 Repo `semmikgs/lehrkram-tools`, Ordner `pruefwerk/`, Adresse `/pruefwerk/` (Schüler), `/pruefwerk/lehrer/` (Lehrkräfte).
-Dazu im Repo `semmikgs/lehrkram-plattform` (Branch `entwicklung`): Eintrag „Prüfwerk: Arbeiten“ in `Lehrkram.verwaltungen()`
-(Rolle `kgs`, wie die Schülerfirma) und Datenschutz-Abschnitt 6e.
-Bitte erst prüfen (Branch `entwicklung`), Ergebnis in `SERVER-STATUS.md`, dann nach Oles OK einrichten.
+Dazu im Repo `semmikgs/lehrkram-plattform`: Datenschutz-Abschnitt 6e und `seite/robots.txt` (`Disallow: /pruefwerk/`).
+Geprüft wird jeweils der Branch **`pruefwerk`** (liegt direkt auf `main`, ohne die Schülerfirma aus `entwicklung`).
 
-## 1. Tool-Eintrag für Codes (Plattform-Handarbeit)
+## 1. Tool-Eintrag für Codes (Plattform-Handarbeit, vor main)
 ```sql
 insert into kern.tool (id, bereich, name, code_domain, pfad, bereiche, codes)
 values ('pruefwerk', 'schule', 'Prüfwerk', 'pruefwerk.local', '/pruefwerk/', '{schule}', true)
@@ -22,38 +21,23 @@ Ablauf mit `server/tests/sql-test.sql` gegen nachgebaute Plattform-Tabellen (`se
 Fremdschlüssel: `pw_arbeit.lerngruppe → kern.lerngruppe` und `pw_teilnahme.mitglied → kern.mitglied` jeweils `on delete cascade`.
 
 ## 3. Sichtbarkeit „nur KGS“
-Wie bei der Schülerfirma: nicht in `seite/daten/tools.json`, `X-Robots-Tag: noindex, nofollow` für `/pruefwerk/`,
-`robots.txt` `Disallow: /pruefwerk/`. Die Seiten haben zusätzlich `<meta name="robots" content="noindex, nofollow">`.
+Nicht in `seite/daten/tools.json`. `robots.txt` liegt im Plattform-Repo (`seite/robots.txt`), die Seiten haben
+`<meta name="robots" content="noindex, nofollow">`; bitte zusätzlich `X-Robots-Tag: noindex, nofollow` für `/pruefwerk/` (Caddy).
 Absicherung der Daten in der Datenbank: Lehrerfunktionen nur für aktive Konten @kgsschwarmstedt.de (oder Seiten-Admin)
 und nur für eigene Lerngruppen; Schüler-Codes gelten nur, wenn die Lerngruppe einem KGS-Konto gehört.
-Schüler bekommen nie die Spalte `loesung`.
+Schüler bekommen nie die Spalte `loesung`. Die Lehrkraft erreicht den Lehrerbereich über `/pruefwerk/lehrer/`
+(Link auf der Anmeldeseite von `/pruefwerk/`).
 
 ## 4. Content-Security-Policy
 - Der Praxisteil läuft in einem `<iframe>` derselben Adresse (`/pruefwerk/editor/index.html`), ebenso die Auswertung
   (`/pruefwerk/lehrer/pruefer.html`) → `frame-src 'self'` (bzw. `default-src 'self'`) nötig.
-- Blockly (Scratchiope) setzt Stile per `<style>`-Element und `style`-Attribut → `style-src 'self' 'unsafe-inline'` nötig
-  (wie bei Scratchiope bisher). Kein `eval`, kein `unsafe-eval`.
+- Blockly (Scratchiope) setzt Stile per `<style>`-Element und `style`-Attribut → `style-src 'self' 'unsafe-inline'` nötig.
+  Kein `eval`, kein `unsafe-eval`.
 - Blockly nutzt `data:`-Bilder (Startflagge) → `img-src 'self' data:`.
 - PDF-/CSV-Export: Download über `blob:`-Adressen im Lehrerbrowser.
 Bitte mit einem echten Code im Browser prüfen: Theorie beantworten, Praxis im Editor (Blöcke ziehen), Abgabe,
 im Lehrerbereich Live-Ansicht, „Automatisch korrigieren“ und PDF.
 
-## 5. Korrektur per Telegram (neu, bitte mit Ole abstimmen)
-Die Korrektur läuft normalerweise im Browser der Lehrkraft (automatisch, solange die Live-Ansicht offen ist).
-Für „Korrektur per Telegram starten“ gibt es eine Fassung ohne Browser: `server/korrektur.js` (Node ≥ 18, keine Pakete;
-`server/vendor/xmldom` ist eingebunden, MIT). Sie bewertet alle abgegebenen, noch nicht (oder vor der letzten Änderung)
-bewerteten Arbeiten aller Lehrkräfte und schreibt das Ergebnis zurück. Vorschlag für den Telegram-Befehl bzw. -Knopf
-„Prüfwerk korrigieren“:
-```sh
-cd <checkout>/pruefwerk
-psql "$DB" -At -c "select public.pw_server_offen()" | node server/korrektur.js > /tmp/pw-korrektur.json
-psql "$DB" -At -v j="$(cat /tmp/pw-korrektur.json)" -c "select public.pw_server_bewertung(:'j'::jsonb)"
-# → Rückmeldung an Telegram, z. B. „3 Arbeit(en) korrigiert, 1 mit Stellen zum Prüfen“
-```
-`pw_server_offen()` und `pw_server_bewertung()` sind für `anon`/`authenticated` gesperrt (nur Datenbank-Besitzer).
-Optional zusätzlich alle 10 Minuten automatisch (ohne Telegram-Nachricht, wenn „Keine neuen Abgaben.“).
-`server/` wird nicht ausgeliefert.
-
-## 6. lib/lehrkram.js (Repo lehrkram-plattform)
-Nur ein neuer Eintrag in `VERWALTUNGEN` (id `pruefwerk`, Rolle `kgs`, Adresse `/pruefwerk/lehrer/`). Kein SQL.
-Reihenfolge: Plattform-Handarbeit (Punkt 1) → plattform nach `main` → lehrkram-tools nach `main` → Telegram „Einrichten“ und „Einspielen“.
+## 5. Reihenfolge
+Punkt 1 → lehrkram-plattform `pruefwerk` nach `main` → lehrkram-tools `pruefwerk` nach `main` → Telegram „Einrichten“ und „Einspielen“.
+Danach wird `main` in `entwicklung` zurückgeführt (macht die App), damit `entwicklung` wieder auf `main` aufbaut.

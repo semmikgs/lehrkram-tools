@@ -1,5 +1,5 @@
 /* Prüfwerk – Bewertung von Theorie und Praxis.
- * Läuft im Browser (Lehrerseite, im Prüf-Rahmen pruefer.html) und in Node (server/korrektur.js).
+ * Läuft im Browser (Lehrerseite, im Prüf-Rahmen pruefer.html) und in Node (Tests der Vorlagen).
  * Praxis: Das Programm läuft im Simulator von Scratchiope ohne Bildschirm und mit virtueller Zeit.
  */
 (function (root) {

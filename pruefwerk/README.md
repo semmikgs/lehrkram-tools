@@ -16,15 +16,14 @@ Adresse: `/pruefwerk/` (Schüler, Anmeldung mit Code) · `/pruefwerk/lehrer/` (L
    je Aufgabe; Programme ansehen, ausprobieren und als `.calliope.json` herunterladen.
 6. **Noten & Export**: Notenschlüssel (Prozentgrenzen), Höchstpunkte je Aufgabe (Gewichtung), Notenspiegel,
    CSV-Notenliste, PDF je Person mit Korrektur und Programm, alle Arbeiten als ein PDF.
-7. **Ohne Browser** (Telegram): `server/korrektur.js`, siehe `server/SERVER-AUFTRAG.md`.
 
 ## Dateien
 - `index.html`, `schueler.js`, `stil.css` – Schülerseite
 - `lehrer/` – Lehrerbereich (`lehrer.js`), PDF (`pdf.js`), unsichtbarer Auswerte-Rahmen (`pruefer.html/.js`)
 - `editor/` – Prüfungsfassung von Scratchiope (`bruecke.js` von Hand, Rest erzeugt)
-- `lib/blockly.js`, `lib/calliope.js` – aus Scratchiope erzeugt (`server/editor-bauen.py`), `lib/bewertung.js` – Bewertung (Browser + Node),
+- `lib/blockly.js`, `lib/calliope.js` – aus Scratchiope erzeugt (`server/editor-bauen.py`), `lib/bewertung.js` – Bewertung,
   `lib/jspdf.umd.min.js` – jsPDF 2.5.2 (MIT)
-- `server/` (nicht ausgeliefert): `setup.sql`, `lehrkram.json`, `SERVER-AUFTRAG.md`, `korrektur.js`, `editor-bauen.py`,
+- `server/` (nicht ausgeliefert): `setup.sql`, `lehrkram.json`, `SERVER-AUFTRAG.md`, `editor-bauen.py`,
   `vorlagen/bloecke.js` (Hilfen zum Schreiben von Startprogrammen), `demo/` (Demo mit simuliertem Server), `tests/`
 
 ## Scratchiope aktualisieren
