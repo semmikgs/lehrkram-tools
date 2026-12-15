@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Baut demo/kasse-demo.html: eine einzelne Datei mit der echten Kasse (kasse.css, kasse.js)
-und dem simulierten Server (demo-mock.js). Aufruf: python3 demo/demo-bauen.py [ziel.html]"""
+und dem simulierten Server (demo-mock.js). Aufruf: python3 server/demo/demo-bauen.py [ziel.html]"""
 import re, sys, pathlib
-h = pathlib.Path(__file__).resolve().parent.parent
+h = pathlib.Path(__file__).resolve().parent.parent.parent
 seite = (h / 'index.html').read_text()
 koerper = re.search(r'<body>(.*?)<script src="/lib/lehrkram.js">', seite, re.S).group(1)
 koerper = re.sub(r'<p class="fuss">.*?</p>', '', koerper, flags=re.S)
@@ -25,12 +25,12 @@ html = f"""<title>Schülerfirma-Kasse Demo</title>
 </style>
 {koerper}
 <script>
-{(h / 'demo' / 'demo-mock.js').read_text()}
+{(h / 'server' / 'demo' / 'demo-mock.js').read_text()}
 </script>
 <script>
 {(h / 'kasse.js').read_text()}
 </script>
 """
-ziel = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else h / 'demo' / 'kasse-demo.html'
+ziel = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else h / 'server' / 'demo' / 'kasse-demo.html'
 ziel.write_text(html)
 print('geschrieben:', ziel, len(html) // 1024, 'KB')
