@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prüfwerk – Demo</title>
+<meta name="claude:search" content="Demo einer Online-Klassenarbeit für Informatik Klasse 10 zum Calliope mini: Theorieteil mit verschiedenen Aufgabentypen und Praxisteil in einer Prüfungsfassung von Scratchiope (Blockprogrammierung wie Scratch). Lehrerbereich mit Live-Fortschritt, automatischer Korrektur, Notenspiegel und PDF-Export. Simulierter Server.">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header class="shell">
+  <b>Prüfwerk</b><span class="schild">Demo mit simuliertem Server</span>
+  <label>Rechts: <select id="wer">
+    <option value="s1">Schüler Test 1 (Code DEMO0001)</option>
+    <option value="s2">Schüler Test 2 (Code DEMO0002)</option>
+    <option value="s3">Schüler Test 3 (Code DEMO0003)</option>
+    <option value="s4">Schüler Test 4 (Code DEMO0004)</option>
+  </select></label>
+  <button id="ansicht" type="button">nur Schüler</button>
+  <button id="netz" type="button">WLAN an</button>
+  <button id="neu" type="button">Demo zurücksetzen</button>
+</header>
+<main class="paare" id="paare">
+  <section><div class="etikett">Lehrkraft</div><iframe id="links" title="Lehrkraft" src="app/lehrer/index.html?demo=lehrer"></iframe></section>
+  <section><div class="etikett" id="rechtsName">Schüler</div><iframe id="rechts" title="Schüler" src="about:blank"></iframe></section>
+</main>
+<script src="vorlage.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

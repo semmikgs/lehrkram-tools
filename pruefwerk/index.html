@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prüfwerk</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header id="kopf"></header>
+
+<!-- Anmeldung mit Code -->
+<main id="anmeldung" class="mitte" hidden>
+  <div class="karte">
+    <h1>Anmelden zur Arbeit</h1>
+    <p>Gib deinen Code ein. Du bekommst ihn von deiner Lehrkraft.</p>
+    <form id="codeForm" autocomplete="off">
+      <input id="codeFeld" autocapitalize="characters" spellcheck="false" placeholder="CODE" maxlength="12" aria-label="Dein Code">
+      <button class="knopf haupt gross" type="submit">Anmelden</button>
+    </form>
+    <p id="codeFehler" class="fehler" role="alert"></p>
+    <p class="leise klein">Lehrkräfte: <a href="lehrer/">Arbeiten verwalten</a></p>
+  </div>
+</main>
+
+<!-- Keine laufende Arbeit -->
+<main id="warten" class="mitte" hidden>
+  <div class="karte">
+    <h1 id="wartenTitel">Gerade läuft keine Arbeit</h1>
+    <p id="wartenText">Sobald deine Lehrkraft die Arbeit startet, geht es hier los. Die Seite prüft das alle paar Sekunden.</p>
+    <p class="leise">Angemeldet als <b id="wartenAlias"></b></p>
+    <button id="wartenNeu" class="knopf" type="button">Jetzt prüfen</button>
+  </div>
+</main>
+
+<!-- Arbeit -->
+<div id="arbeit" hidden>
+  <div class="leiste">
+    <span class="titel" id="aTitel"></span>
+    <span class="schild blau" id="aVersion"></span>
+    <nav class="reiter" role="tablist" aria-label="Teile der Arbeit">
+      <button role="tab" id="reiterTheorie" aria-selected="true">Teil 1: Theorie</button>
+      <button role="tab" id="reiterPraxis" aria-selected="false">Teil 2: Praxis</button>
+    </nav>
+    <span class="speicherstand" id="speicherstand" aria-live="polite"></span>
+    <button class="knopf haupt" id="abgebenKnopf" type="button">Arbeit abgeben</button>
+  </div>
+
+  <section id="teilTheorie" class="theorie">
+    <aside>
+      <div class="nummern" id="nummern" aria-label="Aufgaben"></div>
+      <p class="leise klein" id="theorieZaehler"></p>
+      <button class="knopf" id="theorieFertigKnopf" type="button">Theorie abschließen</button>
+    </aside>
+    <article class="karte aufgabe" id="aufgabe" aria-live="polite"></article>
+  </section>
+
+  <section id="teilTheorieZu" class="mitte" hidden>
+    <div class="karte">
+      <h1>Theorieteil abgeschlossen</h1>
+      <p>Deine Antworten sind gespeichert. Weiter geht es mit Teil 2.</p>
+      <button class="knopf haupt" id="zurPraxis" type="button">Zur Praxis</button>
+    </div>
+  </section>
+
+  <section id="teilPraxis" class="praxis" hidden>
+    <div class="text">
+      <div class="aufgabenwahl" id="aufgabenwahl"></div>
+      <h2 id="pTitel" class="ohneAbstand"></h2>
+      <p id="pText"></p>
+      <p class="klein leise" id="pPunkte"></p>
+      <ol class="anforderungen" id="pAnforderungen"></ol>
+      <p class="klein leise">Dein Programm wird automatisch gespeichert. Du kannst jederzeit zu einer anderen Aufgabe wechseln und später zurückkommen.</p>
+      <button class="knopf mini" id="pNeu" type="button">Aufgabe neu beginnen</button>
+    </div>
+    <iframe id="editor" title="Scratchiope" src="about:blank"></iframe>
+  </section>
+
+  <section id="teilPraxisZu" class="mitte" hidden>
+    <div class="karte">
+      <h1>Erst die Theorie</h1>
+      <p>Den Praxisteil bearbeitest du nach dem Theorieteil. Schließe dazu den Theorieteil ab. Danach kannst du die Antworten der Theorie nicht mehr ändern.</p>
+      <button class="knopf haupt" id="theorieFertigKnopf2" type="button">Theorie abschließen</button>
+    </div>
+  </section>
+</div>
+
+<!-- Abgegeben -->
+<main id="fertig" class="mitte" hidden>
+  <div class="karte">
+    <h1 id="fertigTitel">Arbeit abgegeben</h1>
+    <p id="fertigText"></p>
+    <p class="leise klein">Du kannst das Fenster jetzt schließen. Falls deine Lehrkraft die Arbeit zurückgibt, kannst du hier weiterarbeiten.</p>
+  </div>
+</main>
+
+<dialog id="dialog">
+  <h2 id="dTitel"></h2>
+  <div id="dText"></div>
+  <div class="knopfreihe">
+    <button class="knopf" id="dNein" type="button">Abbrechen</button>
+    <button class="knopf haupt" id="dJa" type="button">OK</button>
+  </div>
+</dialog>
+
+<p class="fuss"><a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
+<script src="/lib/lehrkram.js"></script>
+<script src="schueler.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+/* Prüfwerk – Lehrerbereich */
+.titelzeile { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.titelzeile h1 { margin: 4px 0 2px; }
+.knoepfe { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mitZurueck { margin-top: 10px !important; }
+.liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.liste .karte { cursor: pointer; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.liste .karte:hover { box-shadow: 0 2px 12px rgba(0,0,0,.13); }
+.liste .karte.ohneKlick { cursor: default; }
+.liste .karte h3 { margin: 0; font-size: 1.05rem; }
+.liste .leer { grid-column: 1 / -1; }
+
+.reiter.breit { border-bottom: 1px solid var(--lk-linie); margin-bottom: 14px; padding-bottom: 6px; flex-wrap: wrap; }
+.reiter button { border: 0; background: transparent; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--lk-text-leise); }
+.reiter button[aria-selected=true] { background: color-mix(in srgb, var(--lk-haupt) 14%, var(--lk-flaeche)); color: var(--lk-haupt); }
+
+.zahlen { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.zahl { background: var(--lk-flaeche); border-radius: 10px; padding: 10px 16px; min-width: 120px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.zahl b { display: block; font-size: 1.6rem; }
+
+.tabelle-rahmen { overflow-x: auto; background: var(--lk-flaeche); border-radius: var(--rund); box-shadow: 0 1px 6px rgba(0,0,0,.07); margin-bottom: 14px; }
+.tabelle { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.tabelle th, .tabelle td { padding: 8px 10px; border-bottom: 1px solid var(--lk-linie); text-align: left; vertical-align: middle; white-space: nowrap; }
+.tabelle th { font-size: .82rem; color: var(--lk-text-leise); font-weight: 600; background: color-mix(in srgb, var(--lk-text) 3%, var(--lk-flaeche)); position: sticky; top: 0; }
+.tabelle td.zahl-r, .tabelle th.zahl-r { text-align: right; font-variant-numeric: tabular-nums; }
+.tabelle.klickbar tbody tr { cursor: pointer; }
+.tabelle.klickbar tbody tr:hover { background: color-mix(in srgb, var(--lk-haupt) 6%, var(--lk-flaeche)); }
+.tabelle tbody tr.gewaehlt { background: color-mix(in srgb, var(--lk-haupt) 12%, var(--lk-flaeche)); }
+.tabelle.schmal { width: auto; margin-bottom: 10px; }
+.tabelle.schmal input { width: 5em; }
+.balken { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--lk-linie); vertical-align: middle; margin-right: 6px; overflow: hidden; }
+.balken i { display: block; height: 100%; background: var(--lk-haupt); }
+.punkte { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--lk-linie); margin-right: 3px; vertical-align: middle; }
+.punkte.an { background: var(--lk-haupt); }
+
+.werkzeug { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.korrektur { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.korrektur.mitDetail { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); }
+.detail { max-height: calc(100vh - 120px); overflow: auto; position: sticky; top: 10px; }
+.detail h2 { margin-top: 0; }
+.detail .aufg { border-top: 1px solid var(--lk-linie); padding: 10px 0; }
+.detail .aufg-kopf { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.detail .aufg-kopf input { width: 4.2em; text-align: right; }
+.detail .zeile { font-size: .92rem; margin: 3px 0; }
+.detail .kriterium { font-size: .9rem; margin: 4px 0 4px 6px; }
+.detail .pruefung { font-size: .82rem; color: var(--lk-text-leise); margin-left: 22px; }
+.detail textarea { width: 100%; min-height: 52px; margin-top: 6px; font-size: .92rem; }
+.detail .summe { font-size: 1.15rem; font-weight: 700; }
+
+.spalten { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-bottom: 14px; }
+.spiegel { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center; margin: 10px 0; }
+.spiegel div { background: color-mix(in srgb, var(--lk-haupt) 8%, var(--lk-flaeche)); border-radius: 8px; padding: 6px 0; }
+.spiegel b { display: block; font-size: 1.3rem; }
+.knopfreihe.links { justify-content: flex-start; }
+
+.feld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-weight: 600; }
+.feld input, .feld select { font-weight: 400; }
+.formular { min-width: min(460px, 86vw); }
+.maxraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.maxraster label { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: color-mix(in srgb, var(--lk-text) 4%, var(--lk-flaeche)); padding: 6px 10px; border-radius: 8px; }
+.maxraster input { width: 4.5em; text-align: right; }
+
+dialog.gross { width: min(1300px, 96vw); max-width: 96vw; height: 92vh; display: flex; flex-direction: column; }
+dialog.gross:not([open]) { display: none; }
+dialog.gross iframe { flex: 1; border: 1px solid var(--lk-linie); border-radius: 8px; width: 100%; }
+
+@media (max-width: 900px) {
+  .korrektur.mitDetail, .spalten { grid-template-columns: 1fr; }
+  .detail { position: static; max-height: none; }
+}
