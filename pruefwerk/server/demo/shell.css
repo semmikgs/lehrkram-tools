@@ -13,3 +13,5 @@ html, body { margin: 0; height: 100%; font: 15px system-ui, -apple-system, "Sego
 .etikett { font-size: 12px; font-weight: 700; padding: 4px 10px; background: #f4f5f7; color: #6d747a; border-bottom: 1px solid #ddd; }
 .paare iframe { flex: 1; border: 0; width: 100%; }
 @media (max-width: 900px) { .paare { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+.tipp { font-size: 12px; opacity: .85; }
+@media (max-width: 1300px) { .tipp { display: none; } }
