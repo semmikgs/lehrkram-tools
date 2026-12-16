@@ -6,6 +6,10 @@
 --  sf_produkt     Produkte mit Bild, Preis, Seite und Platz auf der Kasse
 --  sf_verkauf     Belege (Verkauf oder Storno) – werden NUR angehängt, nie geändert oder gelöscht
 --  sf_position    Positionen eines Belegs (Name und Preis zum Zeitpunkt des Verkaufs)
+--  sf_gruppe      Produktgruppen (Name, Farbe der Kacheln)
+--  sf_einkauf     Einkäufe (Datum, Laden, Kassenzettel-Foto) mit sf_einkauf_position (Produkt, Menge, Einkaufspreis)
+--  sf_lagerbuchung Korrekturen am Bestand (Inventur, verdorben, Eigenverbrauch …)
+--  Bestand = Einkäufe − Verkäufe (+ Stornos) ± Korrekturen; er wird nie gespeichert, sondern immer berechnet.
 --
 --  Kassen melden sich mit einem Code an (Tool "schuelerfirma", Codes unter /konto/).
 --  Jede Kasse vergibt die Beleg-ID selbst (UUID). Doppelt gesendete Belege werden ignoriert,
@@ -45,6 +49,55 @@ create table if not exists public.sf_produkt (
 );
 create index if not exists sf_produkt_firma_idx on public.sf_produkt (firma, seite, position);
 
+create table if not exists public.sf_gruppe (
+  id       uuid primary key default gen_random_uuid(),
+  firma    uuid not null references public.sf_firma on delete cascade,
+  name     text not null check (length(trim(name)) between 1 and 30),
+  farbe    text not null default '#e0a030' check (farbe ~ '^#[0-9a-fA-F]{6}$'),
+  position integer not null default 0,
+  erstellt timestamptz not null default now()
+);
+create index if not exists sf_gruppe_firma_idx on public.sf_gruppe (firma, position);
+
+alter table public.sf_produkt add column if not exists gruppe uuid references public.sf_gruppe on delete set null;
+alter table public.sf_produkt add column if not exists mindestbestand integer check (mindestbestand is null or mindestbestand between 0 and 100000);
+
+create table if not exists public.sf_einkauf (
+  id         uuid primary key default gen_random_uuid(),
+  firma      uuid not null references public.sf_firma on delete cascade,
+  datum      date not null,
+  laden      text not null default '' check (length(laden) <= 60),
+  notiz      text not null default '' check (length(notiz) <= 300),
+  bild       text check (bild is null or (length(bild) <= 900000 and bild ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')),
+  summe_cent integer not null default 0,
+  erstellt   timestamptz not null default now(),
+  von        uuid references auth.users on delete set null
+);
+create index if not exists sf_einkauf_firma_idx on public.sf_einkauf (firma, datum);
+
+create table if not exists public.sf_einkauf_position (
+  einkauf    uuid not null references public.sf_einkauf on delete cascade,
+  nr         smallint not null,
+  produkt    uuid references public.sf_produkt on delete set null,
+  name       text not null,
+  menge      integer not null check (menge between 1 and 100000),
+  preis_cent integer not null check (preis_cent between 0 and 1000000),   -- Einkaufspreis je Stück
+  primary key (einkauf, nr)
+);
+create index if not exists sf_einkauf_position_produkt_idx on public.sf_einkauf_position (produkt);
+
+create table if not exists public.sf_lagerbuchung (
+  id      uuid primary key default gen_random_uuid(),
+  firma   uuid not null references public.sf_firma on delete cascade,
+  produkt uuid not null references public.sf_produkt on delete cascade,
+  menge   integer not null check (menge <> 0 and menge between -100000 and 100000),
+  grund   text not null check (grund in ('inventur', 'verdorben', 'eigenverbrauch', 'sonstiges')),
+  notiz   text not null default '' check (length(notiz) <= 200),
+  zeit    timestamptz not null default now(),
+  von     uuid references auth.users on delete set null
+);
+create index if not exists sf_lagerbuchung_produkt_idx on public.sf_lagerbuchung (produkt);
+
 create table if not exists public.sf_verkauf (
   id          uuid primary key,                                   -- vergibt die Kasse
   firma       uuid not null references public.sf_firma on delete cascade,
@@ -71,13 +124,19 @@ create table if not exists public.sf_position (
   ust        smallint not null default 0,
   primary key (verkauf, nr)
 );
+create index if not exists sf_position_produkt_idx on public.sf_position (produkt);
 
 alter table public.sf_firma     enable row level security;
 alter table public.sf_lehrkraft enable row level security;
 alter table public.sf_produkt   enable row level security;
 alter table public.sf_verkauf   enable row level security;
 alter table public.sf_position  enable row level security;
-revoke all on public.sf_firma, public.sf_lehrkraft, public.sf_produkt, public.sf_verkauf, public.sf_position
+alter table public.sf_gruppe    enable row level security;
+alter table public.sf_einkauf   enable row level security;
+alter table public.sf_einkauf_position enable row level security;
+alter table public.sf_lagerbuchung enable row level security;
+revoke all on public.sf_firma, public.sf_lehrkraft, public.sf_produkt, public.sf_verkauf, public.sf_position,
+  public.sf_gruppe, public.sf_einkauf, public.sf_einkauf_position, public.sf_lagerbuchung
   from public, anon, authenticated;
 
 -- ------------------------------------------------------------
@@ -114,11 +173,25 @@ language sql stable security definer set search_path = '' as $$
      and public.sf_ist_kgs(g.besitzer);
 $$;
 
+-- Lagerbestand eines Produkts (null, solange es nie eingekauft oder gezählt wurde = ohne Lagerführung)
+create or replace function public.sf_bestand(pid uuid) returns integer
+language sql stable security definer set search_path = '' as $$
+  select case when exists (select 1 from public.sf_einkauf_position where produkt = pid)
+               or exists (select 1 from public.sf_lagerbuchung where produkt = pid)
+    then (coalesce((select sum(menge) from public.sf_einkauf_position where produkt = pid), 0)
+        - coalesce((select sum(menge) from public.sf_position where produkt = pid), 0)
+        + coalesce((select sum(menge) from public.sf_lagerbuchung where produkt = pid), 0))::integer
+  end;
+$$;
+
+-- Farbe der Kachel = Farbe der Produktgruppe (sonst eigene Farbe bzw. Standard)
 create or replace function public.sf_produkt_json(p public.sf_produkt) returns jsonb
-language sql stable set search_path = '' as $$
+language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', p.id, 'name', p.name, 'preis_cent', p.preis_cent, 'ust', p.ust,
-    'bild', p.bild, 'farbe', p.farbe, 'seite', p.seite, 'position', p.position, 'aktiv', p.aktiv,
-    'geaendert', p.geaendert);
+    'bild', p.bild, 'gruppe', p.gruppe,
+    'farbe', coalesce((select g.farbe from public.sf_gruppe g where g.id = p.gruppe), p.farbe),
+    'seite', p.seite, 'position', p.position, 'aktiv', p.aktiv, 'mindestbestand', p.mindestbestand,
+    'bestand', public.sf_bestand(p.id), 'geaendert', p.geaendert);
 $$;
 
 -- ------------------------------------------------------------
@@ -140,6 +213,8 @@ begin
                 from kern.zugang z join kern.mitglied m on m.id = z.mitglied where z.id = auth.uid()),
     'produkte', (select coalesce(jsonb_agg(public.sf_produkt_json(p) order by p.seite, p.position, p.name), '[]')
                    from public.sf_produkt p where p.firma = f and p.aktiv),
+    'gruppen', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'farbe', g.farbe)
+                   order by g.position, g.name), '[]') from public.sf_gruppe g where g.firma = f),
     'stand', now());
 end;
 $$;
@@ -360,16 +435,26 @@ declare
 begin
   if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
   if pid is null then
-    insert into public.sf_produkt (firma, name, preis_cent, ust, bild, farbe, seite, position, aktiv)
+    if nullif(p_daten->>'gruppe', '') is not null
+       and not exists (select 1 from public.sf_gruppe where id = (p_daten->>'gruppe')::uuid and firma = p_firma) then
+      raise exception 'Produktgruppe nicht gefunden.';
+    end if;
+    insert into public.sf_produkt (firma, name, preis_cent, ust, bild, farbe, gruppe, mindestbestand, seite, position, aktiv)
     values (p_firma, trim(p_daten->>'name'), (p_daten->>'preis_cent')::integer,
             coalesce((p_daten->>'ust')::smallint, 0), nullif(p_daten->>'bild', ''), nullif(p_daten->>'farbe', ''),
+            nullif(p_daten->>'gruppe', '')::uuid, nullif(p_daten->>'mindestbestand', '')::integer,
             coalesce((p_daten->>'seite')::smallint, 1),
             coalesce((p_daten->>'position')::integer,
                      (select coalesce(max(position), 0) + 1 from public.sf_produkt where firma = p_firma)),
             coalesce((p_daten->>'aktiv')::boolean, true))
     returning id into pid;
   else
+    if nullif(p_daten->>'gruppe', '') is not null
+       and not exists (select 1 from public.sf_gruppe where id = (p_daten->>'gruppe')::uuid and firma = p_firma) then
+      raise exception 'Produktgruppe nicht gefunden.';
+    end if;
     update public.sf_produkt set
+      gruppe = nullif(p_daten->>'gruppe', '')::uuid, mindestbestand = nullif(p_daten->>'mindestbestand', '')::integer,
       name = trim(p_daten->>'name'), preis_cent = (p_daten->>'preis_cent')::integer,
       ust = coalesce((p_daten->>'ust')::smallint, 0), bild = nullif(p_daten->>'bild', ''),
       farbe = nullif(p_daten->>'farbe', ''), seite = coalesce((p_daten->>'seite')::smallint, seite),
@@ -398,7 +483,9 @@ create or replace function public.sf_l_produkt_entfernen(p_firma uuid, p_id uuid
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
-  if exists (select 1 from public.sf_position where produkt = p_id) then
+  if exists (select 1 from public.sf_position where produkt = p_id)
+     or exists (select 1 from public.sf_einkauf_position where produkt = p_id)
+     or exists (select 1 from public.sf_lagerbuchung where produkt = p_id) then
     update public.sf_produkt set aktiv = false, geaendert = now() where id = p_id and firma = p_firma;
     return 'ausgeblendet';
   end if;
@@ -438,6 +525,8 @@ begin
     p as (select p.*, v.zeit, v.kasse_name from public.sf_position p join v on v.id = p.verkauf)
     select jsonb_build_object(
       'umsatz_cent', (select coalesce(sum(summe_cent), 0) from v),
+      'einkauf_cent', (select coalesce(sum(summe_cent), 0) from public.sf_einkauf
+                        where firma = p_firma and datum between p_von and p_bis),
       'belege', (select count(*) from v where art = 'verkauf'),
       'stornos', (select count(*) from v where art = 'storno'),
       'storno_cent', (select coalesce(-sum(summe_cent), 0) from v where art = 'storno'),
@@ -472,17 +561,252 @@ end;
 $$;
 
 -- ------------------------------------------------------------
+-- Produktgruppen
+-- ------------------------------------------------------------
+
+create or replace function public.sf_l_gruppen(p_firma uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'farbe', g.farbe, 'position', g.position,
+            'produkte', (select count(*) from public.sf_produkt p where p.gruppe = g.id and p.aktiv))
+            order by g.position, g.name), '[]')
+            from public.sf_gruppe g where g.firma = p_firma);
+end;
+$$;
+
+-- Anlegen (ohne id) oder ändern: { id, name, farbe }
+create or replace function public.sf_l_gruppe_speichern(p_firma uuid, p_daten jsonb) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  gid uuid := nullif(p_daten->>'id', '')::uuid;
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  if gid is null then
+    insert into public.sf_gruppe (firma, name, farbe, position)
+    values (p_firma, trim(p_daten->>'name'), coalesce(nullif(p_daten->>'farbe', ''), '#e0a030'),
+            (select coalesce(max(position), 0) + 1 from public.sf_gruppe where firma = p_firma))
+    returning id into gid;
+  else
+    update public.sf_gruppe set name = trim(p_daten->>'name'), farbe = coalesce(nullif(p_daten->>'farbe', ''), farbe)
+     where id = gid and firma = p_firma;
+    if not found then raise exception 'Produktgruppe nicht gefunden.'; end if;
+  end if;
+  return gid;
+end;
+$$;
+
+-- Reihenfolge: [ids]
+create or replace function public.sf_l_gruppen_ordnen(p_firma uuid, p_liste jsonb) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  update public.sf_gruppe g set position = e.nr
+    from jsonb_array_elements_text(p_liste) with ordinality e(id, nr)
+   where g.id = e.id::uuid and g.firma = p_firma;
+end;
+$$;
+
+-- Löschen: Produkte der Gruppe bleiben erhalten, nur ohne Gruppe
+create or replace function public.sf_l_gruppe_loeschen(p_firma uuid, p_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  delete from public.sf_gruppe where id = p_id and firma = p_firma;
+end;
+$$;
+
+-- Mehreren Produkten eine Gruppe geben (null = ohne Gruppe)
+create or replace function public.sf_l_gruppe_zuordnen(p_firma uuid, p_gruppe uuid, p_produkte jsonb) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  if p_gruppe is not null and not exists (select 1 from public.sf_gruppe where id = p_gruppe and firma = p_firma) then
+    raise exception 'Produktgruppe nicht gefunden.';
+  end if;
+  update public.sf_produkt p set gruppe = p_gruppe, geaendert = now()
+    from jsonb_array_elements_text(p_produkte) e(id)
+   where p.id = e.id::uuid and p.firma = p_firma;
+end;
+$$;
+
+-- ------------------------------------------------------------
+-- Lager und Einkauf
+-- ------------------------------------------------------------
+
+-- Lagerübersicht: je Produkt Bestand, Verkäufe der letzten p_tage Tage, Reichweite, Einkaufspreis, Marge
+create or replace function public.sf_l_lager(p_firma uuid, p_tage integer default 14) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  tage integer := greatest(1, least(coalesce(p_tage, 14), 365));
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  return (
+    with pr as (select * from public.sf_produkt where firma = p_firma and aktiv),
+    vk as (select p.produkt, sum(p.menge) menge
+             from public.sf_position p join public.sf_verkauf v on v.id = p.verkauf
+            where v.firma = p_firma and v.zeit >= now() - make_interval(days => tage)
+            group by p.produkt),
+    -- Verkaufstage im Zeitraum (Tage, an denen überhaupt verkauft wurde) – für den Schnitt je Verkaufstag
+    vt as (select count(distinct (zeit at time zone 'Europe/Berlin')::date) n
+             from public.sf_verkauf where firma = p_firma and art = 'verkauf' and zeit >= now() - make_interval(days => tage)),
+    ek as (select produkt, sum(menge) menge, sum(menge * preis_cent) wert
+             from public.sf_einkauf_position ep join public.sf_einkauf e on e.id = ep.einkauf
+            where e.firma = p_firma group by produkt)
+    select jsonb_build_object(
+      'tage', tage,
+      'verkaufstage', (select n from vt),
+      'produkte', coalesce(jsonb_agg(x order by x->>'gruppe_pos', x->>'name'), '[]'))
+    from (
+      select jsonb_build_object(
+        'id', pr.id, 'name', pr.name, 'gruppe', pr.gruppe,
+        'gruppe_name', g.name, 'farbe', coalesce(g.farbe, pr.farbe), 'gruppe_pos', lpad(coalesce(g.position, 9999)::text, 5, '0'),
+        'bestand', public.sf_bestand(pr.id), 'mindestbestand', pr.mindestbestand,
+        'verkauft', coalesce(vk.menge, 0),
+        'je_tag', round(coalesce(vk.menge, 0)::numeric / greatest((select n from vt), 1), 1),
+        'preis_cent', pr.preis_cent,
+        'ek_cent', case when ek.menge > 0 then round(ek.wert::numeric / ek.menge)::integer end,
+        'letzter_ek_cent', (select ep.preis_cent from public.sf_einkauf_position ep join public.sf_einkauf e on e.id = ep.einkauf
+                             where ep.produkt = pr.id order by e.datum desc, e.erstellt desc limit 1)) x
+        from pr left join public.sf_gruppe g on g.id = pr.gruppe
+        left join vk on vk.produkt = pr.id
+        left join ek on ek.produkt = pr.id
+    ) y);
+end;
+$$;
+
+-- Einkauf erfassen: { datum, laden, notiz, bild, positionen: [{ produkt, menge, preis_cent }] }
+create or replace function public.sf_l_einkauf_speichern(p_firma uuid, p_daten jsonb) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  eid uuid;
+  pos jsonb;
+  nr integer := 0;
+  pname text;
+  summe integer := 0;
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  if jsonb_typeof(p_daten->'positionen') <> 'array' or jsonb_array_length(p_daten->'positionen') not between 1 and 200 then
+    raise exception 'Der Einkauf braucht mindestens ein Produkt.';
+  end if;
+  insert into public.sf_einkauf (firma, datum, laden, notiz, bild, von)
+  values (p_firma, coalesce(nullif(p_daten->>'datum', '')::date, (now() at time zone 'Europe/Berlin')::date),
+          trim(coalesce(p_daten->>'laden', '')), trim(coalesce(p_daten->>'notiz', '')), nullif(p_daten->>'bild', ''), auth.uid())
+  returning id into eid;
+  for pos in select e from jsonb_array_elements(p_daten->'positionen') e loop
+    select name into pname from public.sf_produkt where id = (pos->>'produkt')::uuid and firma = p_firma;
+    if pname is null then raise exception 'Produkt nicht gefunden.'; end if;
+    nr := nr + 1;
+    insert into public.sf_einkauf_position (einkauf, nr, produkt, name, menge, preis_cent)
+    values (eid, nr, (pos->>'produkt')::uuid, pname, (pos->>'menge')::integer, (pos->>'preis_cent')::integer);
+    summe := summe + (pos->>'menge')::integer * (pos->>'preis_cent')::integer;
+  end loop;
+  update public.sf_einkauf set summe_cent = summe where id = eid;
+  return eid;
+end;
+$$;
+
+-- Einkäufe im Zeitraum (ohne Foto; hat_bild sagt, ob eins da ist)
+create or replace function public.sf_l_einkaeufe(p_firma uuid, p_von date, p_bis date) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+            'id', e.id, 'datum', e.datum, 'laden', e.laden, 'notiz', e.notiz, 'summe_cent', e.summe_cent,
+            'hat_bild', e.bild is not null, 'erstellt', e.erstellt,
+            'positionen', (select coalesce(jsonb_agg(jsonb_build_object('produkt', ep.produkt, 'name', ep.name,
+                             'menge', ep.menge, 'preis_cent', ep.preis_cent) order by ep.nr), '[]')
+                             from public.sf_einkauf_position ep where ep.einkauf = e.id))
+            order by e.datum desc, e.erstellt desc), '[]')
+            from public.sf_einkauf e where e.firma = p_firma and e.datum between p_von and p_bis);
+end;
+$$;
+
+create or replace function public.sf_l_einkauf_bild(p_firma uuid, p_id uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  return (select bild from public.sf_einkauf where id = p_id and firma = p_firma);
+end;
+$$;
+
+-- Falsch erfassten Einkauf löschen (Bestand rechnet sich danach neu)
+create or replace function public.sf_l_einkauf_loeschen(p_firma uuid, p_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  delete from public.sf_einkauf where id = p_id and firma = p_firma;
+end;
+$$;
+
+-- Inventur/Korrektur: [{ produkt, gezaehlt } oder { produkt, menge }, grund, notiz]
+-- gezaehlt: die gezählte Menge; gebucht wird die Differenz zum berechneten Bestand.
+-- menge: direkte Änderung (z. B. -3 verdorben). Antwort: Anzahl Buchungen.
+create or replace function public.sf_l_lager_buchen(p_firma uuid, p_liste jsonb) returns integer
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  e jsonb;
+  pid uuid;
+  diff integer;
+  n integer := 0;
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  for e in select x from jsonb_array_elements(p_liste) x loop
+    pid := (e->>'produkt')::uuid;
+    if not exists (select 1 from public.sf_produkt where id = pid and firma = p_firma) then
+      raise exception 'Produkt nicht gefunden.';
+    end if;
+    if e ? 'gezaehlt' then
+      diff := (e->>'gezaehlt')::integer - coalesce(public.sf_bestand(pid), 0);
+      if diff = 0 and public.sf_bestand(pid) is null and (e->>'gezaehlt')::integer = 0 then
+        continue;
+      end if;
+      if diff = 0 then continue; end if;
+    else
+      diff := (e->>'menge')::integer;
+      if diff = 0 then continue; end if;
+    end if;
+    insert into public.sf_lagerbuchung (firma, produkt, menge, grund, notiz, von)
+    values (p_firma, pid, diff, coalesce(nullif(e->>'grund', ''), case when e ? 'gezaehlt' then 'inventur' else 'sonstiges' end),
+            trim(coalesce(e->>'notiz', '')), auth.uid());
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
+
+-- Lagerbuchungen (Korrekturen) im Zeitraum
+create or replace function public.sf_l_lagerbuchungen(p_firma uuid, p_von date, p_bis date) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('zeit', l.zeit, 'produkt', p.name, 'menge', l.menge,
+            'grund', l.grund, 'notiz', l.notiz) order by l.zeit desc), '[]')
+            from public.sf_lagerbuchung l join public.sf_produkt p on p.id = l.produkt
+           where l.firma = p_firma and (l.zeit at time zone 'Europe/Berlin')::date between p_von and p_bis);
+end;
+$$;
+
+-- ------------------------------------------------------------
 -- Rechte
 -- ------------------------------------------------------------
 revoke all on function public.sf_ist_kgs(uuid), public.sf_meine_firma(uuid), public.sf_kassen_firma(),
-  public.sf_produkt_json(public.sf_produkt) from public, anon, authenticated;
+  public.sf_produkt_json(public.sf_produkt), public.sf_bestand(uuid) from public, anon, authenticated;
 revoke all on function public.sf_kasse_start(), public.sf_kasse_buchen(jsonb), public.sf_l_start(),
   public.sf_l_firma_anlegen(text, uuid), public.sf_l_firma_umbenennen(uuid, text), public.sf_l_kollegen(uuid),
   public.sf_l_kollege(uuid, text, boolean), public.sf_l_produkte(uuid), public.sf_l_produkt_speichern(uuid, jsonb),
   public.sf_l_produkte_ordnen(uuid, jsonb), public.sf_l_produkt_entfernen(uuid, uuid), public.sf_l_kassen(uuid),
-  public.sf_l_auswertung(uuid, date, date), public.sf_l_buchungen(uuid, date, date) from public, anon;
+  public.sf_l_auswertung(uuid, date, date), public.sf_l_buchungen(uuid, date, date),
+  public.sf_l_gruppen(uuid), public.sf_l_gruppe_speichern(uuid, jsonb), public.sf_l_gruppen_ordnen(uuid, jsonb),
+  public.sf_l_gruppe_loeschen(uuid, uuid), public.sf_l_gruppe_zuordnen(uuid, uuid, jsonb), public.sf_l_lager(uuid, integer),
+  public.sf_l_einkauf_speichern(uuid, jsonb), public.sf_l_einkaeufe(uuid, date, date), public.sf_l_einkauf_bild(uuid, uuid),
+  public.sf_l_einkauf_loeschen(uuid, uuid), public.sf_l_lager_buchen(uuid, jsonb), public.sf_l_lagerbuchungen(uuid, date, date) from public, anon;
 grant execute on function public.sf_kasse_start(), public.sf_kasse_buchen(jsonb), public.sf_l_start(),
   public.sf_l_firma_anlegen(text, uuid), public.sf_l_firma_umbenennen(uuid, text), public.sf_l_kollegen(uuid),
   public.sf_l_kollege(uuid, text, boolean), public.sf_l_produkte(uuid), public.sf_l_produkt_speichern(uuid, jsonb),
   public.sf_l_produkte_ordnen(uuid, jsonb), public.sf_l_produkt_entfernen(uuid, uuid), public.sf_l_kassen(uuid),
-  public.sf_l_auswertung(uuid, date, date), public.sf_l_buchungen(uuid, date, date) to authenticated;
+  public.sf_l_auswertung(uuid, date, date), public.sf_l_buchungen(uuid, date, date),
+  public.sf_l_gruppen(uuid), public.sf_l_gruppe_speichern(uuid, jsonb), public.sf_l_gruppen_ordnen(uuid, jsonb),
+  public.sf_l_gruppe_loeschen(uuid, uuid), public.sf_l_gruppe_zuordnen(uuid, uuid, jsonb), public.sf_l_lager(uuid, integer),
+  public.sf_l_einkauf_speichern(uuid, jsonb), public.sf_l_einkaeufe(uuid, date, date), public.sf_l_einkauf_bild(uuid, uuid),
+  public.sf_l_einkauf_loeschen(uuid, uuid), public.sf_l_lager_buchen(uuid, jsonb), public.sf_l_lagerbuchungen(uuid, date, date) to authenticated;

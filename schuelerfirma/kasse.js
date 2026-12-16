@@ -72,23 +72,38 @@
       nav.append(b);
     });
   }
+  // Bestand an der Kasse: Stand vom letzten Abgleich minus Verkäufe, die noch nicht hochgeladen sind
+  function bestandHier(p) {
+    if (p.bestand == null) return null;
+    let b = p.bestand;
+    lies(K.warte(), []).forEach((v) => v.positionen.forEach((x) => { if (x.produkt === p.id) b -= x.menge; }));
+    return b;
+  }
+  // Kachel bauen (gleicher Aufbau wie in verwaltung.js)
+  function kachel(p, opt) {
+    const b = document.createElement(opt && opt.tag || 'button');
+    if (b.tagName === 'BUTTON') b.type = 'button';
+    b.className = 'kachel ' + (p.bild ? 'mit-bild' : 'ohne-bild');
+    if (p.farbe) b.style.setProperty('--kachel', p.farbe);
+    if (p.bild) { const i = document.createElement('img'); i.alt = ''; i.src = p.bild; i.draggable = false; b.append(i); }
+    const t = document.createElement('span'); t.className = 'text';
+    const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name || 'Neues Produkt';
+    const pr = document.createElement('span'); pr.className = 'preis'; pr.textContent = euro(p.preis_cent || 0);
+    t.append(n, pr); b.append(t);
+    return b;
+  }
   function rasterZeichnen() {
     const r = $('raster'); r.textContent = '';
     const liste = produkteDerSeite();
     $('leer').hidden = !!((daten && daten.produkte) || []).length;
     liste.forEach((p) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'kachel';
+      const b = kachel(p);
       b.setAttribute('aria-label', p.name + ', ' + euro(p.preis_cent));
-      const bild = document.createElement('div'); bild.className = 'bild';
-      if (p.farbe) bild.style.setProperty('--kachel', p.farbe);
-      if (p.bild) { const i = document.createElement('img'); i.alt = ''; i.src = p.bild; i.draggable = false; bild.append(i); }
-      else { const s = document.createElement('span'); s.textContent = p.name.slice(0, 2).toUpperCase(); bild.append(s); }
-      const t = document.createElement('div'); t.className = 'text';
-      const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name;
-      const pr = document.createElement('span'); pr.className = 'preis'; pr.textContent = euro(p.preis_cent);
-      t.append(n, pr);
-      b.append(bild, t);
+      const best = bestandHier(p);
+      if (best != null && (best <= 0 || (p.mindestbestand != null && best <= p.mindestbestand))) {
+        const l = document.createElement('span'); l.className = 'lager' + (best <= 0 ? ' leer' : '');
+        l.textContent = best <= 0 ? 'leer?' : 'noch ' + best; b.append(l);
+      }
       const im = bon.find((x) => x.produkt.id === p.id);
       if (im) { const a = document.createElement('span'); a.className = 'anzahl'; a.textContent = im.menge; b.append(a); }
       b.onclick = () => hinzu(p);
@@ -269,7 +284,8 @@
           schreib(K.fehler(), fl.slice(-200));
         }
       }
-      if (!daten || !daten.stand || Date.now() - new Date(daten.holen || 0).getTime() > 5 * 60e3) await produkteHolen();
+      // nach hochgeladenen Verkäufen sofort neu holen, damit der Bestand stimmt
+      if (warte.length || !daten || !daten.stand || Date.now() - new Date(daten.holen || 0).getTime() > 5 * 60e3) await produkteHolen();
       zuletzt = new Date().toISOString(); schreib('sf.zuletzt', zuletzt);
     } catch (e) {
       fehler = true;

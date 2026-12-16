@@ -23,10 +23,21 @@ Adresse: `/schuelerfirma/` (Kasse) und `/schuelerfirma/verwaltung/` (Lehrkräfte
   Keine Daten über Käufer oder verkaufende Schüler.
 - Gerät: zuletzt geladene Produkte, Warteschlange, Belege der letzten 14 Tage (für „Heute“ und Storno).
 
+## Verwaltung
+- **Produkte:** Foto, Preis, Seite, Mindestbestand, Umsatzsteuer; **Produktgruppen** mit Farbe (= Kachelfarbe ohne Foto),
+  anlegen, umbenennen, sortieren, löschen (Produkte bleiben), Produkte zuordnen.
+- **Lager:** Bestand je Produkt (Einkäufe − Verkäufe ± Korrekturen, immer berechnet), Verkäufe und Schnitt je Verkaufstag,
+  Reichweite, Einkaufspreis Ø, Gewinn je Stück; Inventur (gezählte Mengen), Korrektur (verdorben, Eigenverbrauch …),
+  **Einkaufsliste** mit Mengenvorschlag → „Als Einkauf übernehmen“.
+- **Einkauf:** Datum, Laden, Positionen (Produkt, Menge, Preis je Stück), Foto vom Kassenzettel, CSV-Export.
+- **Auswertung:** Einnahmen, Einkäufe, Überschuss, Gewinn auf Verkauftes, Balken je Tag, je Produkt und Kasse, CSV.
+- Kasse zeigt „noch N“ bzw. „leer?“ auf der Kachel, wenn der Mindestbestand erreicht ist (Stand letzter Abgleich minus noch nicht hochgeladene Verkäufe; verkaufen geht trotzdem).
+
 ## Später geplant
-Einkauf mit Belegfoto, Kassenbuch mit Anfangsbestand und gezähltem Bargeld (Tagesabschluss), EÜR-Export für die Steuererklärung.
+Kassenbuch mit Anfangsbestand und gezähltem Bargeld (Tagesabschluss), EÜR-Export für die Steuererklärung.
 Konzept: `server/KONZEPT.md`.
 
 ## Demo (Option „Development“)
-`python3 server/demo/demo-bauen.py` baut `server/demo/kasse-demo.html`: die echte Kasse mit simuliertem Server
-(`demo-mock.js`, Beispielprodukte, Schalter „WLAN aus“). Zum Ausprobieren ohne lehrkram.de; wird nicht ausgeliefert.
+`python3 server/demo/demo-bauen.py ZIELORDNER` baut `index.html` (Kasse) und `verwaltung.html`: die echten Seiten mit
+simuliertem Server (`demo-mock.js`: Beispielprodukte, Gruppen, Einkäufe, Verkäufe der letzten 14 Tage, Schalter „WLAN aus“).
+Beide Seiten teilen sich die Daten im Browser. Liegt öffentlich unter semmikgs/private/schuelerfirma-kasse-demo; wird nicht ausgeliefert.

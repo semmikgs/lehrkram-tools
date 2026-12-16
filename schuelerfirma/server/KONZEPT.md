@@ -16,9 +16,12 @@ Beleg (Verkauf/Storno) → Positionen mit Name und Preis zum Verkaufszeitpunkt.
 - Produkte ändert nur die Verwaltung; Kassen holen sie alle 5 Minuten. Ein Verkauf mit altem Preis bleibt gültig
   (es zählt, was kassiert wurde).
 
-## Stufe 2 (geplant, noch nicht gebaut)
-- **Einkauf:** Datum, Lieferant, Betrag, Steuersatz, Belegfoto, Zuordnung zu Produkten → Lagerbestand und Marge.
+## Stufe 2 (gebaut, 16.12.2026): Produktgruppen, Lager, Einkauf, Statistik
+- Bestand = Einkäufe − Verkäufe (+ Stornos) ± Korrekturen, nie gespeichert, immer berechnet (keine Konflikte mit den Kassen).
+- Produkte ohne Einkauf/Zählung haben keine Lagerführung (Bestand „–“).
+- Einkauf löschen ist erlaubt (Fehleingaben); Belege der Kasse bleiben unveränderlich.
+
+## Stufe 3 (geplant)
 - **Kassenbuch:** Anfangsbestand je Kasse und Tag, Entnahmen/Einlagen, gezähltes Bargeld beim Tagesabschluss, Differenz.
 - **Steuer:** Export als Einnahmen-Überschuss-Rechnung (Einnahmen nach Steuersatz, Ausgaben nach Kategorie) als CSV/PDF;
   Schuljahr bzw. Kalenderjahr wählbar.
-- **Lager:** Bestand = Einkauf − Verkauf (+ Storno), Warnung bei wenig Bestand an der Kasse.

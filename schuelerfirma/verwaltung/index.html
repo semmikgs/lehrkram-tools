@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Schülerfirma – Verwaltung</title>
 <link rel="icon" href="../bilder/kasse-icon.png">
 <link rel="stylesheet" href="../kasse.css">
@@ -42,28 +43,80 @@
     </div>
     <nav class="reiter" role="tablist">
       <button role="tab" data-reiter="produkte" aria-selected="true">Produkte</button>
-      <button role="tab" data-reiter="kassen">Kassen</button>
+      <button role="tab" data-reiter="lager">Lager</button>
+      <button role="tab" data-reiter="einkauf">Einkauf</button>
       <button role="tab" data-reiter="auswertung">Auswertung</button>
+      <button role="tab" data-reiter="kassen">Kassen</button>
       <button role="tab" data-reiter="einstellungen">Einstellungen</button>
     </nav>
 
+    <!-- Produkte und Produktgruppen -->
     <section data-teil="produkte">
+      <h2>Produktgruppen</h2>
+      <p class="leise">Die Farbe der Gruppe ist die Farbe der Kacheln an der Kasse (sichtbar bei Produkten ohne Foto).</p>
+      <div id="gruppenListe" class="gruppen"></div>
+      <p><button class="knopf" id="gruppeNeu" type="button">+ Produktgruppe</button></p>
+
       <div class="werkzeug">
+        <h2 class="flex">Produkte</h2>
         <button class="knopf haupt" id="produktNeu" type="button">+ Produkt</button>
-        <span class="leise">Reihenfolge mit ◀ ▶ ändern. Änderungen erscheinen an den Kassen beim nächsten Abgleich (spätestens nach 5 Minuten oder mit Tipp auf den Status unten links).</span>
       </div>
+      <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen übernehmen Änderungen beim nächsten Abgleich (spätestens nach 5 Minuten oder mit Tipp auf den Status unten links).</p>
       <div id="produktSeiten"></div>
       <details id="ausgeblendet" hidden><summary>Ausgeblendete Produkte</summary><div id="ausgeblendetListe" class="pliste"></div></details>
     </section>
 
-    <section data-teil="kassen" hidden>
-      <p>Jede Kasse braucht einen Code für das Tool <b>Schülerfirma</b>. Codes erstellst und druckst du unter
-        <a href="/konto/#gruppen">Mein Konto › Gruppen &amp; Teams</a> (Gruppe <b id="gruppenName"></b>).
-        Auf dem iPad die Kasse öffnen, Code eingeben, dann „Zum Home-Bildschirm“ hinzufügen.</p>
-      <table class="tabelle" id="kassenTabelle"></table>
-      <p><button class="knopf" id="kasseNeu" type="button">+ Kasse hinzufügen</button></p>
+    <!-- Lager -->
+    <section data-teil="lager" hidden>
+      <div class="werkzeug">
+        <label>Verkäufe der letzten
+          <select id="lagerTage"><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select></label>
+        <button class="knopf" id="inventurKnopf" type="button">Inventur (zählen)</button>
+        <button class="knopf haupt" id="inventurSpeichern" type="button" hidden>Gezählte Mengen speichern</button>
+        <button class="knopf grau" id="inventurAbbrechen" type="button" hidden>Abbrechen</button>
+      </div>
+      <p id="lagerHinweis" class="leise"></p>
+      <div class="scroll"><table class="tabelle lager" id="lagerTabelle"></table></div>
+
+      <h2>Einkaufsliste</h2>
+      <p class="leise">Alles, was den Mindestbestand erreicht hat oder leer ist. Vorschlag: so viel, dass es etwa eine Woche (5 Verkaufstage) reicht, mindestens aber das Doppelte des Mindestbestands.</p>
+      <div id="einkaufsliste"></div>
+
+      <details id="korrekturenBox"><summary>Korrekturen der letzten 30 Tage</summary><div id="korrekturen"></div></details>
     </section>
 
+    <!-- Einkauf -->
+    <section data-teil="einkauf" hidden>
+      <h2>Einkauf erfassen</h2>
+      <form id="einkaufForm" class="karte flach">
+        <div class="reihe">
+          <label>Datum <input type="date" id="ekDatum" required></label>
+          <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Edeka Schwarmstedt"></label>
+        </div>
+        <div class="scroll"><table class="tabelle" id="ekZeilen">
+          <thead><tr><th>Produkt</th><th class="z">Menge</th><th class="z">Preis je Stück</th><th class="z">Summe</th><th></th></tr></thead>
+          <tbody></tbody>
+          <tfoot><tr><td><button class="knopf klein" type="button" id="ekZeileNeu">+ Zeile</button></td><td></td><th class="z">Gesamt</th><th class="z" id="ekSumme">0,00 €</th><td></td></tr></tfoot>
+        </table></div>
+        <div class="reihe">
+          <label class="flex">Notiz <input id="ekNotiz" maxlength="300"></label>
+          <label>Foto vom Kassenzettel <input type="file" id="ekBild" accept="image/png,image/jpeg,image/webp,image/heic"></label>
+          <img id="ekVorschau" class="ekvorschau" alt="Kassenzettel" hidden>
+        </div>
+        <p id="ekFehler" class="fehler"></p>
+        <button class="knopf haupt" type="submit">Einkauf speichern</button>
+      </form>
+
+      <div class="werkzeug">
+        <h2 class="flex">Bisherige Einkäufe</h2>
+        <label>von <input type="date" id="ekVon"></label>
+        <label>bis <input type="date" id="ekBis"></label>
+        <button class="knopf" type="button" id="ekCsv">Einkäufe als CSV</button>
+      </div>
+      <div id="einkaufListe"></div>
+    </section>
+
+    <!-- Auswertung -->
     <section data-teil="auswertung" hidden>
       <div class="werkzeug">
         <label>von <input type="date" id="von"></label>
@@ -72,11 +125,21 @@
         <button class="knopf" type="button" data-zeitraum="woche">Woche</button>
         <button class="knopf" type="button" data-zeitraum="monat">Monat</button>
         <button class="knopf" type="button" data-zeitraum="jahr">Kalenderjahr</button>
-        <button class="knopf haupt" type="button" id="csv">Buchungen als CSV</button>
+        <button class="knopf haupt" type="button" id="csv">Verkäufe als CSV</button>
       </div>
       <div id="auswertungInhalt"></div>
     </section>
 
+    <!-- Kassen -->
+    <section data-teil="kassen" hidden>
+      <p>Jede Kasse braucht einen Code für das Tool <b>Schülerfirma</b>. Codes erstellst und druckst du unter
+        <a href="/konto/#gruppen">Mein Konto › Gruppen &amp; Teams</a> (Gruppe <b id="gruppenName"></b>).
+        Auf dem iPad die Kasse öffnen, Code eingeben, dann „Zum Home-Bildschirm“ hinzufügen.</p>
+      <table class="tabelle" id="kassenTabelle"></table>
+      <p><button class="knopf" id="kasseNeu" type="button">+ Kasse hinzufügen</button></p>
+    </section>
+
+    <!-- Einstellungen -->
     <section data-teil="einstellungen" hidden>
       <form id="umbenennenForm" class="reihe">
         <label>Name <input id="firmaName" maxlength="60" required></label>
@@ -99,14 +162,15 @@
   <form id="produktForm" method="dialog">
     <h2 id="pTitel">Produkt</h2>
     <div class="pform">
-      <div class="pvorschau"><div id="pVorschau" class="kachel"></div></div>
+      <div class="pvorschau" id="pVorschauBox"></div>
       <div class="pfelder">
         <label>Name <input id="pName" maxlength="40" required></label>
-        <label>Preis in € <input id="pPreis" inputmode="decimal" required placeholder="1,20"></label>
-        <label>Bild <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
-        <button class="knopf klein" type="button" id="pBildWeg">Bild entfernen</button>
-        <label>Farbe (ohne Bild) <input id="pFarbe" type="color" value="#e0a030"></label>
+        <label>Verkaufspreis in € <input id="pPreis" inputmode="decimal" required placeholder="1,20"></label>
+        <label>Produktgruppe <select id="pGruppe"></select></label>
+        <label>Foto <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
+        <button class="knopf klein" type="button" id="pBildWeg">Foto entfernen</button>
         <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
+        <label>Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
         <label>Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
       </div>
     </div>
@@ -115,9 +179,63 @@
       <button class="knopf warn" type="button" id="pEntfernen">Entfernen</button>
       <span class="platz"></span>
       <button class="knopf grau" type="button" id="pAbbrechen">Abbrechen</button>
-      <button class="knopf haupt" type="submit" id="pSpeichern">Speichern</button>
+      <button class="knopf haupt" type="submit">Speichern</button>
     </div>
   </form>
+</dialog>
+
+<!-- Produktgruppe bearbeiten -->
+<dialog id="gruppeDialog" class="dialog">
+  <form id="gruppeForm" method="dialog">
+    <h2 id="gTitel">Produktgruppe</h2>
+    <label>Name <input id="gName" maxlength="30" required></label>
+    <p class="feldtitel">Farbe</p>
+    <div id="gFarben" class="farben"></div>
+    <label class="wahl">eigene Farbe <input type="color" id="gFarbe" value="#e0a030"></label>
+    <p class="feldtitel">Produkte in dieser Gruppe</p>
+    <div id="gProdukte" class="gprodukte"></div>
+    <p id="gFehler" class="fehler"></p>
+    <div class="dialog-knoepfe">
+      <button class="knopf warn" type="button" id="gLoeschen">Gruppe löschen</button>
+      <span class="platz"></span>
+      <button class="knopf grau" type="button" id="gAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Bestand korrigieren -->
+<dialog id="korrekturDialog" class="dialog">
+  <form id="korrekturForm" method="dialog">
+    <h2 id="kTitel">Bestand korrigieren</h2>
+    <p id="kStand" class="leise"></p>
+    <div class="reihe">
+      <label>Änderung (+/−) <input id="kMenge" type="number" required step="1" inputmode="numeric" placeholder="-2"></label>
+      <label>Grund <select id="kGrund"><option value="verdorben">verdorben / kaputt</option><option value="eigenverbrauch">Eigenverbrauch / verschenkt</option><option value="sonstiges">sonstiges</option></select></label>
+    </div>
+    <label>Notiz <input id="kNotiz" maxlength="200"></label>
+    <p id="kFehler" class="fehler"></p>
+    <div class="dialog-knoepfe">
+      <span class="platz"></span>
+      <button class="knopf grau" type="button" id="kAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit">Buchen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Foto -->
+<dialog id="fotoDialog" class="dialog breit">
+  <img id="fotoBild" alt="Kassenzettel" class="foto">
+  <div class="dialog-knoepfe"><button class="knopf haupt" type="button" id="fotoZu">Schließen</button></div>
+</dialog>
+
+<!-- Rückfrage (statt confirm) -->
+<dialog id="frageDialog" class="dialog">
+  <p id="frageText"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="frageNein">Abbrechen</button>
+    <button class="knopf warn" type="button" id="frageJa">Ja</button>
+  </div>
 </dialog>
 
 <p class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>

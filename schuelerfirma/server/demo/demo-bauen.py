@@ -1,36 +1,62 @@
 #!/usr/bin/env python3
-"""Baut demo/kasse-demo.html: eine einzelne Datei mit der echten Kasse (kasse.css, kasse.js)
-und dem simulierten Server (demo-mock.js). Aufruf: python3 server/demo/demo-bauen.py [ziel.html]"""
+"""Baut die Demo (Option "Development"): Kasse und Verwaltung als je eine HTML-Datei mit
+simuliertem Server (demo-mock.js). Beide Seiten teilen sich die Daten im Browser.
+
+Aufruf: python3 server/demo/demo-bauen.py ZIELORDNER
+Ergebnis: ZIELORDNER/index.html (Kasse) und ZIELORDNER/verwaltung.html
+"""
 import re, sys, pathlib
+
 h = pathlib.Path(__file__).resolve().parent.parent.parent
-seite = (h / 'index.html').read_text()
-koerper = re.search(r'<body>(.*?)<script src="/lib/lehrkram.js">', seite, re.S).group(1)
-koerper = re.sub(r'<p class="fuss">.*?</p>', '', koerper, flags=re.S)
-koerper = koerper.replace('href="verwaltung/"', 'href="#"')
-demo_css = """
-.demo-kopf{height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:nowrap;overflow:hidden}
+ziel = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else h / 'server' / 'demo' / 'ausgabe')
+ziel.mkdir(parents=True, exist_ok=True)
+mock = (h / 'server' / 'demo' / 'demo-mock.js').read_text()
+
+DEMO_CSS = """
+.demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
 .demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
 .demo-info{margin-left:auto;font-size:14px;white-space:nowrap;opacity:.95}
-.demo-k{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.18);color:inherit;white-space:nowrap;min-height:40px}
+.demo-k{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.18);color:inherit;white-space:nowrap;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
 .demo-k.aus{background:#b3261e}
 @media(max-width:700px){.demo-info{display:none}.demo-marke{font-size:15px}}
 """
-html = f"""<title>Schülerfirma-Kasse Demo</title>
-<meta name="claude:search" content="Demo einer Tablet-Kasse für eine Schülerfirma: Produkte als große Bildkacheln antippen, Bon mit Summe, Bezahlen mit Rückgeldanzeige, Storno und Tagesübersicht. Ein Schalter simuliert WLAN-Ausfall, Verkäufe warten dann im Gerät und werden später abgeglichen. Ähnlich einer Kassen-App bzw. einem Point-of-Sale-System.">
+
+def seite(html_datei, css_dateien, js_datei, titel, ersetzungen):
+    quelle = html_datei.read_text()
+    koerper = re.search(r'<body[^>]*>(.*?)<script src="/lib/lehrkram.js">', quelle, re.S).group(1)
+    body_tag = re.search(r'<body[^>]*>', quelle).group(0)
+    koerper = re.sub(r'<p class="fuss">.*?</p>', '', koerper, flags=re.S)
+    for alt, neu in ersetzungen:
+        koerper = koerper.replace(alt, neu)
+    css = '\n'.join(c.read_text() for c in css_dateien) + DEMO_CSS
+    return f"""<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<title>{titel}</title>
 <style>
-{(h / 'kasse.css').read_text()}
-{demo_css}
+{css}
 </style>
+</head>
+{body_tag}
 {koerper}
 <script>
-{(h / 'server' / 'demo' / 'demo-mock.js').read_text()}
+{mock}
 </script>
 <script>
-{(h / 'kasse.js').read_text()}
+{js_datei.read_text()}
 </script>
+</body>
+</html>
 """
-ziel = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else h / 'server' / 'demo' / 'kasse-demo.html'
-ziel.write_text(html)
-print('geschrieben:', ziel, len(html) // 1024, 'KB')
+
+(ziel / 'index.html').write_text(seite(h / 'index.html', [h / 'kasse.css'], h / 'kasse.js', 'Schülerfirma-Kasse (Demo)',
+                                       [('href="verwaltung/"', 'href="verwaltung.html"')]))
+(ziel / 'verwaltung.html').write_text(seite(h / 'verwaltung' / 'index.html', [h / 'kasse.css', h / 'verwaltung' / 'verwaltung.css'],
+                                            h / 'verwaltung' / 'verwaltung.js', 'Schülerfirma-Verwaltung (Demo)',
+                                            [('href="../"', 'href="index.html"'), ('href="/konto/#gruppen"', 'href="#kassen"')]))
+print('geschrieben:', ziel / 'index.html', ziel / 'verwaltung.html')

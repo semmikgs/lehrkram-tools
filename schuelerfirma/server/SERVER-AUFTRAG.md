@@ -14,6 +14,10 @@ Danach erscheint „Schülerfirma“ unter
 `/konto/#gruppen` bei den Codes. Bitte prüfen, dass `Lehrkram.mitCode('schuelerfirma', …)` funktioniert.
 
 ## 2. Tool-SQL
+Stand 16.12.: zusätzlich Produktgruppen, Lager, Einkauf (Tabellen `sf_gruppe`, `sf_einkauf`, `sf_einkauf_position`,
+`sf_lagerbuchung`, Spalten `sf_produkt.gruppe`/`mindestbestand`). Lokal getestet: frische Installation zweimal und
+Aktualisierung über den Stand vom 15.12. Einkaufsfotos liegen als `data:image/jpeg` (max. ~900 KB) in `sf_einkauf.bild`.
+
 `server/setup.sql` (Präfix `sf_` im Schema `public`), per Telegram „Einspielen“.
 Braucht lesend `kern.zugang`, `kern.mitglied`, `kern.lerngruppe`, `kern.freigabe`, `kern.admin`, `auth.users`
 (alles in `security definer`-Funktionen mit `set search_path = ''`). Lokal zweimal gegen PostgreSQL 16 getestet.
@@ -22,7 +26,7 @@ Braucht lesend `kern.zugang`, `kern.mitglied`, `kern.lerngruppe`, `kern.freigabe
 Ole möchte Tools haben, die **nur der KGS Schwarmstedt** zur Verfügung stehen. Die Schülerfirma ist das erste.
 Vorschlag, wie es auf dem Server gelten soll (bitte mit Ole abstimmen, dann als Regel in `TOOL-VORGABEN.md`):
 
-1. **Steckbrief:** `"sichtbarkeit": "nur-kgs"` in `server/lehrkram.json` (sonst `"oeffentlich"`, Standard).
+1. **Steckbrief:** `"sichtbarkeit": "nur-kgs"` in `server/lehrkram.json` (wie bei /pruefwerk/; X-Robots-Tag setzt der Server beim Einrichten).
 2. **Nicht gelistet:** Solche Tools kommen **nicht** in `seite/daten/tools.json` bzw. die öffentliche Startseite
    und nicht in die Suche. Verlinkt sind sie nur im Kontomenü/`/konto/#tools` für KGS-Konten
    (in `lib/lehrkram.js` neue Rolle `kgs`, im selben Stand enthalten) und im KGS-Digital-Portal (IServ).
