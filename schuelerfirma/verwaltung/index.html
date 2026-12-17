@@ -16,28 +16,23 @@
   <!-- nicht angemeldet / keine Berechtigung -->
   <section id="hinweis" class="karte breit" hidden></section>
 
-  <!-- neue Firma -->
-  <section id="neu" class="karte breit" hidden>
-    <h1>Schülerfirma einrichten</h1>
-    <p>Jede Kasse (iPad) meldet sich mit einem eigenen Code an. Die Kassen sind die Mitglieder einer Lerngruppe in deinem Konto.</p>
-    <form id="neuForm">
-      <label>Name der Schülerfirma <input id="neuName" required maxlength="60" placeholder="z. B. Pausenkiosk"></label>
-      <fieldset>
-        <legend>Kassen</legend>
-        <label class="wahl"><input type="radio" name="gruppeArt" value="neu" checked> Neue Gruppe mit
-          <select id="neuAnzahl"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select> Kassen anlegen</label>
-        <label class="wahl"><input type="radio" name="gruppeArt" value="alt"> Vorhandene Gruppe verwenden:
-          <select id="neuGruppe"></select></label>
-      </fieldset>
-      <button class="knopf haupt" type="submit">Einrichten</button>
-      <p id="neuFehler" class="fehler"></p>
+  <!-- Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen -->
+  <section id="admin" class="karte breit admin" hidden>
+    <h2>Schülerfirmen (Seiten-Admin)</h2>
+    <div id="adminListe"></div>
+    <form id="adminNeu" class="reihe">
+      <label class="flex">Neue Firma <input id="adminName" maxlength="60" required placeholder="z. B. Willis Café"></label>
+      <label class="flex">E-Mail der Leitung <input id="adminLeitung" type="email" required placeholder="name@kgsschwarmstedt.de"></label>
+      <button class="knopf haupt" type="submit">Anlegen</button>
     </form>
+    <p id="adminFehler" class="fehler"></p>
   </section>
 
   <!-- Firma -->
   <section id="firma" hidden>
     <div class="firmenkopf">
       <h1 id="firmaTitel">Schülerfirma</h1>
+      <span id="meineRollen" class="rollen"></span>
       <select id="firmaWahl" aria-label="Schülerfirma wählen" hidden></select>
       <a class="knopf" href="../">Zur Kasse</a>
     </div>
@@ -46,7 +41,7 @@
       <button role="tab" data-reiter="lager">Lager</button>
       <button role="tab" data-reiter="einkauf">Einkauf</button>
       <button role="tab" data-reiter="auswertung">Auswertung</button>
-      <button role="tab" data-reiter="kassen">Kassen</button>
+      <button role="tab" data-reiter="team">Team</button>
       <button role="tab" data-reiter="einstellungen">Einstellungen</button>
     </nav>
 
@@ -55,11 +50,11 @@
       <h2>Produktgruppen</h2>
       <p class="leise">Die Farbe der Gruppe ist die Farbe der Kacheln an der Kasse (sichtbar bei Produkten ohne Foto).</p>
       <div id="gruppenListe" class="gruppen"></div>
-      <p><button class="knopf" id="gruppeNeu" type="button">+ Produktgruppe</button></p>
+      <p><button class="knopf" id="gruppeNeu" type="button" data-rolle="verkauf">+ Produktgruppe</button></p>
 
       <div class="werkzeug">
         <h2 class="flex">Produkte</h2>
-        <button class="knopf haupt" id="produktNeu" type="button">+ Produkt</button>
+        <button class="knopf haupt" id="produktNeu" type="button" data-rolle="verkauf">+ Produkt</button>
       </div>
       <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen übernehmen Änderungen beim nächsten Abgleich (spätestens nach 5 Minuten oder mit Tipp auf den Status unten links).</p>
       <div id="produktSeiten"></div>
@@ -71,7 +66,7 @@
       <div class="werkzeug">
         <label>Verkäufe der letzten
           <select id="lagerTage"><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select></label>
-        <button class="knopf" id="inventurKnopf" type="button">Inventur (zählen)</button>
+        <button class="knopf" id="inventurKnopf" type="button" data-rolle="verkauf">Inventur (zählen)</button>
         <button class="knopf haupt" id="inventurSpeichern" type="button" hidden>Gezählte Mengen speichern</button>
         <button class="knopf grau" id="inventurAbbrechen" type="button" hidden>Abbrechen</button>
       </div>
@@ -87,8 +82,8 @@
 
     <!-- Einkauf -->
     <section data-teil="einkauf" hidden>
-      <h2>Einkauf erfassen</h2>
-      <form id="einkaufForm" class="karte flach">
+      <h2 data-rolle="finanzen verkauf">Einkauf erfassen</h2>
+      <form id="einkaufForm" class="karte flach" data-rolle="finanzen verkauf">
         <div class="reihe">
           <label>Datum <input type="date" id="ekDatum" required></label>
           <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Edeka Schwarmstedt"></label>
@@ -130,27 +125,34 @@
       <div id="auswertungInhalt"></div>
     </section>
 
-    <!-- Kassen -->
-    <section data-teil="kassen" hidden>
-      <p>Jede Kasse braucht einen Code für das Tool <b>Schülerfirma</b>. Codes erstellst und druckst du unter
-        <a href="/konto/#gruppen">Mein Konto › Gruppen &amp; Teams</a> (Gruppe <b id="gruppenName"></b>).
-        Auf dem iPad die Kasse öffnen, Code eingeben, dann „Zum Home-Bildschirm“ hinzufügen.</p>
-      <table class="tabelle" id="kassenTabelle"></table>
-      <p><button class="knopf" id="kasseNeu" type="button">+ Kasse hinzufügen</button></p>
+    <!-- Team -->
+    <section data-teil="team" hidden>
+      <p>Wer verkauft, meldet sich an einem beliebigen Gerät mit dem <b>eigenen Code</b> an – so ist nachvollziehbar, wer im Einsatz war.
+        Für eine gemeinsame Kasse einfach ein Mitglied „Kasse 1“ anlegen und dessen Code am Gerät verwenden.
+        Codes erzeugen und drucken: <a href="/konto/#gruppen">Mein Konto › Gruppen &amp; Teams</a> (Tool „Schülerfirma“).
+        Alle Lehrkräfte einer gemeinsamen Gruppe können dort Codes erstellen.</p>
+      <div id="teamListe"></div>
+      <form id="teamVerknuepfen" class="reihe" data-rolle="personal">
+        <label class="flex">Lerngruppe als Team verknüpfen <select id="teamGruppe"></select></label>
+        <button class="knopf" type="submit">Verknüpfen</button>
+      </form>
+      <p id="teamFehler" class="fehler"></p>
     </section>
 
     <!-- Einstellungen -->
     <section data-teil="einstellungen" hidden>
-      <form id="umbenennenForm" class="reihe">
+      <form id="umbenennenForm" class="reihe" data-rolle="leitung">
         <label>Name <input id="firmaName" maxlength="60" required></label>
         <button class="knopf" type="submit">Speichern</button>
       </form>
-      <h2>Lehrkräfte dieser Firma</h2>
-      <p class="leise">Nur Konten mit @kgsschwarmstedt.de. Hinzufügen kann, wem die Kassen-Gruppe gehört.</p>
-      <ul id="kollegen" class="kollegen"></ul>
-      <form id="kollegeForm" class="reihe">
-        <label>E-Mail <input id="kollegeMail" type="email" placeholder="name@kgsschwarmstedt.de" required></label>
-        <button class="knopf" type="submit">Hinzufügen</button>
+      <h2>Lehrkräfte und Rollen</h2>
+      <p class="leise"><b>Leitung</b>: alles, auch Lehrkräfte und Rollen · <b>Finanzen</b>: Einkauf, Auswertung, Export ·
+        <b>Verkauf</b>: Produkte, Gruppen, Lager, Einkauf · <b>Personal</b>: Team und Codes. Ansehen dürfen alle Lehrkräfte der Firma.
+        Nur Konten mit @kgsschwarmstedt.de; Rollen ändert die Leitung.</p>
+      <div class="scroll"><table class="tabelle" id="lehrkraefte"></table></div>
+      <form id="kollegeForm" class="reihe" data-rolle="leitung">
+        <label class="flex">E-Mail <input id="kollegeMail" type="email" placeholder="name@kgsschwarmstedt.de" required></label>
+        <button class="knopf" type="submit">Hinzufügen (Rolle Verkauf)</button>
       </form>
       <p id="kollegeFehler" class="fehler"></p>
     </section>

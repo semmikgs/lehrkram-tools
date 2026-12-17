@@ -3,48 +3,45 @@
 Repo `semmikgs/lehrkram-tools`, Ordner `schuelerfirma/`, Adresse `/schuelerfirma/`.
 Bitte erst prüfen (Branch `entwicklung`), Ergebnis in `SERVER-STATUS.md`, dann nach Oles OK einrichten.
 
-## 1. Tool-Eintrag für Codes (Plattform-Handarbeit)
-Die Kassen (iPads) melden sich mit Codes an. Dafür braucht es einen Eintrag in `kern.tool`:
+## Stand 17.12.2026 – Befund vom 16.12. behoben (Umbau nach Absprache mit Ole)
+- Die Firma hängt an **keiner** Lerngruppe mehr: `sf_firma.lerngruppe` entfällt (Übernahme-Block in setup.sql).
+  Team-Gruppen stehen in `sf_firma_gruppe` mit `on delete cascade` → Lerngruppe löschen oder Konto löschen
+  blockiert nichts mehr, Belege/Lager/Einkäufe bleiben bei der Firma.
+- Firma legt der **Seiten-Admin** an (`sf_a_firma_anlegen`, `sf_a_lehrkraft`); Lehrkräfte mit Rollen
+  `leitung`, `finanzen`, `verkauf`, `personal` (Prüfung in `sf_pruefen`; die letzte Leitung bleibt).
+- Jede:r Verkäufer:in hat einen **eigenen Code** (Mitglied einer verknüpften Lerngruppe). Belege tragen, wer verkauft hat;
+  Belege einer Vorgängerin am selben Gerät werden mit deren Namen angenommen, wenn deren Code zur Firma gehört.
+
+## 1. Plattform (Handarbeit): lehrkram-plattform `entwicklung`
+- **`sql/011_gemeinsame_gruppen.sql`** – gemeinsame Lerngruppen: `kern.gruppe_lehrkraft`, `kern.meine_gruppe` erweitert,
+  neue Policies für `kern.lerngruppe` (lesen/ändern alle Lehrkräfte der Gruppe, löschen nur Gründerin, `update` nur `name, archiviert`),
+  Funktionen `gruppe_lehrkraefte`, `gruppe_lehrkraft_hinzufuegen`, `gruppe_lehrkraft_entfernen`, `gruppe_uebergeben`,
+  Trigger vor dem Löschen eines Lehrkraft-Kontos: gemeinsame Gruppen gehen an die am längsten dabei Lehrkraft.
+  Lokal getestet (PostgreSQL 16, zweimal, Rechte-Tests).
+- **`functions/lehrkram-codes/index.ts`** (konto_loeschen): Codes gemeinsamer Gruppen werden nicht mehr gelöscht. Edge Function neu ausrollen.
+- **`/konto/`**: Karte „Lehrkräfte dieser Gruppe“ (hinzufügen, entfernen, verlassen, übergeben); „Gruppe löschen“ nur für die Gründerin.
+  Nicht im Browser gegen echte Daten getestet – bitte im Testbrowser prüfen.
+- Datenschutz Abschnitt 6 (gemeinsame Gruppen) und 6d (Verkäufer:innen werden gespeichert) angepasst.
+
+## 2. Tool-Eintrag für Codes (Handarbeit)
 ```sql
 insert into kern.tool (id, bereich, name, code_domain, pfad, bereiche, codes)
 values ('schuelerfirma', 'schule', 'Schülerfirma', 'schuelerfirma.local', '/schuelerfirma/', '{schule}', true)
 on conflict (id) do nothing;
 ```
-Danach erscheint „Schülerfirma“ unter
-`/konto/#gruppen` bei den Codes. Bitte prüfen, dass `Lehrkram.mitCode('schuelerfirma', …)` funktioniert.
 
-## 2. Tool-SQL
-Stand 16.12.: zusätzlich Produktgruppen, Lager, Einkauf (Tabellen `sf_gruppe`, `sf_einkauf`, `sf_einkauf_position`,
-`sf_lagerbuchung`, Spalten `sf_produkt.gruppe`/`mindestbestand`). Lokal getestet: frische Installation zweimal und
-Aktualisierung über den Stand vom 15.12. Einkaufsfotos liegen als `data:image/jpeg` (max. ~900 KB) in `sf_einkauf.bild`.
+## 3. Tool-SQL
+`server/setup.sql` (Präfix `sf_`, Schema `public`), per Telegram „Einspielen“, **nach** 011.
+Lokal getestet: frische Installation zweimal, Aktualisierung über den Stand vom 15./16.12., Rechte je Rolle,
+Nicht-KGS-Konten, Verkäufer-Wechsel, Löschen von Lerngruppe und Konto (Firma bleibt).
+Rechte: Schleife am Ende entzieht allen `sf_*`-Funktionen die Rechte und gibt nur `sf_kasse_*`, `sf_l_*`, `sf_a_*` an `authenticated`.
 
-`server/setup.sql` (Präfix `sf_` im Schema `public`), per Telegram „Einspielen“.
-Braucht lesend `kern.zugang`, `kern.mitglied`, `kern.lerngruppe`, `kern.freigabe`, `kern.admin`, `auth.users`
-(alles in `security definer`-Funktionen mit `set search_path = ''`). Lokal zweimal gegen PostgreSQL 16 getestet.
+## 4. Sichtbarkeit „nur KGS“
+`"sichtbarkeit": "nur-kgs"` im Steckbrief (X-Robots-Tag beim Einrichten), robots.txt und Datenschutz im Plattform-Repo.
 
-## 3. Sichtbarkeit „nur KGS“ – neue Regel für die Plattform
-Ole möchte Tools haben, die **nur der KGS Schwarmstedt** zur Verfügung stehen. Die Schülerfirma ist das erste.
-Vorschlag, wie es auf dem Server gelten soll (bitte mit Ole abstimmen, dann als Regel in `TOOL-VORGABEN.md`):
+## 5. Service Worker
+`/schuelerfirma/sw.js` (Version `sf-kasse-2`); laut Prüfung vom 16.12. keine Serveränderung nötig.
 
-1. **Steckbrief:** `"sichtbarkeit": "nur-kgs"` in `server/lehrkram.json` (wie bei /pruefwerk/; X-Robots-Tag setzt der Server beim Einrichten).
-2. **Nicht gelistet:** Solche Tools kommen **nicht** in `seite/daten/tools.json` bzw. die öffentliche Startseite
-   und nicht in die Suche. Verlinkt sind sie nur im Kontomenü/`/konto/#tools` für KGS-Konten
-   (in `lib/lehrkram.js` neue Rolle `kgs`, im selben Stand enthalten) und im KGS-Digital-Portal (IServ).
-3. **Keine Suchmaschinen:** Für die Adresse `X-Robots-Tag: noindex, nofollow` setzen (Caddy) und in
-   `robots.txt` `Disallow: /schuelerfirma/`.
-4. **Daten nur für KGS:** Die eigentliche Absicherung liegt in der Datenbank: Jede Funktion prüft
-   KGS-Konto (`@kgsschwarmstedt.de`, freigeschaltet, oder Seiten-Admin). Kassen-Codes gelten nur,
-   wenn die Lerngruppe einem KGS-Konto gehört. Die statischen Seiten selbst enthalten keine Daten.
-5. **Optional später:** Zugriff auf die Seiten nur aus dem Schulnetz oder nach Anmeldung (Caddy-Regel) –
-   dann müsste die Kasse offline weiter starten können (Service Worker `sw.js` ist vorhanden).
-
-## 4. Service Worker
-`/schuelerfirma/sw.js` (Bereich `/schuelerfirma/`) speichert die Seiten und `/lib/lehrkram.js` für den Offline-Start.
-Bitte sicherstellen, dass `sw.js` ohne lange Cache-Zeit ausgeliefert wird (`Cache-Control: no-cache`) und die
-CSP `worker-src 'self'` (bzw. `script-src 'self'`) zulässt. Bilder der Produkte sind `data:image/…`-Adressen
-(wie die Vereinslogos), `img-src data:` muss also erlaubt bleiben.
-
-## 5. Hinweis zu lib/lehrkram.js (kein Muss)
-`Sitzung.erneuern()` meldet die Sitzung ab, wenn das Erneuern scheitert – **auch bei Netzausfall**.
-Die Kasse fängt das selbst ab (stellt die Sitzung bei Netzfehlern wieder her). Besser wäre in der lib:
-bei `TypeError` (kein Netz) die Sitzung behalten und nur bei Ablehnung durch den Server löschen.
+## Reihenfolge nach Prüfung und Oles OK
+011 einspielen + Edge Function ausrollen → `kern.tool` 'schuelerfirma' → plattform `entwicklung` nach `main` →
+tools `entwicklung` nach `main` → Telegram „Einrichten“, „Einspielen“ → Ole legt als Seiten-Admin „Willis Café“ an.

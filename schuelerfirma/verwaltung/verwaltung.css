@@ -80,3 +80,20 @@ h2.flex { margin: 18px 0 0; }
 .pliste .kachel.ohne-bild .name { font-size: 17px; }
 .pliste .kachel .name { font-size: 15px; }
 .pliste .kachel .preis { font-size: 14px; }
+
+/* Rollen: Bedienelemente nur mit passender Rolle (Server prüft zusätzlich) */
+[data-rolle] { display: none !important; }
+body.r-leitung [data-rolle], body.r-verkauf [data-rolle~="verkauf"], body.r-finanzen [data-rolle~="finanzen"],
+body.r-personal [data-rolle~="personal"] { display: revert !important; }
+body.r-leitung form[data-rolle], body.r-verkauf form[data-rolle~="verkauf"], body.r-finanzen form[data-rolle~="finanzen"],
+body.r-personal form[data-rolle~="personal"] { display: flex !important; }
+body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[data-rolle~="verkauf"], body.r-leitung form.karte[data-rolle] { display: block !important; }
+.rollen { display: flex; gap: 4px; flex-wrap: wrap; }
+.rolle { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--lk-haupt) 14%, var(--lk-flaeche)); color: var(--lk-haupt); }
+.admin { max-width: 900px; }
+.admin .afirma { border-top: 1px solid var(--lk-linie); padding: 10px 0; }
+.admin .afirma b { font-size: 17px; }
+.teamgruppe { margin-bottom: 18px; }
+.teamgruppe h3 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rollenwahl { display: flex; gap: 10px; flex-wrap: wrap; }
+.rollenwahl label { flex-direction: row; gap: 4px; align-items: center; font-weight: 400; }

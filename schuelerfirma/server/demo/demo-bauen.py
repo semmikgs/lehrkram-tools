@@ -19,6 +19,10 @@ DEMO_CSS = """
 .demo-info{margin-left:auto;font-size:14px;white-space:nowrap;opacity:.95}
 .demo-k{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.18);color:inherit;white-space:nowrap;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
 .demo-k.aus{background:#b3261e}
+.demo-ansicht{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.demo-ansicht select{font:inherit;padding:6px 8px;border-radius:8px;border:0}
+.demo-codes{margin-top:14px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--lk-akzent) 20%,var(--lk-flaeche));display:flex;flex-wrap:wrap;gap:6px}
+.demo-codes p{width:100%;margin:0 0 4px;font-size:14px}
 @media(max-width:700px){.demo-info{display:none}.demo-marke{font-size:15px}}
 """
 

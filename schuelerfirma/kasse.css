@@ -143,3 +143,7 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
 }
 .dialog-knoepfe .platz { flex: 1; }
 .klein-links { align-self: center; font-size: 13px; }
+
+.leiste .wer { font-size: 14px; color: var(--lk-text-leise); white-space: nowrap; }
+.hinweis { background: color-mix(in srgb, var(--lk-akzent) 22%, var(--lk-flaeche)); border-radius: 10px; padding: 10px 12px; }
+@media (max-width: 700px) { .leiste .wer { display: none; } }

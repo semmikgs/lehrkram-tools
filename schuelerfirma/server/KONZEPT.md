@@ -21,7 +21,13 @@ Beleg (Verkauf/Storno) → Positionen mit Name und Preis zum Verkaufszeitpunkt.
 - Produkte ohne Einkauf/Zählung haben keine Lagerführung (Bestand „–“).
 - Einkauf löschen ist erlaubt (Fehleingaben); Belege der Kasse bleiben unveränderlich.
 
+## Stufe 2b (gebaut, 17.12.2026): Firma mit Rollen, Verkäufer-Codes
+- Firma unabhängig von Lerngruppen und Konten (Seiten-Admin legt an); Lehrkräfte mit Rollen leitung/finanzen/verkauf/personal.
+- Team = verknüpfte Lerngruppen (`sf_firma_gruppe`); gemeinsame Lerngruppen mehrerer Lehrkräfte (Plattform-SQL 011).
+- Ein Code je Verkäufer:in; Belege mit Verkäufer:in; Wechsel am Gerät ohne Verlust (Warteschlange je Gerät).
+
 ## Stufe 3 (geplant)
+- **Personal:** Schichtplan (Pausen/Tage), Verfügbarkeiten, Tausch, geleistete Stunden (Nachweis fürs Zeugnis).
 - **Kassenbuch:** Anfangsbestand je Kasse und Tag, Entnahmen/Einlagen, gezähltes Bargeld beim Tagesabschluss, Differenz.
 - **Steuer:** Export als Einnahmen-Überschuss-Rechnung (Einnahmen nach Steuersatz, Ausgaben nach Kategorie) als CSV/PDF;
   Schuljahr bzw. Kalenderjahr wählbar.

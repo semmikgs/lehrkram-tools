@@ -3,16 +3,22 @@
 Adresse: `/schuelerfirma/` (Kasse) und `/schuelerfirma/verwaltung/` (Lehrkräfte). Nicht öffentlich gelistet.
 
 ## Ablauf
-1. Lehrkraft (Konto @kgsschwarmstedt.de) öffnet die Verwaltung und richtet die Firma ein. Dabei entsteht eine
-   Lerngruppe „Kassen …“ mit den Kassen als Mitgliedern (Kasse 1, Kasse 2 …).
-2. Unter `/konto/#gruppen` für diese Gruppe Codes des Tools „Schülerfirma“ erzeugen und drucken.
-3. Produkte mit Bild, Preis und Seite anlegen.
-4. Auf jedem iPad `/schuelerfirma/` öffnen, Code eingeben, „Zum Home-Bildschirm“, geführten Zugriff einschalten.
+1. Der Seiten-Admin legt in der Verwaltung die Firma an (z. B. „Willis Café“) und nennt die erste **Leitung** (KGS-Konto).
+2. Die Leitung ordnet weitere Lehrkräfte mit Rollen zu: **Leitung** (alles), **Finanzen** (Einkauf, Auswertung, Export),
+   **Verkauf** (Produkte, Gruppen, Lager, Einkauf), **Personal** (Team, Codes). Ansehen dürfen alle Lehrkräfte der Firma.
+3. Personal legt unter `/konto/` eine Lerngruppe „… – Team“ an (Vornamen), fügt die anderen Lehrkräfte hinzu
+   (gemeinsame Gruppe, Plattform-SQL 011), erzeugt Codes für das Tool „Schülerfirma“ und verknüpft die Gruppe im Reiter **Team**.
+4. Jede:r Verkäufer:in meldet sich an einem beliebigen iPad mit dem **eigenen Code** an. Für eine gemeinsame Kasse
+   ein Mitglied „Kasse 1“ anlegen. Auf dem iPad „Zum Home-Bildschirm“, geführten Zugriff einschalten.
+
+Die Firma hängt an keiner Lerngruppe und keinem Konto: Wird eine Gruppe gelöscht oder eine Lehrkraft geht, bleiben Belege, Lager und Einkäufe erhalten.
 
 ## Kasse
 - Große Bildkacheln, bis zu 3 Seiten, Bon rechts mit −, „Neu“ setzt alles zurück.
 - Bezahlen mit Geldknöpfen und Rückgeldanzeige, Storno des letzten Verkaufs, Tagesübersicht des Geräts.
-- **Offline zuerst:** Jeder Verkauf landet sofort im Gerät (localStorage) und wird alle 20 s bzw. bei Netz hochgeladen.
+- Anmelden mit eigenem Code, „Abmelden“ unten rechts (Schichtende). Belege tragen, wer verkauft hat.
+- **Offline zuerst:** Jeder Verkauf landet sofort im Gerät (localStorage, je Gerät) und wird alle 20 s bzw. bei Netz hochgeladen.
+  Wechselt die Person am Gerät, lädt die nächste Anmeldung die wartenden Belege mit hoch – mit dem Namen der ursprünglichen Verkäuferin.
   Belege haben eine UUID von der Kasse; der Server nimmt jeden genau einmal an → keine Konflikte zwischen Kassen.
   Belege werden nie geändert, ein Storno ist ein eigener Gegenbeleg.
 - Service Worker (`sw.js`) startet die Seite auch ohne Netz.
@@ -20,7 +26,7 @@ Adresse: `/schuelerfirma/` (Kasse) und `/schuelerfirma/verwaltung/` (Lehrkräfte
 ## Was gespeichert wird
 - Server: Firma (Name, Kassen-Lerngruppe), Lehrkräfte der Firma, Produkte (Name, Preis, USt, Bild als JPEG/PNG/WebP, Farbe, Seite, Platz),
   Belege (Zeit, Kasse mit Name „Kasse 1“, Art, Bezug bei Storno, Summe, gegebenes Geld) und Positionen (Name, Preis, Menge, USt).
-  Keine Daten über Käufer oder verkaufende Schüler.
+  Gespeichert wird, wer verkauft hat (Vorname/Alias aus der Lerngruppe). Keine Daten über Käufer:innen.
 - Gerät: zuletzt geladene Produkte, Warteschlange, Belege der letzten 14 Tage (für „Heute“ und Storno).
 
 ## Verwaltung
@@ -31,6 +37,8 @@ Adresse: `/schuelerfirma/` (Kasse) und `/schuelerfirma/verwaltung/` (Lehrkräfte
   **Einkaufsliste** mit Mengenvorschlag → „Als Einkauf übernehmen“.
 - **Einkauf:** Datum, Laden, Positionen (Produkt, Menge, Preis je Stück), Foto vom Kassenzettel, CSV-Export.
 - **Auswertung:** Einnahmen, Einkäufe, Überschuss, Gewinn auf Verkauftes, Balken je Tag, je Produkt und Kasse, CSV.
+- **Team:** verknüpfte Lerngruppen, Code-Status, zuletzt verkauft, Verkäufe der letzten 30 Tage, heute.
+- **Einstellungen:** Name, Lehrkräfte und Rollen (Leitung). Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen.
 - Kasse zeigt „noch N“ bzw. „leer?“ auf der Kachel, wenn der Mindestbestand erreicht ist (Stand letzter Abgleich minus noch nicht hochgeladene Verkäufe; verkaufen geht trotzdem).
 
 ## Später geplant
@@ -39,5 +47,6 @@ Konzept: `server/KONZEPT.md`.
 
 ## Demo (Option „Development“)
 `python3 server/demo/demo-bauen.py ZIELORDNER` baut `index.html` (Kasse) und `verwaltung.html`: die echten Seiten mit
-simuliertem Server (`demo-mock.js`: Beispielprodukte, Gruppen, Einkäufe, Verkäufe der letzten 14 Tage, Schalter „WLAN aus“).
+simuliertem Server (`demo-mock.js`: Beispielfirma „Willis Café“ mit 5 Lehrkräften, Team mit 10 Verkäufer:innen, 16 Produkten,
+Einkäufen und Verkäufen der letzten 4 Wochen; Schalter „WLAN aus“, Rollen-Ansicht in der Verwaltung).
 Beide Seiten teilen sich die Daten im Browser. Liegt öffentlich unter semmikgs/private/schuelerfirma-kasse-demo; wird nicht ausgeliefert.

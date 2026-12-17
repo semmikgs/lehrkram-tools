@@ -20,13 +20,14 @@
 <!-- Anmeldung der Kasse mit Code -->
 <main id="anmeldung" class="anmeldung" hidden>
   <div class="karte">
-    <h1>Kasse anmelden</h1>
-    <p>Gib den Code dieser Kasse ein. Die Lehrkraft erstellt ihn unter <b>Mein Konto › Gruppen &amp; Teams</b> für das Tool „Schülerfirma“.</p>
+    <h1>Zum Verkaufen anmelden</h1>
+    <p>Gib <b>deinen</b> Code ein. So ist nachvollziehbar, wer verkauft hat. Die Codes erstellen die Lehrkräfte unter <b>Mein Konto › Gruppen &amp; Teams</b> für das Tool „Schülerfirma“.</p>
     <form id="codeForm" autocomplete="off">
       <input id="codeFeld" autocapitalize="characters" spellcheck="false" placeholder="CODE" maxlength="12" aria-label="Code der Kasse">
       <button class="knopf haupt gross" type="submit">Anmelden</button>
     </form>
     <p id="codeFehler" class="fehler" role="alert"></p>
+    <p id="wartenHinweis" class="hinweis" hidden></p>
     <p class="leise">Lehrkräfte: <a href="verwaltung/">Verwaltung der Schülerfirma</a></p>
   </div>
 </main>
@@ -54,6 +55,8 @@
 <footer id="leiste" class="leiste" hidden>
   <button id="syncKnopf" class="sync" type="button" title="Jetzt abgleichen"><span id="syncPunkt" class="punkt"></span><span id="syncText">…</span></button>
   <span class="platz"></span>
+  <span id="werText" class="wer"></span>
+  <button id="abmeldenKnopf" class="knopf klein" type="button">Abmelden</button>
   <button id="stornoKnopf" class="knopf klein" type="button">Letzten Verkauf stornieren</button>
   <button id="heuteKnopf" class="knopf klein" type="button">Heute</button>
 </footer>
@@ -87,6 +90,16 @@
   <h2>Heute an dieser Kasse</h2>
   <div id="heuteInhalt"></div>
   <div class="dialog-knoepfe"><span class="leise klein-links"><a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></span><span class="platz"></span><button class="knopf haupt" type="button" id="hOk">Schließen</button></div>
+</dialog>
+
+<!-- Abmelden / Schichtende -->
+<dialog id="abmeldenDialog" class="dialog">
+  <h2>Abmelden</h2>
+  <p id="aText"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="aNein">Weiter verkaufen</button>
+    <button class="knopf haupt gross" type="button" id="aJa">Abmelden</button>
+  </div>
 </dialog>
 
 <div id="meldung" class="meldung" role="status" aria-live="polite"></div>

@@ -1,8 +1,10 @@
 -- ============================================================
 --  schuelerfirma – Kasse und Verwaltung für Schülerfirmen (nur KGS Schwarmstedt)
 --
---  sf_firma       eine Schülerfirma; ihre Kassen sind die Mitglieder einer Lerngruppe (kern.lerngruppe)
---  sf_lehrkraft   Lehrkräfte, die die Firma verwalten (Besitzer der Lerngruppe + Kolleg:innen)
+--  sf_firma       eine Schülerfirma (legt der Seiten-Admin an, z. B. „Willis Café“)
+--  sf_lehrkraft   Lehrkräfte der Firma mit Rollen: leitung, finanzen, verkauf, personal (leitung darf alles)
+--  sf_firma_gruppe Team-Gruppen: Lerngruppen (kern.lerngruppe), deren Mitglieder verkaufen.
+--                 Jedes Mitglied (Schüler:in oder z. B. „Kasse 1“) bekommt einen Code für das Tool „schuelerfirma“.
 --  sf_produkt     Produkte mit Bild, Preis, Seite und Platz auf der Kasse
 --  sf_verkauf     Belege (Verkauf oder Storno) – werden NUR angehängt, nie geändert oder gelöscht
 --  sf_position    Positionen eines Belegs (Name und Preis zum Zeitpunkt des Verkaufs)
@@ -11,9 +13,10 @@
 --  sf_lagerbuchung Korrekturen am Bestand (Inventur, verdorben, Eigenverbrauch …)
 --  Bestand = Einkäufe − Verkäufe (+ Stornos) ± Korrekturen; er wird nie gespeichert, sondern immer berechnet.
 --
---  Kassen melden sich mit einem Code an (Tool "schuelerfirma", Codes unter /konto/).
---  Jede Kasse vergibt die Beleg-ID selbst (UUID). Doppelt gesendete Belege werden ignoriert,
---  dadurch gibt es beim Abgleich mehrerer Kassen keine Konflikte.
+--  Verkäufer:innen melden sich an einem beliebigen Gerät mit ihrem Code an (Tool "schuelerfirma", Codes unter /konto/).
+--  Das Gerät vergibt die Beleg-ID selbst (UUID). Doppelt gesendete Belege werden ignoriert,
+--  dadurch gibt es beim Abgleich mehrerer Geräte keine Konflikte. sf_verkauf.kasse/kasse_name = wer verkauft hat.
+--  Die Firma hängt an keiner Lerngruppe und keinem Konto: Löschen von Gruppen oder Konten lässt Belege bestehen.
 --  Zugang nur für Konten mit @kgsschwarmstedt.de (oder Seiten-Admin) und aktiver Freischaltung.
 --  Zugriffe nur über Funktionen. Mehrfach ausführbar, ohne begin/commit.
 -- ============================================================
@@ -21,7 +24,6 @@
 create table if not exists public.sf_firma (
   id          uuid primary key default gen_random_uuid(),
   name        text not null check (length(trim(name)) between 1 and 60),
-  lerngruppe  uuid not null unique references kern.lerngruppe on delete restrict,
   erstellt    timestamptz not null default now(),
   angelegt_von uuid references auth.users on delete set null
 );
@@ -32,6 +34,30 @@ create table if not exists public.sf_lehrkraft (
   seit   timestamptz not null default now(),
   primary key (firma, nutzer)
 );
+alter table public.sf_lehrkraft add column if not exists rollen text[] not null default '{}';
+alter table public.sf_lehrkraft drop constraint if exists sf_lehrkraft_rollen_check;
+alter table public.sf_lehrkraft add constraint sf_lehrkraft_rollen_check
+  check (rollen <@ array['leitung', 'finanzen', 'verkauf', 'personal']::text[]);
+
+create table if not exists public.sf_firma_gruppe (
+  firma      uuid not null references public.sf_firma on delete cascade,
+  lerngruppe uuid not null unique references kern.lerngruppe on delete cascade,  -- Gruppe weg = nur Verknüpfung weg
+  seit       timestamptz not null default now(),
+  von        uuid references auth.users on delete set null,
+  primary key (firma, lerngruppe)
+);
+
+-- Übernahme aus dem ersten Entwurf (Firma hing an einer Lerngruppe): Verknüpfung übernehmen, Spalte entfernen
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'sf_firma' and column_name = 'lerngruppe') then
+    execute 'insert into public.sf_firma_gruppe (firma, lerngruppe) select id, lerngruppe from public.sf_firma
+             where lerngruppe is not null on conflict do nothing';
+    execute 'update public.sf_lehrkraft set rollen = array[''leitung''] where rollen = ''{}''';
+    execute 'alter table public.sf_firma drop column lerngruppe';
+  end if;
+end $$;
 
 create table if not exists public.sf_produkt (
   id        uuid primary key default gen_random_uuid(),
@@ -128,6 +154,7 @@ create index if not exists sf_position_produkt_idx on public.sf_position (produk
 
 alter table public.sf_firma     enable row level security;
 alter table public.sf_lehrkraft enable row level security;
+alter table public.sf_firma_gruppe enable row level security;
 alter table public.sf_produkt   enable row level security;
 alter table public.sf_verkauf   enable row level security;
 alter table public.sf_position  enable row level security;
@@ -135,7 +162,7 @@ alter table public.sf_gruppe    enable row level security;
 alter table public.sf_einkauf   enable row level security;
 alter table public.sf_einkauf_position enable row level security;
 alter table public.sf_lagerbuchung enable row level security;
-revoke all on public.sf_firma, public.sf_lehrkraft, public.sf_produkt, public.sf_verkauf, public.sf_position,
+revoke all on public.sf_firma, public.sf_lehrkraft, public.sf_firma_gruppe, public.sf_produkt, public.sf_verkauf, public.sf_position,
   public.sf_gruppe, public.sf_einkauf, public.sf_einkauf_position, public.sf_lagerbuchung
   from public, anon, authenticated;
 
@@ -164,15 +191,46 @@ $$;
 -- Firma der angemeldeten Kasse (Code-Konto), sonst null
 create or replace function public.sf_kassen_firma() returns uuid
 language sql stable security definer set search_path = '' as $$
-  select f.id
+  select fg.firma
     from kern.zugang z
     join kern.mitglied m on m.id = z.mitglied
     join kern.lerngruppe g on g.id = m.gruppe
-    join public.sf_firma f on f.lerngruppe = g.id
+    join public.sf_firma_gruppe fg on fg.lerngruppe = g.id
    where z.id = auth.uid() and z.tool = 'schuelerfirma' and z.aktiv
      and public.sf_ist_kgs(g.besitzer);
 $$;
 
+-- Gehört Code-Konto v (Verkäufer:in) zur Firma f?
+create or replace function public.sf_verkaeufer_der_firma(v uuid, f uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from kern.zugang z join kern.mitglied m on m.id = z.mitglied
+                   join public.sf_firma_gruppe fg on fg.lerngruppe = m.gruppe
+                  where z.id = v and z.tool = 'schuelerfirma' and fg.firma = f);
+$$;
+
+-- Rollen des aktuellen Kontos in Firma f (leer = nicht dabei)
+create or replace function public.sf_rollen(f uuid) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select l.rollen from public.sf_lehrkraft l where l.firma = f and l.nutzer = auth.uid()
+                    and public.sf_ist_kgs(auth.uid())), '{}');
+$$;
+
+-- Prüft Mitgliedschaft und (falls angegeben) eine der Rollen; leitung darf immer.
+create or replace function public.sf_pruefen(f uuid, p_rollen text[] default null) returns void
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  r text[] := public.sf_rollen(f);
+  namen jsonb := '{"finanzen": "Finanzen", "verkauf": "Verkauf", "personal": "Personal", "leitung": "Leitung"}';
+begin
+  if not public.sf_meine_firma(f) then
+    raise exception 'Keine Berechtigung.' using errcode = '42501';
+  end if;
+  if p_rollen is not null and not (r && (p_rollen || array['leitung'])) then
+    raise exception 'Dafür fehlt dir die Rolle %.',
+      (select string_agg(coalesce(namen->>x, x), ' oder ') from unnest(p_rollen) x) using errcode = '42501';
+  end if;
+end;
+$$;
 -- Lagerbestand eines Produkts (null, solange es nie eingekauft oder gezählt wurde = ohne Lagerführung)
 create or replace function public.sf_bestand(pid uuid) returns integer
 language sql stable security definer set search_path = '' as $$
@@ -205,11 +263,11 @@ declare
   f uuid := public.sf_kassen_firma();
 begin
   if f is null then
-    raise exception 'Diese Kasse ist keiner Schülerfirma zugeordnet oder gesperrt.' using errcode = '42501';
+    raise exception 'Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.' using errcode = '42501';
   end if;
   return jsonb_build_object(
     'firma', (select jsonb_build_object('id', x.id, 'name', x.name) from public.sf_firma x where x.id = f),
-    'kasse', (select jsonb_build_object('id', auth.uid(), 'name', coalesce(nullif(trim(m.alias), ''), 'Kasse'))
+    'kasse', (select jsonb_build_object('id', auth.uid(), 'name', coalesce(nullif(trim(m.alias), ''), 'Team ' || m.position))
                 from kern.zugang z join kern.mitglied m on m.id = z.mitglied where z.id = auth.uid()),
     'produkte', (select coalesce(jsonb_agg(public.sf_produkt_json(p) order by p.seite, p.position, p.name), '[]')
                    from public.sf_produkt p where p.firma = f and p.aktiv),
@@ -226,6 +284,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   f uuid := public.sf_kassen_firma();
   kname text;
+  verk uuid;
   b jsonb;
   pos jsonb;
   v_id uuid;
@@ -241,13 +300,11 @@ declare
   orig public.sf_verkauf;
 begin
   if f is null then
-    raise exception 'Diese Kasse ist keiner Schülerfirma zugeordnet oder gesperrt.' using errcode = '42501';
+    raise exception 'Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.' using errcode = '42501';
   end if;
   if jsonb_typeof(p_liste) <> 'array' or jsonb_array_length(p_liste) > 500 then
     raise exception 'Ungültige Liste.';
   end if;
-  select coalesce(nullif(trim(m.alias), ''), 'Kasse') into kname
-    from kern.zugang z join kern.mitglied m on m.id = z.mitglied where z.id = auth.uid();
 
   for b in select e from jsonb_array_elements(p_liste) e order by (e->>'zeit') loop
     begin
@@ -261,6 +318,16 @@ begin
         continue;
       end if;
 
+      -- Wer hat verkauft? Am selben Gerät kann jemand anderes Belege der Vorgängerin hochladen.
+      verk := coalesce(nullif(b->>'verkaeufer', '')::uuid, auth.uid());
+      if verk <> auth.uid() and not public.sf_verkaeufer_der_firma(verk, f) then
+        -- unbekannt (z. B. Code inzwischen gelöscht): Name vom Gerät übernehmen, Konto offen lassen
+        kname := left(coalesce(nullif(trim(b->>'verkaeufer_name'), ''), 'unbekannt'), 40);
+        verk := null;
+      else
+        select coalesce(nullif(trim(m.alias), ''), 'Team ' || m.position) into kname
+          from kern.zugang z join kern.mitglied m on m.id = z.mitglied where z.id = verk;
+      end if;
       v_art := coalesce(b->>'art', 'verkauf');
       v_zeit := (b->>'zeit')::timestamptz;
       v_gegeben := nullif(b->>'gegeben_cent', '')::integer;
@@ -285,7 +352,7 @@ begin
           continue;
         end if;
         insert into public.sf_verkauf (id, firma, kasse, kasse_name, art, bezug, zeit, summe_cent, gegeben_cent)
-        values (v_id, f, auth.uid(), kname, 'storno', v_bezug, v_zeit, -orig.summe_cent, null);
+        values (v_id, f, verk, kname, 'storno', v_bezug, v_zeit, -orig.summe_cent, null);
         insert into public.sf_position (verkauf, nr, produkt, name, preis_cent, menge, ust)
         select v_id, p.nr, p.produkt, p.name, p.preis_cent, -p.menge, p.ust
           from public.sf_position p where p.verkauf = v_bezug;
@@ -315,7 +382,7 @@ begin
       end if;
 
       insert into public.sf_verkauf (id, firma, kasse, kasse_name, art, bezug, zeit, summe_cent, gegeben_cent)
-      values (v_id, f, auth.uid(), kname, 'verkauf', null, v_zeit, v_summe, v_gegeben);
+      values (v_id, f, verk, kname, 'verkauf', null, v_zeit, v_summe, v_gegeben);
       nr := 0;
       for pos in select e from jsonb_array_elements(b->'positionen') e loop
         nr := nr + 1;
@@ -346,82 +413,75 @@ begin
   end if;
   return jsonb_build_object(
     'darf', true,
-    'firmen', (select coalesce(jsonb_agg(jsonb_build_object(
-                  'id', f.id, 'name', f.name, 'lerngruppe', f.lerngruppe, 'gruppenname', g.name,
-                  'besitzer', g.besitzer = auth.uid()) order by f.name), '[]')
-                 from public.sf_firma f join public.sf_lehrkraft l on l.firma = f.id and l.nutzer = auth.uid()
-                 join kern.lerngruppe g on g.id = f.lerngruppe));
+    'admin', kern.ist_admin(),
+    'firmen', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'rollen', to_jsonb(l.rollen))
+                 order by f.name), '[]')
+                 from public.sf_firma f join public.sf_lehrkraft l on l.firma = f.id and l.nutzer = auth.uid()));
 end;
 $$;
-
--- Neue Firma. Die Lerngruppe (Kassen) muss dem Konto gehören und darf noch keiner Firma zugeordnet sein.
-create or replace function public.sf_l_firma_anlegen(p_name text, p_lerngruppe uuid) returns uuid
-language plpgsql volatile security definer set search_path = '' as $$
-declare
-  neu uuid;
-begin
-  if not public.sf_ist_kgs(auth.uid()) then
-    raise exception 'Nur für Lehrkräfte der KGS Schwarmstedt.' using errcode = '42501';
-  end if;
-  if not exists (select 1 from kern.lerngruppe where id = p_lerngruppe and besitzer = auth.uid()) then
-    raise exception 'Diese Lerngruppe gehört nicht zu deinem Konto.' using errcode = '42501';
-  end if;
-  insert into public.sf_firma (name, lerngruppe, angelegt_von) values (trim(p_name), p_lerngruppe, auth.uid())
-  returning id into neu;
-  insert into public.sf_lehrkraft (firma, nutzer) values (neu, auth.uid());
-  return neu;
-end;
-$$;
-
 create or replace function public.sf_l_firma_umbenennen(p_firma uuid, p_name text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['leitung']);
   update public.sf_firma set name = trim(p_name) where id = p_firma;
 end;
 $$;
-
 -- Kolleg:innen der Firma (Liste) und hinzufügen/entfernen (nur die Besitzerin der Kassen-Lerngruppe)
-create or replace function public.sf_l_kollegen(p_firma uuid) returns jsonb
+create or replace function public.sf_l_lehrkraefte(p_firma uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(jsonb_build_object('nutzer', l.nutzer, 'email', lower(u.email),
-            'besitzer', l.nutzer = g.besitzer, 'ich', l.nutzer = auth.uid()) order by lower(u.email)), '[]')
+            'anzeigename', lk.anzeigename, 'rollen', to_jsonb(l.rollen), 'ich', l.nutzer = auth.uid())
+            order by lower(u.email)), '[]')
             from public.sf_lehrkraft l join auth.users u on u.id = l.nutzer
-            join public.sf_firma f on f.id = l.firma join kern.lerngruppe g on g.id = f.lerngruppe
+            left join kern.lehrkraft lk on lk.id = l.nutzer
            where l.firma = p_firma);
 end;
 $$;
 
-create or replace function public.sf_l_kollege(p_firma uuid, p_email text, p_an boolean) returns void
+-- Lehrkraft (per E-Mail) mit Rollen zuordnen; leere Rollen = aus der Firma entfernen.
+-- Nur Leitung (oder Seiten-Admin über sf_a_lehrkraft). Die letzte Leitung bleibt.
+create or replace function public.sf_lehrkraft_setzen_intern(p_firma uuid, p_email text, p_rollen text[]) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   n uuid;
-  besitzer uuid;
+  r text[] := coalesce((select array_agg(distinct x) from unnest(p_rollen) x
+                        where x in ('leitung', 'finanzen', 'verkauf', 'personal')), '{}');
 begin
-  select g.besitzer into besitzer from public.sf_firma f join kern.lerngruppe g on g.id = f.lerngruppe where f.id = p_firma;
-  if not public.sf_meine_firma(p_firma) or besitzer is distinct from auth.uid() then
-    raise exception 'Nur wer die Kassen-Lerngruppe besitzt, kann Kolleg:innen verwalten.' using errcode = '42501';
-  end if;
   select id into n from auth.users where lower(email) = lower(trim(p_email));
-  if n is null then raise exception 'Zu dieser E-Mail gibt es kein Konto auf lehrkram.de.'; end if;
-  if n = besitzer then raise exception 'Die Besitzerin bzw. der Besitzer bleibt immer dabei.'; end if;
-  if p_an then
-    if not public.sf_ist_kgs(n) then
-      raise exception 'Das Konto ist kein freigeschaltetes KGS-Konto (@kgsschwarmstedt.de).';
-    end if;
-    insert into public.sf_lehrkraft (firma, nutzer) values (p_firma, n) on conflict do nothing;
-  else
+  if n is null then raise exception 'Zu dieser E-Mail gibt es kein Konto auf lehrkram.de. Bitte zuerst unter /konto/ registrieren.'; end if;
+  if cardinality(r) > 0 and not public.sf_ist_kgs(n) then
+    raise exception 'Das Konto ist kein freigeschaltetes KGS-Konto (@kgsschwarmstedt.de).';
+  end if;
+  if not ('leitung' = any (r))
+     and exists (select 1 from public.sf_lehrkraft where firma = p_firma and nutzer = n and 'leitung' = any (rollen))
+     and not exists (select 1 from public.sf_lehrkraft where firma = p_firma and nutzer <> n and 'leitung' = any (rollen)) then
+    raise exception 'Die Firma braucht mindestens eine Leitung. Gib zuerst einer anderen Lehrkraft die Rolle Leitung.';
+  end if;
+  if cardinality(r) = 0 then
     delete from public.sf_lehrkraft where firma = p_firma and nutzer = n;
+  else
+    if (select count(*) from public.sf_lehrkraft where firma = p_firma and nutzer <> n) >= 12 then
+      raise exception 'Höchstens 12 Lehrkräfte je Firma.';
+    end if;
+    insert into public.sf_lehrkraft (firma, nutzer, rollen) values (p_firma, n, r)
+    on conflict (firma, nutzer) do update set rollen = excluded.rollen;
   end if;
 end;
 $$;
 
+create or replace function public.sf_l_lehrkraft_setzen(p_firma uuid, p_email text, p_rollen text[]) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform public.sf_pruefen(p_firma, array['leitung']);
+  perform public.sf_lehrkraft_setzen_intern(p_firma, p_email, p_rollen);
+end;
+$$;
 create or replace function public.sf_l_produkte(p_firma uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(public.sf_produkt_json(p) order by p.aktiv desc, p.seite, p.position, p.name), '[]')
             from public.sf_produkt p where p.firma = p_firma);
 end;
@@ -433,7 +493,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   pid uuid := nullif(p_daten->>'id', '')::uuid;
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   if pid is null then
     if nullif(p_daten->>'gruppe', '') is not null
        and not exists (select 1 from public.sf_gruppe where id = (p_daten->>'gruppe')::uuid and firma = p_firma) then
@@ -471,7 +531,7 @@ $$;
 create or replace function public.sf_l_produkte_ordnen(p_firma uuid, p_liste jsonb) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   update public.sf_produkt p set seite = (e->>'seite')::smallint, position = (e->>'position')::integer, geaendert = now()
     from jsonb_array_elements(p_liste) e
    where p.id = (e->>'id')::uuid and p.firma = p_firma;
@@ -482,7 +542,7 @@ $$;
 create or replace function public.sf_l_produkt_entfernen(p_firma uuid, p_id uuid) returns text
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   if exists (select 1 from public.sf_position where produkt = p_id)
      or exists (select 1 from public.sf_einkauf_position where produkt = p_id)
      or exists (select 1 from public.sf_lagerbuchung where produkt = p_id) then
@@ -495,29 +555,56 @@ end;
 $$;
 
 -- Kassen = Mitglieder der Lerngruppe; mit Code-Status und letztem Abgleich
-create or replace function public.sf_l_kassen(p_firma uuid) returns jsonb
+-- Team: Mitglieder der verknüpften Gruppen mit Code-Status und Verkäufen
+create or replace function public.sf_l_team(p_firma uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object(
-            'mitglied', m.id, 'name', coalesce(nullif(trim(m.alias), ''), 'Kasse ' || m.position),
-            'code', z.id is not null, 'aktiv', coalesce(z.aktiv, false),
-            'letzter_eingang', (select max(v.eingang) from public.sf_verkauf v where v.kasse = z.id),
-            'heute_cent', (select coalesce(sum(v.summe_cent), 0) from public.sf_verkauf v
-                            where v.kasse = z.id and (v.zeit at time zone 'Europe/Berlin')::date
-                                  = (now() at time zone 'Europe/Berlin')::date))
-            order by m.position, m.alias), '[]')
-            from public.sf_firma f join kern.mitglied m on m.gruppe = f.lerngruppe
-            left join kern.zugang z on z.mitglied = m.id and z.tool = 'schuelerfirma'
-           where f.id = p_firma);
+  perform public.sf_pruefen(p_firma);
+  return jsonb_build_object(
+    'gruppen', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
+                  'zugriff', kern.meine_gruppe(g.id),
+                  'mitglieder', (select coalesce(jsonb_agg(jsonb_build_object(
+                      'mitglied', m.id, 'name', coalesce(nullif(trim(m.alias), ''), 'Team ' || m.position),
+                      'code', z.id is not null, 'aktiv', coalesce(z.aktiv, false),
+                      'letzter_verkauf', (select max(v.zeit) from public.sf_verkauf v where v.kasse = z.id),
+                      'heute_cent', (select coalesce(sum(v.summe_cent), 0) from public.sf_verkauf v
+                                      where v.kasse = z.id and (v.zeit at time zone 'Europe/Berlin')::date
+                                            = (now() at time zone 'Europe/Berlin')::date),
+                      'verkaeufe_30', (select count(*) from public.sf_verkauf v
+                                        where v.kasse = z.id and v.art = 'verkauf' and v.zeit > now() - interval '30 days'))
+                      order by m.position, m.alias), '[]')
+                    from kern.mitglied m
+                    left join kern.zugang z on z.mitglied = m.id and z.tool = 'schuelerfirma'
+                   where m.gruppe = g.id))
+                  order by fg.seit), '[]')
+                 from public.sf_firma_gruppe fg join kern.lerngruppe g on g.id = fg.lerngruppe
+                where fg.firma = p_firma));
 end;
 $$;
 
+-- Team-Gruppe verknüpfen (nur eigene oder gemeinsame Lerngruppen aus dem Bereich Schule) oder lösen
+create or replace function public.sf_l_team_gruppe(p_firma uuid, p_gruppe uuid, p_an boolean) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform public.sf_pruefen(p_firma, array['personal']);
+  if p_an then
+    if not kern.meine_gruppe(p_gruppe) or not exists (select 1 from kern.lerngruppe where id = p_gruppe and bereich = 'schule') then
+      raise exception 'Verknüpfen geht nur mit einer eigenen oder gemeinsamen Lerngruppe (Schule).';
+    end if;
+    if exists (select 1 from public.sf_firma_gruppe where lerngruppe = p_gruppe and firma <> p_firma) then
+      raise exception 'Diese Lerngruppe gehört schon zu einer anderen Schülerfirma.';
+    end if;
+    insert into public.sf_firma_gruppe (firma, lerngruppe, von) values (p_firma, p_gruppe, auth.uid()) on conflict do nothing;
+  else
+    delete from public.sf_firma_gruppe where firma = p_firma and lerngruppe = p_gruppe;
+  end if;
+end;
+$$;
 -- Auswertung für einen Zeitraum (Tage in Europe/Berlin, beide einschließlich)
 create or replace function public.sf_l_auswertung(p_firma uuid, p_von date, p_bis date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (
     with v as (
       select * from public.sf_verkauf
@@ -550,7 +637,7 @@ $$;
 create or replace function public.sf_l_buchungen(p_firma uuid, p_von date, p_bis date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(jsonb_build_object(
             'beleg', v.id, 'zeit', v.zeit, 'eingang', v.eingang, 'kasse', v.kasse_name, 'art', v.art, 'bezug', v.bezug,
             'nr', p.nr, 'name', p.name, 'menge', p.menge, 'preis_cent', p.preis_cent, 'ust', p.ust,
@@ -567,7 +654,7 @@ $$;
 create or replace function public.sf_l_gruppen(p_firma uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'farbe', g.farbe, 'position', g.position,
             'produkte', (select count(*) from public.sf_produkt p where p.gruppe = g.id and p.aktiv))
             order by g.position, g.name), '[]')
@@ -581,7 +668,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   gid uuid := nullif(p_daten->>'id', '')::uuid;
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   if gid is null then
     insert into public.sf_gruppe (firma, name, farbe, position)
     values (p_firma, trim(p_daten->>'name'), coalesce(nullif(p_daten->>'farbe', ''), '#e0a030'),
@@ -600,7 +687,7 @@ $$;
 create or replace function public.sf_l_gruppen_ordnen(p_firma uuid, p_liste jsonb) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   update public.sf_gruppe g set position = e.nr
     from jsonb_array_elements_text(p_liste) with ordinality e(id, nr)
    where g.id = e.id::uuid and g.firma = p_firma;
@@ -611,7 +698,7 @@ $$;
 create or replace function public.sf_l_gruppe_loeschen(p_firma uuid, p_id uuid) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   delete from public.sf_gruppe where id = p_id and firma = p_firma;
 end;
 $$;
@@ -620,7 +707,7 @@ $$;
 create or replace function public.sf_l_gruppe_zuordnen(p_firma uuid, p_gruppe uuid, p_produkte jsonb) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   if p_gruppe is not null and not exists (select 1 from public.sf_gruppe where id = p_gruppe and firma = p_firma) then
     raise exception 'Produktgruppe nicht gefunden.';
   end if;
@@ -640,7 +727,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   tage integer := greatest(1, least(coalesce(p_tage, 14), 365));
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (
     with pr as (select * from public.sf_produkt where firma = p_firma and aktiv),
     vk as (select p.produkt, sum(p.menge) menge
@@ -685,7 +772,7 @@ declare
   pname text;
   summe integer := 0;
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['finanzen', 'verkauf']);
   if jsonb_typeof(p_daten->'positionen') <> 'array' or jsonb_array_length(p_daten->'positionen') not between 1 and 200 then
     raise exception 'Der Einkauf braucht mindestens ein Produkt.';
   end if;
@@ -710,7 +797,7 @@ $$;
 create or replace function public.sf_l_einkaeufe(p_firma uuid, p_von date, p_bis date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(jsonb_build_object(
             'id', e.id, 'datum', e.datum, 'laden', e.laden, 'notiz', e.notiz, 'summe_cent', e.summe_cent,
             'hat_bild', e.bild is not null, 'erstellt', e.erstellt,
@@ -725,7 +812,7 @@ $$;
 create or replace function public.sf_l_einkauf_bild(p_firma uuid, p_id uuid) returns text
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select bild from public.sf_einkauf where id = p_id and firma = p_firma);
 end;
 $$;
@@ -734,7 +821,7 @@ $$;
 create or replace function public.sf_l_einkauf_loeschen(p_firma uuid, p_id uuid) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['finanzen']);
   delete from public.sf_einkauf where id = p_id and firma = p_firma;
 end;
 $$;
@@ -750,7 +837,7 @@ declare
   diff integer;
   n integer := 0;
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma, array['verkauf']);
   for e in select x from jsonb_array_elements(p_liste) x loop
     pid := (e->>'produkt')::uuid;
     if not exists (select 1 from public.sf_produkt where id = pid and firma = p_firma) then
@@ -779,7 +866,7 @@ $$;
 create or replace function public.sf_l_lagerbuchungen(p_firma uuid, p_von date, p_bis date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.sf_meine_firma(p_firma) then raise exception 'Keine Berechtigung.' using errcode = '42501'; end if;
+  perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(jsonb_build_object('zeit', l.zeit, 'produkt', p.name, 'menge', l.menge,
             'grund', l.grund, 'notiz', l.notiz) order by l.zeit desc), '[]')
             from public.sf_lagerbuchung l join public.sf_produkt p on p.id = l.produkt
@@ -788,25 +875,73 @@ end;
 $$;
 
 -- ------------------------------------------------------------
--- Rechte
+-- Seiten-Admin: Firmen anlegen und Lehrkräfte zuordnen
 -- ------------------------------------------------------------
-revoke all on function public.sf_ist_kgs(uuid), public.sf_meine_firma(uuid), public.sf_kassen_firma(),
-  public.sf_produkt_json(public.sf_produkt), public.sf_bestand(uuid) from public, anon, authenticated;
-revoke all on function public.sf_kasse_start(), public.sf_kasse_buchen(jsonb), public.sf_l_start(),
-  public.sf_l_firma_anlegen(text, uuid), public.sf_l_firma_umbenennen(uuid, text), public.sf_l_kollegen(uuid),
-  public.sf_l_kollege(uuid, text, boolean), public.sf_l_produkte(uuid), public.sf_l_produkt_speichern(uuid, jsonb),
-  public.sf_l_produkte_ordnen(uuid, jsonb), public.sf_l_produkt_entfernen(uuid, uuid), public.sf_l_kassen(uuid),
-  public.sf_l_auswertung(uuid, date, date), public.sf_l_buchungen(uuid, date, date),
-  public.sf_l_gruppen(uuid), public.sf_l_gruppe_speichern(uuid, jsonb), public.sf_l_gruppen_ordnen(uuid, jsonb),
-  public.sf_l_gruppe_loeschen(uuid, uuid), public.sf_l_gruppe_zuordnen(uuid, uuid, jsonb), public.sf_l_lager(uuid, integer),
-  public.sf_l_einkauf_speichern(uuid, jsonb), public.sf_l_einkaeufe(uuid, date, date), public.sf_l_einkauf_bild(uuid, uuid),
-  public.sf_l_einkauf_loeschen(uuid, uuid), public.sf_l_lager_buchen(uuid, jsonb), public.sf_l_lagerbuchungen(uuid, date, date) from public, anon;
-grant execute on function public.sf_kasse_start(), public.sf_kasse_buchen(jsonb), public.sf_l_start(),
-  public.sf_l_firma_anlegen(text, uuid), public.sf_l_firma_umbenennen(uuid, text), public.sf_l_kollegen(uuid),
-  public.sf_l_kollege(uuid, text, boolean), public.sf_l_produkte(uuid), public.sf_l_produkt_speichern(uuid, jsonb),
-  public.sf_l_produkte_ordnen(uuid, jsonb), public.sf_l_produkt_entfernen(uuid, uuid), public.sf_l_kassen(uuid),
-  public.sf_l_auswertung(uuid, date, date), public.sf_l_buchungen(uuid, date, date),
-  public.sf_l_gruppen(uuid), public.sf_l_gruppe_speichern(uuid, jsonb), public.sf_l_gruppen_ordnen(uuid, jsonb),
-  public.sf_l_gruppe_loeschen(uuid, uuid), public.sf_l_gruppe_zuordnen(uuid, uuid, jsonb), public.sf_l_lager(uuid, integer),
-  public.sf_l_einkauf_speichern(uuid, jsonb), public.sf_l_einkaeufe(uuid, date, date), public.sf_l_einkauf_bild(uuid, uuid),
-  public.sf_l_einkauf_loeschen(uuid, uuid), public.sf_l_lager_buchen(uuid, jsonb), public.sf_l_lagerbuchungen(uuid, date, date) to authenticated;
+
+create or replace function public.sf_a_firmen() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'erstellt', f.erstellt,
+            'lehrkraefte', (select coalesce(jsonb_agg(jsonb_build_object('email', lower(u.email), 'rollen', to_jsonb(l.rollen))
+                              order by lower(u.email)), '[]')
+                              from public.sf_lehrkraft l join auth.users u on u.id = l.nutzer where l.firma = f.id),
+            'gruppen', (select count(*) from public.sf_firma_gruppe where firma = f.id),
+            'belege', (select count(*) from public.sf_verkauf where firma = f.id)) order by f.name), '[]')
+            from public.sf_firma f);
+end;
+$$;
+
+-- Neue Firma mit erster Leitung (E-Mail eines KGS-Kontos)
+create or replace function public.sf_a_firma_anlegen(p_name text, p_leitung text) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  neu uuid;
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  insert into public.sf_firma (name, angelegt_von) values (trim(p_name), auth.uid()) returning id into neu;
+  perform public.sf_lehrkraft_setzen_intern(neu, p_leitung, array['leitung']);
+  return neu;
+end;
+$$;
+
+create or replace function public.sf_a_lehrkraft(p_firma uuid, p_email text, p_rollen text[]) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  if not exists (select 1 from public.sf_firma where id = p_firma) then raise exception 'Firma nicht gefunden.'; end if;
+  perform public.sf_lehrkraft_setzen_intern(p_firma, p_email, p_rollen);
+end;
+$$;
+
+create or replace function public.sf_a_firma_umbenennen(p_firma uuid, p_name text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  update public.sf_firma set name = trim(p_name) where id = p_firma;
+end;
+$$;
+
+-- ------------------------------------------------------------
+-- Alte Funktionen aus dem ersten Entwurf entfernen
+-- ------------------------------------------------------------
+drop function if exists public.sf_l_firma_anlegen(text, uuid);
+drop function if exists public.sf_l_kollegen(uuid);
+drop function if exists public.sf_l_kollege(uuid, text, boolean);
+drop function if exists public.sf_l_kassen(uuid);
+
+-- ------------------------------------------------------------
+-- Rechte: Hilfsfunktionen niemandem, Schnittstellen (sf_kasse_*, sf_l_*, sf_a_*) nur angemeldeten Konten
+-- ------------------------------------------------------------
+do $$
+declare
+  r record;
+begin
+  for r in select p.oid::regprocedure as sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'sf\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', r.sig);
+    if r.proname ~ '^sf_(kasse|l|a)_' then
+      execute format('grant execute on function %s to authenticated', r.sig);
+    end if;
+  end loop;
+end $$;

@@ -1,5 +1,6 @@
 /* Schülerfirma – Kasse
  *
+ * Jede Verkäuferin / jeder Verkäufer meldet sich mit dem eigenen Code an (beliebiges Gerät).
  * Offline zuerst: Jeder Verkauf wird sofort im Gerät gespeichert (Warteschlange) und
  * im Hintergrund hochgeladen. Belege bekommen ihre ID hier (UUID); der Server nimmt
  * jeden Beleg genau einmal an. Belege werden nie geändert – ein Storno ist ein neuer Beleg.
@@ -14,15 +15,30 @@
   // ---------- Gerätespeicher ----------
   const lies = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-  // Schlüssel hängen an der Kasse, mit der das Gerät gestartet wurde – auch wenn die Sitzung später verloren geht.
-  let aktiveKasse = null;
-  const kid = () => aktiveKasse || (z.get() && z.get().id) || 'ohne';
+  // Speicher gehört dem Gerät, nicht der angemeldeten Person: Wechselt die Verkäuferin, lädt die
+  // nächste Anmeldung die wartenden Belege mit hoch (jeder Beleg trägt, wer verkauft hat).
   const K = {
-    daten: () => 'sf.daten.' + kid(),          // Firma, Kasse, Produkte (letzter Stand vom Server)
-    warte: () => 'sf.warte.' + kid(),          // noch nicht hochgeladene Belege
-    belege: () => 'sf.belege.' + kid(),        // Belege dieses Geräts (letzte 14 Tage) für „Heute“ und Storno
-    fehler: () => 'sf.fehler.' + kid()         // vom Server abgelehnte Belege (zur Kontrolle)
+    daten: () => 'sf.daten',     // Firma, Produkte (letzter Stand vom Server)
+    warte: () => 'sf.warte',     // noch nicht hochgeladene Belege
+    belege: () => 'sf.belege',   // Belege dieses Geräts (letzte 14 Tage) für „Heute“ und Storno
+    fehler: () => 'sf.fehler'    // vom Server abgelehnte Belege (zur Kontrolle)
   };
+  // Übernahme aus der ersten Fassung (Speicher je Kasse: sf.warte.<id> …)
+  (function altesUebernehmen() {
+    try {
+      const alt = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sf\.(warte|belege|fehler)\./.test(k)) alt.push(k); }
+      alt.forEach((k) => {
+        const art = k.split('.')[1];
+        const id = k.split('.').slice(2).join('.');
+        const neu = lies('sf.' + art, []);
+        lies(k, []).forEach((b) => { const x = art === 'fehler' ? b : Object.assign({ verkaeufer: id }, b); if (!neu.some((y) => (y.id || '') === (x.id || '-'))) neu.push(x); });
+        schreib('sf.' + art, neu); localStorage.removeItem(k);
+      });
+    } catch (e) { /* kein Speicher */ }
+  })();
+  const ich = () => z.get() && z.get().id;
+  const meinName = () => (daten && daten.kasse && daten.kasse.id === ich() && daten.kasse.name) || '';
   const neueId = () => (crypto.randomUUID ? crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 
@@ -184,6 +200,7 @@
     if (!bon.length || (gegeben && gegeben < s)) return;
     const beleg = {
       id: neueId(), art: 'verkauf', zeit: new Date().toISOString(), summe_cent: s, gegeben_cent: gegeben || null,
+      verkaeufer: ich(), verkaeufer_name: meinName(),
       positionen: bon.map((x) => ({ produkt: x.produkt.id, name: x.produkt.name, preis_cent: x.produkt.preis_cent, menge: x.menge, ust: x.produkt.ust || 0 }))
     };
     if (!belegSichern(beleg)) { melden('Speicher voll – bitte Lehrkraft holen!'); return; }
@@ -208,12 +225,14 @@
     const inh = $('stornoInhalt'); inh.textContent = '';
     if (!b) { melden('Kein Verkauf zum Stornieren'); return; }
     const p = document.createElement('p');
-    p.textContent = new Date(b.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr · ' + euro(b.summe_cent);
+    p.textContent = new Date(b.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr · ' + euro(b.summe_cent)
+      + (b.verkaeufer_name ? ' · verkauft von ' + b.verkaeufer_name : '');
     const ul = document.createElement('ul');
     b.positionen.forEach((x) => { const li = document.createElement('li'); li.textContent = x.menge + '× ' + x.name; ul.append(li); });
     inh.append(p, ul);
     $('sOk').onclick = () => {
       const st = { id: neueId(), art: 'storno', bezug: b.id, zeit: new Date().toISOString(), summe_cent: -b.summe_cent, gegeben_cent: null,
+                   verkaeufer: ich(), verkaeufer_name: meinName(),
                    positionen: b.positionen.map((x) => Object.assign({}, x, { menge: -x.menge })) };
       if (!belegSichern(st)) { melden('Speicher voll – bitte Lehrkraft holen!'); return; }
       $('stornoDialog').close();
@@ -236,6 +255,14 @@
     Object.keys(je).sort().forEach((n) => zeile(n, je[n].m + '×', euro(je[n].c)));
     zeile('Einnahmen gesamt', liste.filter((b) => b.art === 'verkauf').length + ' Verk.', euro(umsatz), true);
     inh.append(t);
+    const wer = {};
+    liste.forEach((b) => { const n = b.verkaeufer_name || '–'; wer[n] = wer[n] || { n: 0, c: 0 }; if (b.art === 'verkauf') wer[n].n++; wer[n].c += b.summe_cent; });
+    if (Object.keys(wer).length) {
+      const h = document.createElement('h3'); h.textContent = 'Wer hat verkauft?'; inh.append(h);
+      const t2 = document.createElement('table'); t2.className = 'tabelle';
+      Object.keys(wer).sort().forEach((n) => { const tr = t2.insertRow(); [n, wer[n].n + ' Verk.', euro(wer[n].c)].forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (i) td.className = 'z'; }); });
+      inh.append(t2);
+    }
     const w = lies(K.warte(), []).length;
     const p = document.createElement('p'); p.className = 'leise';
     p.textContent = (w ? w + ' Beleg(e) warten noch auf das Netz. ' : 'Alles abgeglichen. ') + 'Gezählt werden nur Verkäufe an diesem Gerät.';
@@ -260,10 +287,12 @@
     $('syncText').textContent = t;
   }
   async function abgleichen() {
-    if (laeuft || !aktiveKasse) return;
-    if (!z.get()) {                       // Code gesperrt oder gelöscht: Belege bleiben gespeichert
-      syncAnzeigen(true);
-      $('syncText').textContent = 'Kasse abgemeldet – bitte Code neu eingeben (Verkäufe bleiben gespeichert)';
+    if (laeuft) return;
+    if (!z.get()) {                       // niemand angemeldet: Belege bleiben gespeichert
+      if (!$('kasse').hidden) {
+        syncAnzeigen(true);
+        $('syncText').textContent = 'Abgemeldet – bitte Code neu eingeben (Verkäufe bleiben gespeichert)';
+      }
       return;
     }
     laeuft = true;
@@ -289,7 +318,7 @@
       zuletzt = new Date().toISOString(); schreib('sf.zuletzt', zuletzt);
     } catch (e) {
       fehler = true;
-      if (!e.netz && /zugeordnet|gesperrt/i.test(e.message)) melden(e.message);
+      if (!e.netz && /gehört zu keiner|gesperrt/i.test(e.message)) melden(e.message);
     } finally {
       laeuft = false;
       syncAnzeigen(fehler);
@@ -304,22 +333,39 @@
   }
   function kopfDaten() {
     $('firmaName').textContent = (daten && daten.firma && daten.firma.name) || 'Schülerfirma';
-    $('kassenName').textContent = (daten && daten.kasse && daten.kasse.name) || '';
+    $('kassenName').textContent = meinName();
+    $('werText').textContent = meinName() ? 'Angemeldet: ' + meinName() : '';
   }
 
   // ---------- Start ----------
   function kasseZeigen() {
     $('anmeldung').hidden = true; $('kasse').hidden = false; $('leiste').hidden = false;
     document.body.classList.remove('ohne-leiste');
-    aktiveKasse = z.get().id;
     daten = lies(K.daten(), null);
+    if (daten && daten.kasse && daten.kasse.id !== ich()) daten.holen = null;   // andere Person: sofort neu holen
     kopfDaten(); seitenZeichnen(); bonZeichnen(); syncAnzeigen(!navigator.onLine);
     abgleichen();
   }
   function anmeldungZeigen() {
     $('anmeldung').hidden = false; $('kasse').hidden = true; $('leiste').hidden = true;
     document.body.classList.add('ohne-leiste');
+    const w = lies(K.warte(), []).length;
+    $('wartenHinweis').hidden = !w;
+    $('wartenHinweis').textContent = w ? w + ' Verkauf/Verkäufe auf diesem Gerät warten noch aufs Hochladen – das passiert bei der nächsten Anmeldung.' : '';
+    $('codeFeld').value = '';
     $('codeFeld').focus();
+  }
+  // Schichtende: abmelden, offener Bon wird verworfen (vorher fragen)
+  function abmeldenFragen() {
+    $('aText').textContent = bon.length ? 'Im Bon liegen noch Produkte – sie werden verworfen. Trotzdem abmelden?' : 'Schicht beenden und abmelden? Die nächste Person meldet sich mit ihrem Code an.';
+    $('abmeldenDialog').showModal();
+  }
+  function abmelden() {
+    $('abmeldenDialog').close();
+    zuruecksetzen();
+    Lehrkram.codeAbmelden(TOOL);
+    kopfZeichnen();
+    anmeldungZeigen();
   }
   async function mitCode(code) {
     $('codeFehler').textContent = '';
@@ -329,17 +375,13 @@
       kopfZeichnen();
       kasseZeigen();
     } catch (e) {
-      $('codeFehler').textContent = e instanceof TypeError ? 'Keine Verbindung. Zum Anmelden braucht die Kasse einmal Netz.' : e.message;
+      $('codeFehler').textContent = e instanceof TypeError ? 'Keine Verbindung. Zum Anmelden braucht das Gerät kurz Netz.' : e.message;
     }
   }
   function kopfZeichnen() {
     Lehrkram.kopf($('kopf'), {
       tool: TOOL, titel: 'Schülerfirma', untertitel: 'Kasse', welt: 'schule', zugang: TOOL,
-      zugangName: () => (daten && daten.kasse && daten.kasse.name) || 'Kasse',
-      abmelden: () => {
-        const w = lies(K.warte(), []).length;
-        if (w) alert(w + ' Verkauf/Verkäufe sind noch nicht hochgeladen. Sie bleiben auf diesem Gerät gespeichert und werden hochgeladen, sobald sich diese Kasse wieder mit demselben Code anmeldet.');
-      }
+      zugangName: () => meinName() || 'Kasse'
     });
   }
 
@@ -353,6 +395,9 @@
   $('stornoKnopf').onclick = stornoOeffnen;
   $('heuteKnopf').onclick = heuteOeffnen;
   $('hOk').onclick = () => $('heuteDialog').close();
+  $('abmeldenKnopf').onclick = abmeldenFragen;
+  $('aNein').onclick = () => $('abmeldenDialog').close();
+  $('aJa').onclick = abmelden;
   $('syncKnopf').onclick = () => { if (!z.get()) { anmeldungZeigen(); return; } if (daten) daten.holen = null; abgleichen(); };
   window.addEventListener('online', abgleichen);
   window.addEventListener('offline', () => syncAnzeigen(true));

@@ -1,5 +1,6 @@
 /* Schülerfirma – Verwaltung für Lehrkräfte (nur KGS-Konten)
- * Reiter: Produkte (mit Produktgruppen), Lager, Einkauf, Auswertung, Kassen, Einstellungen */
+ * Reiter: Produkte (mit Produktgruppen), Lager, Einkauf, Auswertung, Team, Einstellungen.
+ * Rollen: leitung (alles), finanzen, verkauf, personal – Bedienelemente mit data-rolle; der Server prüft zusätzlich. */
 (function () {
   'use strict';
   const TOOL = 'schuelerfirma';
@@ -13,6 +14,9 @@
   const STANDARDFARBE = '#e0a030';
   const FARBEN = ['#e0a030', '#d84315', '#c62828', '#ad1457', '#6a1b9a', '#3949ab', '#1565c0', '#00838f', '#2e7d32', '#558b2f', '#6d4c41', '#546e7a'];
   const GRUENDE = { inventur: 'Inventur', verdorben: 'verdorben', eigenverbrauch: 'Eigenverbrauch', sonstiges: 'sonstiges' };
+  const ROLLEN = [['leitung', 'Leitung'], ['finanzen', 'Finanzen'], ['verkauf', 'Verkauf'], ['personal', 'Personal']];
+  const darf = (...r) => !!firma && (firma.rollen.includes('leitung') || r.some((x) => firma.rollen.includes(x)));
+  const rolle = (e, r) => { e.dataset.rolle = r; return e; };
 
   let start = null;        // { darf, firmen }
   let firma = null;        // gewählte Firma
@@ -68,7 +72,7 @@
   const gruppeVon = (id) => gruppen.find((g) => g.id === id);
 
   function hinweis(teile) {
-    ['neu', 'firma'].forEach((id) => { $(id).hidden = true; });
+    $('firma').hidden = true;
     const h = $('hinweis'); h.hidden = false; h.textContent = '';
     teile.forEach((x) => h.append(x));
   }
@@ -86,8 +90,15 @@
                el('p', '', 'Die Schülerfirma steht nur freigeschalteten Konten mit einer Adresse @kgsschwarmstedt.de zur Verfügung.')]);
       return;
     }
+    $('admin').hidden = !start.admin;
+    if (start.admin) adminLaden();
+    if (!start.firmen.length) {
+      if (start.admin) { $('hinweis').hidden = true; $('firma').hidden = true; return; }
+      hinweis([el('h1', '', 'Noch keiner Schülerfirma zugeordnet'),
+               el('p', '', 'Die Leitung deiner Schülerfirma (oder der Seiten-Admin) ordnet dich unter „Einstellungen › Lehrkräfte und Rollen“ zu. Danach findest du hier Produkte, Lager, Einkauf, Auswertung und Team.')]);
+      return;
+    }
     $('hinweis').hidden = true;
-    if (!start.firmen.length) { neuZeigen(); return; }
     let gemerkt = waehlen;
     try { gemerkt = gemerkt || localStorage.getItem('sf.firma'); } catch (e) { /* privat */ }
     firma = start.firmen.find((f) => f.id === gemerkt) || start.firmen[0];
@@ -95,49 +106,59 @@
     const w = $('firmaWahl'); w.textContent = '';
     start.firmen.forEach((f) => { const o = el('option', '', f.name); o.value = f.id; o.selected = f.id === firma.id; w.append(o); });
     w.hidden = start.firmen.length < 2;
-    $('neu').hidden = true; $('firma').hidden = false;
+    $('firma').hidden = false;
     $('firmaTitel').textContent = firma.name;
     $('firmaName').value = firma.name;
-    $('gruppenName').textContent = firma.gruppenname;
-    $('kasseNeu').hidden = !firma.besitzer;
-    $('kollegeForm').hidden = !firma.besitzer;
+    ROLLEN.forEach(([r]) => document.body.classList.toggle('r-' + r, firma.rollen.includes(r)));
+    const rb = $('meineRollen'); rb.textContent = '';
+    ROLLEN.filter(([r]) => firma.rollen.includes(r)).forEach(([, n]) => rb.append(el('span', 'rolle', n)));
+    produkte = []; gruppen = []; lager = null;
     reiterZeigen(location.hash.slice(1) || 'produkte');
   }
-
-  // ---------- Neue Firma ----------
-  async function neuZeigen() {
-    $('neu').hidden = false; $('firma').hidden = true;
-    const sel = $('neuGruppe'); sel.textContent = '';
-    try {
-      const g = await Lehrkram.lerngruppen({ bereiche: ['schule'] });
-      g.forEach((x) => { const o = el('option', '', x.name + ' (' + x.mitglieder.length + ')'); o.value = x.id; sel.append(o); });
-    } catch (e) { /* ohne Liste */ }
-    if (!sel.options.length) { sel.disabled = true; sel.append(el('option', '', 'keine Gruppen vorhanden')); }
-  }
-  $('neuForm').onsubmit = async (e) => {
-    e.preventDefault();
-    $('neuFehler').textContent = '';
-    const name = $('neuName').value.trim();
-    try {
-      let gruppe;
-      if (document.querySelector('[name=gruppeArt]:checked').value === 'neu') {
-        const n = +$('neuAnzahl').value;
-        const g = await Lehrkram.lerngruppeAnlegen('Kassen ' + name, 'schule',
-          Array.from({ length: n }, (_, i) => ({ alias: 'Kasse ' + (i + 1) })));
-        gruppe = g.id;
-      } else {
-        gruppe = $('neuGruppe').value;
-        if (!gruppe || $('neuGruppe').disabled) throw new Error('Bitte eine Gruppe wählen.');
-      }
-      const id = await rpc('sf_l_firma_anlegen', { p_name: name, p_lerngruppe: gruppe });
-      location.hash = 'kassen';
-      await laden(id);
-    } catch (err) { $('neuFehler').textContent = err.message; }
-  };
   $('firmaWahl').onchange = () => laden($('firmaWahl').value);
 
+  // ---------- Seiten-Admin ----------
+  async function adminLaden() {
+    const box = $('adminListe'); box.textContent = 'Lade …';
+    let liste;
+    try { liste = await rpc('sf_a_firmen'); } catch (e) { box.textContent = e.message; return; }
+    box.textContent = '';
+    if (!liste.length) box.append(el('p', 'leise', 'Noch keine Schülerfirma.'));
+    liste.forEach((f) => {
+      const d = el('div', 'afirma');
+      d.append(el('b', '', f.name), el('span', 'leise', ' · ' + f.belege + ' Belege · ' + f.gruppen + ' Team-Gruppe(n)'));
+      const ul = el('ul');
+      f.lehrkraefte.forEach((l) => ul.append(el('li', '', l.email + ' – ' + (l.rollen.map((r) => (ROLLEN.find((x) => x[0] === r) || [r, r])[1]).join(', ') || 'keine Rolle'))));
+      d.append(ul);
+      const form = el('form', 'reihe');
+      const mail = el('input'); mail.type = 'email'; mail.required = true; mail.placeholder = 'E-Mail der Lehrkraft'; mail.setAttribute('aria-label', 'E-Mail der Lehrkraft');
+      const wahl = el('div', 'rollenwahl');
+      ROLLEN.forEach(([r, n]) => { const lab = el('label'); const c = el('input'); c.type = 'checkbox'; c.value = r; lab.append(c, document.createTextNode(n)); wahl.append(lab); });
+      const knopf = el('button', 'knopf klein', 'Zuordnen / Rollen setzen'); knopf.type = 'submit';
+      const f2 = el('p', 'fehler');
+      form.append(mail, wahl, knopf);
+      form.onsubmit = async (e) => {
+        e.preventDefault(); f2.textContent = '';
+        try {
+          await rpc('sf_a_lehrkraft', { p_firma: f.id, p_email: mail.value, p_rollen: [...wahl.querySelectorAll('input:checked')].map((c) => c.value) });
+          laden(firma && firma.id);
+        } catch (err) { f2.textContent = err.message; }
+      };
+      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2);
+      box.append(d);
+    });
+  }
+  $('adminNeu').onsubmit = async (e) => {
+    e.preventDefault(); $('adminFehler').textContent = '';
+    try {
+      await rpc('sf_a_firma_anlegen', { p_name: $('adminName').value, p_leitung: $('adminLeitung').value });
+      $('adminName').value = ''; $('adminLeitung').value = '';
+      laden();
+    } catch (err) { $('adminFehler').textContent = err.message; }
+  };
+
   // ---------- Reiter ----------
-  const REITER = { produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, auswertung: auswerten, kassen: kassenLaden, einstellungen: kollegenLaden };
+  const REITER = { produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, auswertung: auswerten, team: teamLaden, einstellungen: lehrkraefteLaden };
   function reiterZeigen(name) {
     if (!REITER[name]) name = 'produkte';
     document.querySelectorAll('.reiter button').forEach((b) => b.setAttribute('aria-selected', b.dataset.reiter === name));
@@ -171,6 +192,7 @@
       const b = el('button', 'knopf klein', 'Bearbeiten'); b.type = 'button';
       l.onclick = () => gruppenTauschen(i, i - 1); r.onclick = () => gruppenTauschen(i, i + 1);
       b.onclick = () => gruppeBearbeiten(g);
+      [l, r, b].forEach((x) => rolle(x, 'verkauf'));
       d.append(f, n, z, l, r, b);
       box.append(d);
     });
@@ -247,13 +269,13 @@
       dieser.forEach((p, i) => {
         const t = el('div', 'ptile');
         const k = kachel(p); k.setAttribute('role', 'button'); k.tabIndex = 0; k.setAttribute('aria-label', p.name + ' bearbeiten');
-        k.onclick = () => bearbeiten(p);
+        k.onclick = () => { if (darf('verkauf')) bearbeiten(p); };
         k.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bearbeiten(p); } };
         const pf = el('div', 'pfeile');
         const l = el('button', 'knopf klein', '◀'); l.type = 'button'; l.disabled = i === 0; l.setAttribute('aria-label', 'nach vorn');
         const r = el('button', 'knopf klein', '▶'); r.type = 'button'; r.disabled = i === dieser.length - 1; r.setAttribute('aria-label', 'nach hinten');
         l.onclick = () => tauschen(dieser, i, i - 1); r.onclick = () => tauschen(dieser, i, i + 1);
-        pf.append(l, r);
+        pf.append(l, r); rolle(pf, 'verkauf');
         t.append(k, pf); liste.append(t);
       });
       box.append(liste);
@@ -263,7 +285,7 @@
     const wl = $('ausgeblendetListe'); wl.textContent = '';
     weg.forEach((p) => {
       const t = el('div', 'ptile'); t.append(kachel(p));
-      const b = el('button', 'knopf klein', 'Wieder anzeigen'); b.type = 'button';
+      const b = rolle(el('button', 'knopf klein', 'Wieder anzeigen'), 'verkauf'); b.type = 'button';
       b.onclick = async () => { await rpc('sf_l_produkt_speichern', { p_firma: firma.id, p_daten: Object.assign({}, p, { aktiv: true, farbe: '' }) }); produkteLaden(); };
       t.append(b); wl.append(t);
     });
@@ -387,7 +409,7 @@
       zelle(p.ek_cent == null ? '–' : euro(p.ek_cent));
       zelle(euro(p.preis_cent));
       zelle(p.ek_cent == null ? '–' : euro(p.preis_cent - p.ek_cent) + (p.preis_cent ? ' (' + Math.round((p.preis_cent - p.ek_cent) / p.preis_cent * 100) + ' %)' : ''));
-      const c = zelle(''); const b = el('button', 'knopf klein', '±'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
+      const c = zelle(''); const b = rolle(el('button', 'knopf klein', '±'), 'verkauf'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
       b.onclick = () => korrigieren(p); c.append(b);
     });
     if (!lager.produkte.length) { const c = tb.insertRow().insertCell(); c.colSpan = spalten.length; c.className = 'leise'; c.textContent = 'Noch keine Produkte.'; }
@@ -444,7 +466,7 @@
       li.append(lab, m, el('span', 'leise', 'Stück · Bestand ' + p.bestand + (p.mindestbestand != null ? ', Mindest ' + p.mindestbestand : '')));
       ul.append(li);
     });
-    const b = el('button', 'knopf haupt', 'Als Einkauf übernehmen'); b.type = 'button';
+    const b = rolle(el('button', 'knopf haupt', 'Als Einkauf übernehmen'), 'finanzen verkauf'); b.type = 'button';
     b.onclick = () => {
       const zeilen = [...ul.querySelectorAll('input[type=checkbox]:checked')].map((c) => {
         const p = lager.produkte.find((x) => x.id === c.dataset.produkt);
@@ -566,7 +588,7 @@
       const d = el('div', 'einkauf'); const k = el('div', 'kopf');
       k.append(el('b', '', datumDe(x.datum)), el('span', '', x.laden || 'ohne Laden'), el('span', 'platz'), el('b', '', euro(x.summe_cent)));
       if (x.hat_bild) { const f = el('button', 'knopf klein', 'Kassenzettel'); f.type = 'button'; f.onclick = () => fotoZeigen(x.id); k.append(f); }
-      const w = el('button', 'knopf klein', 'Löschen'); w.type = 'button'; w.onclick = () => einkaufLoeschen(x); k.append(w);
+      const w = rolle(el('button', 'knopf klein', 'Löschen'), 'finanzen'); w.type = 'button'; w.onclick = () => einkaufLoeschen(x); k.append(w);
       const ul = el('ul');
       x.positionen.forEach((p) => ul.append(el('li', '', p.menge + '× ' + p.name + ' à ' + euro(p.preis_cent))));
       d.append(k, ul);
@@ -598,29 +620,54 @@
   };
 
   // =====================================================================
-  // Kassen
+  // Team (Verkäufer:innen mit eigenem Code)
   // =====================================================================
-  async function kassenLaden() {
-    const t = $('kassenTabelle'); t.textContent = '';
-    let liste;
-    try { liste = await rpc('sf_l_kassen', { p_firma: firma.id }); } catch (e) { t.textContent = e.message; return; }
-    const kopf = t.createTHead().insertRow();
-    ['Kasse', 'Code', 'Letzter Abgleich', 'Heute'].forEach((x) => kopf.append(el('th', '', x)));
-    const tb = t.createTBody();
-    liste.forEach((k) => {
-      const r = tb.insertRow();
-      r.insertCell().textContent = k.name;
-      r.insertCell().textContent = !k.code ? 'noch kein Code' : (k.aktiv ? 'aktiv' : 'gesperrt');
-      r.insertCell().textContent = k.letzter_eingang ? new Date(k.letzter_eingang).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
-      const c = r.insertCell(); c.className = 'z'; c.textContent = euro(k.heute_cent);
+  async function teamLaden() {
+    const box = $('teamListe'); box.textContent = 'Lade …'; $('teamFehler').textContent = '';
+    let t;
+    try { t = await rpc('sf_l_team', { p_firma: firma.id }); } catch (e) { box.textContent = e.message; return; }
+    box.textContent = '';
+    if (!t.gruppen.length) box.append(el('p', 'leise', 'Noch keine Team-Gruppe verknüpft. Lege unter Mein Konto eine Lerngruppe an (z. B. „Willis Café – Team“), trage die Schüler:innen mit Vornamen ein und verknüpfe sie hier.'));
+    t.gruppen.forEach((g) => {
+      const d = el('div', 'teamgruppe');
+      const h = el('h3', '', g.name);
+      if (g.zugriff) { const a = el('a', 'knopf klein', 'Mitglieder & Codes'); a.href = '/konto/#gruppe=' + g.id; h.append(a); }
+      else h.append(el('span', 'leise', '(Codes verwaltet eine andere Lehrkraft – sie kann dich unter Mein Konto zur Gruppe hinzufügen)'));
+      const lo = rolle(el('button', 'knopf klein', 'Verknüpfung lösen'), 'personal'); lo.type = 'button';
+      lo.onclick = async () => {
+        if (!await fragen('„' + g.name + '“ von der Firma lösen? Die Codes funktionieren dann an der Kasse nicht mehr; Belege bleiben.')) return;
+        try { await rpc('sf_l_team_gruppe', { p_firma: firma.id, p_gruppe: g.id, p_an: false }); teamLaden(); } catch (e) { $('teamFehler').textContent = e.message; }
+      };
+      h.append(lo);
+      d.append(h);
+      const tab = el('table', 'tabelle'); const k = tab.createTHead().insertRow();
+      ['Name', 'Code', 'Zuletzt verkauft', 'Verkäufe 30 Tage', 'Heute'].forEach((x, i) => k.append(el('th', i > 2 ? 'z' : '', x)));
+      const tb = tab.createTBody();
+      g.mitglieder.forEach((m) => {
+        const r = tb.insertRow();
+        r.insertCell().textContent = m.name;
+        r.insertCell().textContent = !m.code ? 'noch kein Code' : (m.aktiv ? 'aktiv' : 'gesperrt');
+        r.insertCell().textContent = m.letzter_verkauf ? new Date(m.letzter_verkauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
+        const c1 = r.insertCell(); c1.className = 'z'; c1.textContent = m.verkaeufe_30;
+        const c2 = r.insertCell(); c2.className = 'z'; c2.textContent = euro(m.heute_cent);
+      });
+      if (!g.mitglieder.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Mitglieder.'; }
+      const sc = el('div', 'scroll'); sc.append(tab); d.append(sc);
+      box.append(d);
     });
-  }
-  $('kasseNeu').onclick = async () => {
+    // Auswahl: eigene/gemeinsame Lerngruppen (Schule), die noch nicht verknüpft sind
+    const sel = $('teamGruppe'); sel.textContent = '';
     try {
-      const n = (await rpc('sf_l_kassen', { p_firma: firma.id })).length + 1;
-      await Lehrkram.mitgliederHinzufuegen(firma.lerngruppe, [{ alias: 'Kasse ' + n }]);
-      kassenLaden();
-    } catch (e) { alert(e.message); }
+      const alle = await Lehrkram.lerngruppen({ bereiche: ['schule'] });
+      alle.filter((x) => !t.gruppen.some((g) => g.id === x.id)).forEach((x) => { const o = el('option', '', x.name + ' (' + x.mitglieder.length + ')'); o.value = x.id; sel.append(o); });
+    } catch (e) { /* ohne Liste */ }
+    if (!sel.options.length) { const o = el('option', '', 'keine weitere Lerngruppe – erst unter Mein Konto anlegen'); o.value = ''; sel.append(o); }
+  }
+  $('teamVerknuepfen').onsubmit = async (e) => {
+    e.preventDefault(); $('teamFehler').textContent = '';
+    if (!$('teamGruppe').value) return;
+    try { await rpc('sf_l_team_gruppe', { p_firma: firma.id, p_gruppe: $('teamGruppe').value, p_an: true }); teamLaden(); }
+    catch (err) { $('teamFehler').textContent = err.message; }
   };
 
   // =====================================================================
@@ -684,7 +731,7 @@
     const zwei = el('div', 'zwei');
     zwei.append(tabelle('Je Produkt', ['Produkt', 'Menge', 'Einnahmen', 'Gewinn'], a.je_produkt.filter((p) => p.menge).map((p) =>
       [p.name, p.menge, euro(p.umsatz_cent), ek[p.name] != null ? euro(p.umsatz_cent - p.menge * ek[p.name]) : '–'])));
-    zwei.append(tabelle('Je Kasse', ['Kasse', 'Verkäufe', 'Einnahmen'], a.je_kasse.map((k) => [k.kasse, k.belege, euro(k.umsatz_cent)])));
+    zwei.append(tabelle('Je Verkäufer:in', ['Name', 'Verkäufe', 'Einnahmen'], a.je_kasse.map((k) => [k.kasse, k.belege, euro(k.umsatz_cent)])));
     box.append(zwei);
     box.append(el('p', 'leise', 'Stornos sind eigene Gegenbuchungen; Belege werden nie gelöscht. Gezählt wird nach der Uhrzeit an der Kasse.'));
   }
@@ -692,7 +739,7 @@
     try {
       const rows = await rpc('sf_l_buchungen', { p_firma: firma.id, p_von: $('von').value, p_bis: $('bis').value });
       csvLaden('schuelerfirma_verkaeufe_' + $('von').value + '_bis_' + $('bis').value + '.csv',
-        ['Datum', 'Uhrzeit', 'Beleg', 'Art', 'Storno von', 'Kasse', 'Pos', 'Produkt', 'Menge', 'Einzelpreis', 'Betrag', 'USt %', 'Abgleich'],
+        ['Datum', 'Uhrzeit', 'Beleg', 'Art', 'Storno von', 'Verkauft von', 'Pos', 'Produkt', 'Menge', 'Einzelpreis', 'Betrag', 'USt %', 'Abgleich'],
         rows.map((r) => { const d = new Date(r.zeit);
           return [d.toLocaleDateString('de-DE'), d.toLocaleTimeString('de-DE'), r.beleg, r.art, r.bezug || '', r.kasse, r.nr, r.name,
                   r.menge, centText(r.preis_cent), centText(r.betrag_cent), r.ust, new Date(r.eingang).toLocaleString('de-DE')]; }));
@@ -702,25 +749,40 @@
   // =====================================================================
   // Einstellungen
   // =====================================================================
-  async function kollegenLaden() {
-    const ul = $('kollegen'); ul.textContent = '';
+  async function lehrkraefteLaden() {
+    const t = $('lehrkraefte'); t.textContent = ''; $('kollegeFehler').textContent = '';
     let liste;
-    try { liste = await rpc('sf_l_kollegen', { p_firma: firma.id }); } catch (e) { ul.textContent = e.message; return; }
-    liste.forEach((k) => {
-      const li = el('li', '', k.email + (k.besitzer ? ' (Kassen-Gruppe)' : '') + (k.ich ? ' – du' : ''));
-      if (firma.besitzer && !k.besitzer) {
-        const b = el('button', 'knopf klein', 'Entfernen'); b.type = 'button';
-        b.onclick = async () => { await rpc('sf_l_kollege', { p_firma: firma.id, p_email: k.email, p_an: false }); kollegenLaden(); };
-        li.append(b);
+    try { liste = await rpc('sf_l_lehrkraefte', { p_firma: firma.id }); } catch (e) { t.textContent = e.message; return; }
+    const k = t.createTHead().insertRow();
+    ['Lehrkraft'].concat(ROLLEN.map((r) => r[1])).concat(['']).forEach((x, i) => k.append(el('th', i ? 'z' : '', x)));
+    const tb = t.createTBody();
+    const leitung = darf('leitung');
+    liste.forEach((l) => {
+      const r = tb.insertRow();
+      r.insertCell().textContent = (l.anzeigename ? l.anzeigename + ' · ' : '') + l.email + (l.ich ? ' (du)' : '');
+      const boxen = ROLLEN.map(([ro, n]) => {
+        const c = r.insertCell(); c.className = 'z';
+        const i = el('input'); i.type = 'checkbox'; i.checked = l.rollen.includes(ro); i.disabled = !leitung; i.value = ro;
+        i.setAttribute('aria-label', n + ' für ' + l.email); c.append(i); return i;
+      });
+      const c = r.insertCell();
+      if (leitung) {
+        const sp = el('button', 'knopf klein', 'Speichern'); sp.type = 'button';
+        sp.onclick = async () => {
+          const rollen = boxen.filter((i) => i.checked).map((i) => i.value);
+          if (!rollen.length && !await fragen(l.email + ' aus der Firma entfernen?')) return;
+          try { await rpc('sf_l_lehrkraft_setzen', { p_firma: firma.id, p_email: l.email, p_rollen: rollen }); if (l.ich) laden(firma.id); else lehrkraefteLaden(); }
+          catch (e) { $('kollegeFehler').textContent = e.message; }
+        };
+        c.append(sp);
       }
-      ul.append(li);
     });
   }
   $('kollegeForm').onsubmit = async (e) => {
     e.preventDefault(); $('kollegeFehler').textContent = '';
     try {
-      await rpc('sf_l_kollege', { p_firma: firma.id, p_email: $('kollegeMail').value, p_an: true });
-      $('kollegeMail').value = ''; kollegenLaden();
+      await rpc('sf_l_lehrkraft_setzen', { p_firma: firma.id, p_email: $('kollegeMail').value, p_rollen: ['verkauf'] });
+      $('kollegeMail').value = ''; lehrkraefteLaden();
     } catch (err) { $('kollegeFehler').textContent = err.message; }
   };
   $('umbenennenForm').onsubmit = async (e) => {
