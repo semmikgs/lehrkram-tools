@@ -152,9 +152,13 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   async function staffelnLaden() {
     try {
       const l = await NuLiga.rpc('tw_nuliga_uebersicht');
-      // nuLiga hat abgelehnt (403/429) → das Abruf-Skript pausiert 24 h für alle Staffeln
-      const abl = l.filter((x) => /Status (403|429)/.test(x.fehler || '') && x.abgerufen).map((x) => new Date(x.abgerufen).getTime());
-      const bis = abl.length ? Math.max(...abl) + 24 * 3600000 : 0;
+      // nuLiga hat abgelehnt (403/429, auch bei Prüfaufträgen) → das Abruf-Skript pausiert 24 h für alle Staffeln
+      let bis = 0;
+      try { const sp = await NuLiga.rpc('tw_nuliga_sperre'); bis = sp && sp.bis ? new Date(sp.bis).getTime() : 0; }
+      catch (e) {   // SQL noch nicht eingespielt: aus der Staffelliste schätzen
+        const abl = l.filter((x) => /Status (403|429)/.test(x.fehler || '') && x.abgerufen).map((x) => new Date(x.abgerufen).getTime());
+        bis = abl.length ? Math.max(...abl) + 24 * 3600000 : 0;
+      }
       $('sperre').hidden = !(bis > Date.now());
       $('sperre').textContent = bis > Date.now() ? 'nuLiga hat Abrufe abgelehnt. Alle Abrufe (auch Prüfungen) ruhen bis ' + zeit(new Date(bis).toISOString()) + ' Uhr; danach ein einzelner vorsichtiger Versuch.' : '';
       $('staffeln').innerHTML = l.length ? `<table class="st"><tr><th>Staffel</th><th>Stand</th><th>Inhalt</th><th>Zuletzt genutzt</th><th></th></tr>${l.map((s) => `

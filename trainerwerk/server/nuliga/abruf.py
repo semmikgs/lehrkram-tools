@@ -270,22 +270,34 @@ class Leser:
         self.log(f"Halle {loc}: {name or '?'} | {adresse or '?'}")
         return {"name": name, "adresse": adresse}
 
-    def lesen(self, link, team=None, alte_hallen=None):
+    def lesen(self, link, team=None, alte_hallen=None, bekannte_hallen=None, alt=None):
+        """alte_hallen: Hallen dieser Staffel; bekannte_hallen: Hallen aller Staffeln (geteilt, wird ergänzt);
+        alt: bisherige Daten – stehen dort dieselben Ergebnisse, wird die Tabelle nicht neu geholt (eine Seite weniger)."""
         teile = link_zerlegen(link, self.regel)
         self.host = teile["host"]
         self.log(f"Staffel: championship={teile['championship']} group={teile['group']} verband={teile['verband'] or '–'}")
-        tab = self.tabelle(self.seite(self.url("tabelle", teile)))
         plan = self.spielplan(self.seite(self.url("spielplan", teile)))
+        alt_tab = (alt or {}).get("tabelle") or []
+        if alt_tab and plan and ergebnisse(plan) == ergebnisse((alt or {}).get("spiele") or []):
+            tab = alt_tab
+            self.log("Tabelle: keine neuen Ergebnisse – bisherige Tabelle bleibt (nicht neu geholt)")
+        else:
+            tab = self.tabelle(self.seite(self.url("tabelle", teile)))
         if not tab and not plan:
             raise LeseFehler("Weder Tabelle noch Spiele gefunden. Entweder stimmt der Link nicht, oder nuLiga hat seine Seiten geändert "
                              "(dann muss die Leseregel im Konfigurator angepasst werden).")
-        hallen = dict(alte_hallen or {})
+        geteilt = bekannte_hallen if bekannte_hallen is not None else {}
+        hallen = {}
         if "halle" in self.regel.get("urls", {}):
             for loc in sorted({s["location"] for s in plan if s["location"]}):
-                if loc in hallen and hallen[loc].get("name"):
+                for quelle in (alte_hallen or {}, geteilt):          # schon bekannt (diese oder eine andere Staffel)?
+                    if loc in quelle and quelle[loc].get("name"):
+                        hallen[loc] = quelle[loc]
+                        break
+                if loc in hallen:
                     continue
                 try:
-                    hallen[loc] = self.halle(teile, loc)
+                    hallen[loc] = geteilt[loc] = self.halle(teile, loc)
                 except Abgelehnt:
                     raise               # Ablehnung: sofort aufhören, nicht die nächste Halle versuchen
                 except Exception as e:  # eine fehlende Halle ist kein Abbruch
@@ -365,6 +377,12 @@ def _wuerfel(*teile):
     return random.Random("|".join(str(t) for t in teile) + "|" + geheim)
 
 
+def ergebnisse(spiele):
+    """Fingerabdruck der Ergebnisse: ändert er sich, ist die Tabelle neu zu holen."""
+    return sorted((s.get("nr", ""), s.get("datum", ""), s.get("heim", ""), s.get("gast", ""), s.get("erg", ""))
+                  for s in spiele if s.get("erg"))
+
+
 def spieltage(daten):
     """Alle Tage, an denen in der Staffel irgendein Spiel angesetzt ist (alle Teams, auch ohne eigenes)."""
     tage = set()
@@ -433,8 +451,12 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
 
     # 0. Hat nuLiga in den letzten 24 h abgelehnt (403/429)? Dann gar nicht abrufen – auch keine Prüfaufträge.
     #    Danach zuerst nur EIN vorsichtiger Versuch (eine Staffel), erst wenn der klappt, wieder normal.
-    cur.execute("""select max(abgerufen) from public.tw_nuliga_staffel
-                   where fehler ~ 'Status (403|429)' and abgerufen > now() - interval '7 days'""")
+    cur.execute("""select max(t) from (
+                     select abgerufen as t from public.tw_nuliga_staffel
+                      where fehler ~ 'Status (403|429)' and abgerufen > now() - interval '7 days'
+                     union all
+                     select fertig from public.tw_nuliga_test
+                      where fehler ~ 'Status (403|429)' and fertig > now() - interval '7 days') x""")
     letzte_ablehnung = cur.fetchone()[0]
     if letzte_ablehnung is not None:
         bis = letzte_ablehnung + SPERRE
@@ -442,17 +464,31 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
             cur.execute("""update public.tw_nuliga_test set fertig = now(), fehler = %s
                            where fertig is null""", (f"nuLiga hat Abrufe abgelehnt – Pause bis {bis.astimezone(jetzt().tzinfo):%d.%m. %H:%M} Uhr.",))
             return
-        cur.execute("select max(stand) from public.tw_nuliga_staffel")
+        cur.execute("""select max(t) from (select max(stand) as t from public.tw_nuliga_staffel
+                       union all select max(fertig) from public.tw_nuliga_test where fehler is null and ergebnis is not null) x""")
         zuletzt_ok = cur.fetchone()[0]
         if zuletzt_ok is None or zuletzt_ok < letzte_ablehnung:
             max_tests, max_staffeln = 0, 1      # noch kein Erfolg seit der Ablehnung: nur ein Versuch
+
+    # Hallen aller Staffeln (je nuLiga-Server) – jede Halle wird nur einmal überhaupt gelesen
+    cur.execute("""select host, daten -> 'hallen' from public.tw_nuliga_staffel
+                   where jsonb_typeof(daten -> 'hallen') = 'object'""")
+    hallen_je_host = {}
+    for host, h in cur.fetchall():
+        hallen_je_host.setdefault(host, {}).update({k: v for k, v in (h or {}).items() if isinstance(v, dict) and v.get("name")})
+
+    def geteilte_hallen(link):
+        try:
+            return hallen_je_host.setdefault(urlparse(link).hostname or "", {})
+        except ValueError:
+            return {}
 
     # 1. Prüfaufträge (immer, auch nachts – jemand wartet darauf)
     cur.execute("select id, link, team, regel from public.tw_nuliga_test where fertig is null order by angefragt limit %s", (max_tests,))
     for tid, link, team, eigene in cur.fetchall():
         leser = Leser(eigene or regel)
         try:
-            erg = leser.lesen(link, team)
+            erg = leser.lesen(link, team, bekannte_hallen=geteilte_hallen(link))
             cur.execute("update public.tw_nuliga_test set fertig = now(), ergebnis = %s, fehler = null, protokoll = %s where id = %s",
                         (Json(erg), "\n".join(leser.protokoll), tid))
         except Exception as e:
@@ -478,13 +514,14 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
     for sid, link, alt, teams, abgerufen, selbst in cur.fetchall():
         t = letzter_termin(regel, alt, teams, sid=sid)
         if selbst or abgerufen is None or (t is not None and abgerufen < t):
-            faellig.append((sid, link, alt))
+            faellig.append((sid, link, alt, selbst))
     random.shuffle(faellig)          # Reihenfolge zufällig; übrige kommen in den nächsten Minuten dran
-    for sid, link, alt in faellig[:max_staffeln]:
+    for sid, link, alt, selbst in faellig[:max_staffeln]:
         cur.execute("update public.tw_nuliga_staffel set jetzt_abrufen = false where id = %s", (sid,))
         leser = Leser(regel)
         try:
-            erg = leser.lesen(link, None, (alt or {}).get("hallen"))
+            # „neu abrufen“ (Admin, neue Regel) oder „aktualisieren“ (Trainer): alles frisch, auch die Tabelle
+            erg = leser.lesen(link, None, (alt or {}).get("hallen"), geteilte_hallen(link), None if selbst else alt)
             cur.execute("update public.tw_nuliga_staffel set daten = %s, stand = now(), abgerufen = now(), fehler = null where id = %s",
                         (Json(erg), sid))
         except Exception as e:      # alte Daten bleiben sichtbar, Fehler steht dabei

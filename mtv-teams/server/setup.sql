@@ -1,7 +1,7 @@
 -- ============================================================
 --  MTV-Teamseite (/handball/teams/) – öffentliche Seite mit den nuLiga-Daten der MTV-Mannschaften
 --  Baut auf trainerwerk auf: Staffeln und Daten stehen in public.tw_nuliga_staffel (Abruf: trainerwerk/server/nuliga/abruf.py).
---  Voraussetzung: trainerwerk/server/setup.sql ist eingespielt (Spalten pausiert/dauerhaft).
+--  Voraussetzung: trainerwerk/server/setup.sql ist eingespielt (Spalten pausiert/dauerhaft, tw_nuliga_aus_test).
 --
 --  mtvteam_eintrag  je Mannschaft der Seite: Staffel, Teamname wie auf nuLiga, Anzeigename, Reihenfolge – pflegt nur der Seiten-Admin
 --  Öffentlich (anon): mtvteam_liste() Kurzinfo aller Teams, mtvteam_team(id) alle Daten eines Teams, mtvteam_termine(tage) Spiele aller Teams
@@ -164,6 +164,7 @@ begin
     teams = case when t = any (public.tw_nuliga_staffel.teams) then public.tw_nuliga_staffel.teams
                  else public.tw_nuliga_staffel.teams || t end,
     jetzt_abrufen = public.tw_nuliga_staffel.jetzt_abrufen or public.tw_nuliga_staffel.daten is null;
+  perform public.tw_nuliga_aus_test(l.id);      -- frisch geprüft? dann Prüfergebnis übernehmen, kein zweiter Abruf
   if p_id is null then
     insert into public.mtvteam_eintrag (staffel, team, name, liga, reihenfolge)
     values (l.id, t, n, g, coalesce(p_reihenfolge, 0)) returning id into i;

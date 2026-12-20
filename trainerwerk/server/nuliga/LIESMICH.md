@@ -42,7 +42,10 @@ Das Skript läuft jede Minute, holt aber nur, wenn seit dem letzten Abruf ein so
 (in zufälliger Reihenfolge; die übrigen kommen in den nächsten Minuten dran).
 Dazu kommen die Prüfaufträge aus Einrichtung und Konfigurator (`tw_nuliga_test`, sofort; je Konto höchstens 5 gleichzeitig).
 Zwischen zwei Seiten wartet es zufällig 2–6 s.
-**Ablehnung (403/429):** Das Skript hört sofort auf (keine weitere Seite, keine weitere Staffel) und ruft danach **24 h gar nichts**
+**Möglichst wenige Seiten:** zuerst der Spielplan; die Tabelle nur, wenn dort neue Ergebnisse stehen (bei „neu abrufen“ und
+„aktualisieren“ immer). Hallen werden über alle Staffeln geteilt – jede Halle wird nur einmal überhaupt gelesen. Wer „Link prüfen“
+und danach speichert, bekommt das Prüfergebnis als erste Daten (`tw_nuliga_aus_test`), ohne zweiten Abruf.
+**Ablehnung (403/429, auch bei Prüfaufträgen):** Das Skript hört sofort auf (keine weitere Seite, keine weitere Staffel) und ruft danach **24 h gar nichts**
 ab, auch keine Prüfaufträge (die bekommen „Pause bis …“). Danach zuerst nur ein einzelner Versuch mit einer Staffel.
 Kennung: `Mozilla/5.0 (compatible; lehrkram.de trainerwerk; +https://lehrkram.de/kontakt/)` – die Kontaktadresse hängt das Skript immer an. Bei Fehlern bleiben die alten Daten stehen, der Fehler steht in `tw_nuliga_staffel.fehler`.
 

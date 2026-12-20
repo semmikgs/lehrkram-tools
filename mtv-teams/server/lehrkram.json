@@ -7,5 +7,5 @@
   "sql": [
     "server/setup.sql"
   ],
-  "hinweis": "Neu: mtvteam_termine (Heim-/Auswärtsspiele aller Teams der nächsten 14 Tage) und mtvteam_layout (Farben und Logo des MTV aus kern.verein, öffentlich, ohne Code) – beide für die Teamseite ohne Anmeldung."
+  "hinweis": "Speichern eines Teams übernimmt ein frisches Ergebnis von „Link prüfen“ (kein zweiter Abruf bei nuLiga); braucht vorher das SQL von trainerwerk (tw_nuliga_aus_test)."
 }

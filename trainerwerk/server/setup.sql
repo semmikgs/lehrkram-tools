@@ -154,6 +154,30 @@ language sql stable security definer set search_path = '' as $$
   select auth.uid() is not null and (kern.hat_freigabe('handball') or kern.ist_admin())
 $$;
 
+-- Ergebnis eines frischen Prüfauftrags (≤ 2 h, aktuelle Regel, ohne Fehler) als erste Daten einer noch leeren Staffel
+-- übernehmen – so wird nach „Link prüfen“ + Speichern nicht gleich ein zweites Mal bei nuLiga abgerufen.
+create or replace function public.tw_nuliga_aus_test(p_id text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare t record; sid text;
+begin
+  if not exists (select 1 from public.tw_nuliga_staffel where id = p_id and daten is null) then return false; end if;
+  for t in select x.link, x.ergebnis, x.fertig from public.tw_nuliga_test x
+            where x.fertig > now() - interval '2 hours' and x.fehler is null and x.ergebnis is not null and x.regel is null
+            order by x.fertig desc limit 20 loop
+    begin
+      select l.id into sid from public.tw_nuliga_link(t.link) l;
+    exception when others then sid := null;
+    end;
+    if sid = p_id then
+      update public.tw_nuliga_staffel
+         set daten = t.ergebnis, stand = t.fertig, abgerufen = t.fertig, fehler = null, jetzt_abrufen = false
+       where id = p_id;
+      return true;
+    end if;
+  end loop;
+  return false;
+end $$;
+
 -- ---------- Für Trainer ----------
 
 -- Staffel anmelden (oder vorhandene finden) und das eigene Team merken (für die Abrufe rund um eigene Spiele)
@@ -170,6 +194,7 @@ begin
   on conflict (id) do update set angefragt = now(),
     teams = case when t is null or t = any (public.tw_nuliga_staffel.teams) then public.tw_nuliga_staffel.teams
                  else public.tw_nuliga_staffel.teams || t end;
+  perform public.tw_nuliga_aus_test(s.id);      -- frisch geprüft? dann kein zweiter Abruf
   return jsonb_build_object('id', s.id, 'championship', s.championship, 'gruppe', s.gruppe);
 end $$;
 
@@ -275,6 +300,19 @@ begin
   update public.tw_nuliga_staffel set jetzt_abrufen = true, angefragt = now() where not pausiert and (p_id is null or id = p_id);
 end $$;
 
+-- Letzte Ablehnung durch nuLiga (403/429) – das Abruf-Skript ruht danach 24 h (für den Hinweis im Konfigurator)
+create or replace function public.tw_nuliga_sperre() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare t timestamptz;
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  select max(x) into t from (
+    select abgerufen as x from public.tw_nuliga_staffel where fehler ~ 'Status (403|429)'
+    union all
+    select fertig from public.tw_nuliga_test where fehler ~ 'Status (403|429)') q;
+  return jsonb_build_object('ablehnung', t, 'bis', t + interval '24 hours');
+end $$;
+
 -- Abruf einer Staffel anhalten bzw. fortsetzen (Daten bleiben für Trainer lesbar)
 create or replace function public.tw_nuliga_pausieren(p_id text, p_pausiert boolean) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -308,14 +346,14 @@ begin
   return n;
 end $$;
 
-revoke all on function public.tw_nuliga_link(text), public.tw_nuliga_darf() from public, anon, authenticated;
+revoke all on function public.tw_nuliga_link(text), public.tw_nuliga_darf(), public.tw_nuliga_aus_test(text) from public, anon, authenticated;
 revoke all on function public.tw_nuliga_anmelden(text, text), public.tw_nuliga_aktualisieren(text), public.tw_nuliga_daten(text),
   public.tw_nuliga_test_anfordern(text, text, jsonb), public.tw_nuliga_test_ergebnis(uuid),
   public.tw_nuliga_regel_lesen(), public.tw_nuliga_regel_speichern(jsonb), public.tw_nuliga_uebersicht(),
   public.tw_nuliga_neu_abrufen(text), public.tw_nuliga_pausieren(text, boolean), public.tw_nuliga_loeschen(text),
-  public.tw_nuliga_tests_abbrechen() from public, anon;
+  public.tw_nuliga_tests_abbrechen(), public.tw_nuliga_sperre() from public, anon;
 grant execute on function public.tw_nuliga_anmelden(text, text), public.tw_nuliga_aktualisieren(text), public.tw_nuliga_daten(text),
   public.tw_nuliga_test_anfordern(text, text, jsonb), public.tw_nuliga_test_ergebnis(uuid),
   public.tw_nuliga_regel_lesen(), public.tw_nuliga_regel_speichern(jsonb), public.tw_nuliga_uebersicht(),
   public.tw_nuliga_neu_abrufen(text), public.tw_nuliga_pausieren(text, boolean), public.tw_nuliga_loeschen(text),
-  public.tw_nuliga_tests_abbrechen() to authenticated;
+  public.tw_nuliga_tests_abbrechen(), public.tw_nuliga_sperre() to authenticated;
