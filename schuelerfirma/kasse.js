@@ -306,6 +306,7 @@
     if (f) t += ' · ' + f + ' abgelehnt (Lehrkraft)';
     $('syncText').textContent = t;
   }
+  let geholtSeitStart = false;            // nach dem Öffnen der Kasse immer frische Produkte holen
   async function abgleichen() {
     if (laeuft) return;
     if (!z.get()) {                       // niemand angemeldet: Belege bleiben gespeichert
@@ -334,7 +335,9 @@
         }
       }
       // nach hochgeladenen Verkäufen sofort neu holen, damit der Bestand stimmt
-      if (warte.length || !daten || !daten.stand || Date.now() - new Date(daten.holen || 0).getTime() > 5 * 60e3) await produkteHolen();
+      if (!geholtSeitStart || warte.length || !daten || !daten.stand || Date.now() - new Date(daten.holen || 0).getTime() > 2 * 60e3) {
+        await produkteHolen(); geholtSeitStart = true;
+      }
       zuletzt = new Date().toISOString(); schreib('sf.zuletzt', zuletzt);
     } catch (e) {
       fehler = true;
@@ -422,7 +425,8 @@
   window.addEventListener('online', abgleichen);
   window.addEventListener('offline', () => syncAnzeigen(true));
   setInterval(abgleichen, 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleichen(); });
+  // zurück in die Kasse (z. B. aus der Verwaltung): Produkte neu holen
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { geholtSeitStart = false; abgleichen(); } });
 
   Lehrkram.layout.anwenden(TOOL);
   kopfZeichnen();
