@@ -4,7 +4,8 @@
 --  Voraussetzung: trainerwerk/server/setup.sql ist eingespielt (Spalten pausiert/dauerhaft).
 --
 --  mtvteam_eintrag  je Mannschaft der Seite: Staffel, Teamname wie auf nuLiga, Anzeigename, Reihenfolge – pflegt nur der Seiten-Admin
---  Öffentlich (anon): mtvteam_liste() Kurzinfo aller Teams, mtvteam_team(id) alle Daten eines Teams – nur öffentliche nuLiga-Daten.
+--  Öffentlich (anon): mtvteam_liste() Kurzinfo aller Teams, mtvteam_team(id) alle Daten eines Teams, mtvteam_termine(tage) Spiele aller Teams
+--  – nur öffentliche nuLiga-Daten; mtvteam_layout() Farben/Logo des MTV aus kern.verein (liest kern.verein, braucht select-Recht für postgres).
 --  Mehrfach ausführbar, ohne begin/commit.
 -- ============================================================
 
@@ -99,6 +100,38 @@ language sql stable security definer set search_path = '' as $$
    where e.id = p_id
 $$;
 
+-- Spiele aller Teams in den nächsten p_tage Tagen (für „Heim“ / „Auswärts“), sortiert nach Anpfiff
+create or replace function public.mtvteam_termine(p_tage int default 14) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  jetzt timestamp := (now() at time zone 'Europe/Berlin')::timestamp;
+  t int := least(greatest(coalesce(p_tage, 14), 1), 60);
+begin
+  return coalesce((
+    select jsonb_agg(q.x order by q.anpfiff, q.x ->> 'name') from (
+      select public.mtvteam_anpfiff(sp) as anpfiff, jsonb_build_object(
+          'id', e.id, 'name', e.name, 'datum', sp ->> 'datum', 'zeit', sp ->> 'zeit',
+          'heim', public.mtvteam_passt(sp ->> 'heim', e.team, z.ex),
+          'gegner', case when public.mtvteam_passt(sp ->> 'heim', e.team, z.ex) then sp ->> 'gast' else sp ->> 'heim' end,
+          'halle', coalesce(st.daten -> 'hallen' -> (sp ->> 'location') ->> 'name', sp ->> 'hallenTitel'),
+          'adresse', st.daten -> 'hallen' -> (sp ->> 'location') ->> 'adresse') as x
+        from public.mtvteam_eintrag e
+        join public.tw_nuliga_staffel st on st.id = e.staffel
+        cross join lateral (select public.mtvteam_exakt(st.daten, e.team) as ex) z
+        cross join lateral jsonb_array_elements(coalesce(st.daten -> 'spiele', '[]'::jsonb)) sp
+       where (public.mtvteam_passt(sp ->> 'heim', e.team, z.ex) or public.mtvteam_passt(sp ->> 'gast', e.team, z.ex))
+         and coalesce(sp ->> 'erg', '') = ''
+         and public.mtvteam_anpfiff(sp) between jetzt - interval '2 hours' and jetzt + make_interval(days => t)
+    ) q), '[]'::jsonb);
+end $$;
+
+-- Farben und Layout-Logo des MTV (wie unter /konto/#verein eingestellt) – öffentlich, nur Aussehen, kein Code
+create or replace function public.mtvteam_layout() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('name', v.name, 'kurz', v.kurz, 'farben', v.farben, 'logo', v.logo_layout, 'geaendert', v.geaendert)
+    from kern.verein v where v.kennung = 'mtv'
+$$;
+
 -- ---------- Seiten-Admin ----------
 
 create or replace function public.mtvteam_admin_liste() returns jsonb
@@ -157,8 +190,8 @@ end $$;
 -- ---------- Rechte ----------
 revoke all on function public.mtvteam_anpfiff(jsonb), public.mtvteam_exakt(jsonb, text), public.mtvteam_passt(text, text, boolean),
   public.mtvteam_kurz(public.mtvteam_eintrag, public.tw_nuliga_staffel), public.mtvteam_dauerhaft(text),
-  public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_admin_liste(),
+  public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_termine(int), public.mtvteam_layout(), public.mtvteam_admin_liste(),
   public.mtvteam_speichern(uuid, text, text, text, text, int), public.mtvteam_entfernen(uuid) from public, anon, authenticated;
-grant execute on function public.mtvteam_liste(), public.mtvteam_team(uuid) to anon, authenticated;
+grant execute on function public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_termine(int), public.mtvteam_layout() to anon, authenticated;
 grant execute on function public.mtvteam_admin_liste(), public.mtvteam_speichern(uuid, text, text, text, text, int),
   public.mtvteam_entfernen(uuid) to authenticated;
