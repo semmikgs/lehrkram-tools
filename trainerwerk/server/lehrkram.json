@@ -8,5 +8,5 @@
     "server/setup.sql"
   ],
   "speicher": true,
-  "hinweis": "Neu: nuLiga-Spielpläne – Tabellen tw_nuliga_regel/_staffel/_test/_refresh und Funktionen tw_nuliga_* (nur öffentliche nuLiga-Daten); Abruf 12/18 Uhr und rund um eigene Spiele, Abruf-Timer einmal einrichten (server/nuliga/LIESMICH.md)."
+  "hinweis": "nuLiga: Staffeln pausieren/löschen (neue Spalten pausiert, dauerhaft; Funktionen tw_nuliga_pausieren/_loeschen/_tests_abbrechen nur Admin); pausierte werden nicht mehr abgerufen, Teamseiten-Staffeln dauerhaft."
 }
