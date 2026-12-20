@@ -37,6 +37,15 @@ import requests
 from bs4 import BeautifulSoup
 
 
+KONTAKT = "https://lehrkram.de/kontakt/"
+STANDARD_UA = "Mozilla/5.0 (compatible; lehrkram.de trainerwerk; +" + KONTAKT + ")"
+SPERRE = datetime.timedelta(hours=24)      # nach 403/429: alle Abrufe so lange aussetzen
+
+
+class Abgelehnt(Exception):
+    """nuLiga hat den Abruf abgelehnt (403/429) – nicht weiter anklopfen."""
+
+
 class LeseFehler(Exception):
     pass
 
@@ -124,7 +133,9 @@ class Leser:
         a = regel.get("abruf", {})
         self.timeout = a.get("timeout", 30)
         self.sitzung = requests.Session()
-        self.sitzung.headers["User-Agent"] = a.get("user_agent", "Mozilla/5.0 (lehrkram.de trainerwerk)")
+        # ehrliche Kennung mit Kontaktadresse (die Regel kann den Text ändern, die Kontaktadresse kommt immer dazu)
+        ua = str(a.get("user_agent") or STANDARD_UA)
+        self.sitzung.headers["User-Agent"] = ua if "+http" in ua else ua.rstrip(")") + ("; +" if ua.endswith(")") else " (+") + KONTAKT + ")"
         self._abrufen = abrufen          # für Tests: Funktion url -> html
         self._erster = True
         self.host = None                 # wird in lesen() aus dem geprüften Link gesetzt; nur dieser Host darf abgerufen werden
@@ -150,6 +161,8 @@ class Leser:
                 break
             else:
                 raise LeseFehler("Zu viele Weiterleitungen.")
+            if r.status_code in (403, 429):
+                raise Abgelehnt(f"nuLiga antwortet mit Status {r.status_code} – Abrufe ruhen 24 h ({url})")
             if r.status_code != 200:
                 raise LeseFehler(f"nuLiga antwortet mit Status {r.status_code} ({url})")
             r.encoding = r.encoding or "utf-8"
@@ -273,6 +286,8 @@ class Leser:
                     continue
                 try:
                     hallen[loc] = self.halle(teile, loc)
+                except Abgelehnt:
+                    raise               # Ablehnung: sofort aufhören, nicht die nächste Halle versuchen
                 except Exception as e:  # eine fehlende Halle ist kein Abbruch
                     self.log(f"Halle {loc}: nicht lesbar ({e})")
         warnungen = []
@@ -416,6 +431,22 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
     cur.execute("select regel from public.tw_nuliga_regel where id = 1")
     regel = cur.fetchone()[0]
 
+    # 0. Hat nuLiga in den letzten 24 h abgelehnt (403/429)? Dann gar nicht abrufen – auch keine Prüfaufträge.
+    #    Danach zuerst nur EIN vorsichtiger Versuch (eine Staffel), erst wenn der klappt, wieder normal.
+    cur.execute("""select max(abgerufen) from public.tw_nuliga_staffel
+                   where fehler ~ 'Status (403|429)' and abgerufen > now() - interval '7 days'""")
+    letzte_ablehnung = cur.fetchone()[0]
+    if letzte_ablehnung is not None:
+        bis = letzte_ablehnung + SPERRE
+        if jetzt() < bis:
+            cur.execute("""update public.tw_nuliga_test set fertig = now(), fehler = %s
+                           where fertig is null""", (f"nuLiga hat Abrufe abgelehnt – Pause bis {bis.astimezone(jetzt().tzinfo):%d.%m. %H:%M} Uhr.",))
+            return
+        cur.execute("select max(stand) from public.tw_nuliga_staffel")
+        zuletzt_ok = cur.fetchone()[0]
+        if zuletzt_ok is None or zuletzt_ok < letzte_ablehnung:
+            max_tests, max_staffeln = 0, 1      # noch kein Erfolg seit der Ablehnung: nur ein Versuch
+
     # 1. Prüfaufträge (immer, auch nachts – jemand wartet darauf)
     cur.execute("select id, link, team, regel from public.tw_nuliga_test where fertig is null order by angefragt limit %s", (max_tests,))
     for tid, link, team, eigene in cur.fetchall():
@@ -427,6 +458,8 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
         except Exception as e:
             cur.execute("update public.tw_nuliga_test set fertig = now(), fehler = %s, protokoll = %s where id = %s",
                         (str(e), "\n".join(leser.protokoll + [f"FEHLER: {e}"]), tid))
+            if isinstance(e, Abgelehnt):
+                return                   # Ablehnung: sofort aufhören (die Staffeln folgen nach der Pause)
 
     # 2. fällige Staffeln (nur eingetragene und zuletzt genutzte)
     a = regel.get("abruf", {})
@@ -456,6 +489,8 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
                         (Json(erg), sid))
         except Exception as e:      # alte Daten bleiben sichtbar, Fehler steht dabei
             cur.execute("update public.tw_nuliga_staffel set abgerufen = now(), fehler = %s where id = %s", (str(e)[:500], sid))
+            if isinstance(e, Abgelehnt):
+                return                   # Ablehnung: keine weiteren Staffeln, 24 h Pause (Schritt 0)
 
 
 def main():
@@ -473,7 +508,7 @@ def main():
             erg = leser.lesen(arg.link, arg.team)
             print("\n".join(leser.protokoll))
             print(json.dumps(erg, ensure_ascii=False, indent=1)[:4000])
-        except LeseFehler as e:
+        except (LeseFehler, Abgelehnt) as e:
             print("\n".join(leser.protokoll))
             sys.exit(f"FEHLER: {e}")
         return

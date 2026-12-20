@@ -79,6 +79,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
     <p class="muted">Alle Staffeln, die Trainer eingetragen haben, mit ihren Teams. Abgerufen wird nur für diese: am Tag vor Spieltagen der Staffel (zufällige Uhrzeit) und nach Spielen der Teams. Fehler hier heißt meist: nuLiga hat etwas geändert → Regel anpassen.</p>
     <p class="muted"><b>Pausieren</b> hält den Abruf an (Daten bleiben für Trainer sichtbar). <b>Löschen</b> entfernt die Staffel ganz; trägt ein Trainer den Link später wieder ein, wird sie neu angelegt. Staffeln mit „Teamseite“ werden für die MTV-Teamseite dauerhaft abgerufen.</p>
     <div class="row" style="margin-top:0"><button class="ib" id="neuLaden">Liste neu laden</button><button class="ib" id="alleNeu">Alle neu abrufen</button><button class="ib" id="testsAbbrechen">Hängende Prüfungen abbrechen</button></div>
+    <p class="fehler" id="sperre" hidden></p>
     <div id="staffeln" style="margin-top:8px"></div>
   </section>
   </div>
@@ -151,6 +152,11 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
   async function staffelnLaden() {
     try {
       const l = await NuLiga.rpc('tw_nuliga_uebersicht');
+      // nuLiga hat abgelehnt (403/429) → das Abruf-Skript pausiert 24 h für alle Staffeln
+      const abl = l.filter((x) => /Status (403|429)/.test(x.fehler || '') && x.abgerufen).map((x) => new Date(x.abgerufen).getTime());
+      const bis = abl.length ? Math.max(...abl) + 24 * 3600000 : 0;
+      $('sperre').hidden = !(bis > Date.now());
+      $('sperre').textContent = bis > Date.now() ? 'nuLiga hat Abrufe abgelehnt. Alle Abrufe (auch Prüfungen) ruhen bis ' + zeit(new Date(bis).toISOString()) + ' Uhr; danach ein einzelner vorsichtiger Versuch.' : '';
       $('staffeln').innerHTML = l.length ? `<table class="st"><tr><th>Staffel</th><th>Stand</th><th>Inhalt</th><th>Zuletzt genutzt</th><th></th></tr>${l.map((s) => `
         <tr><td><code>${esc(decodeURIComponent((s.championship || '').replace(/\+/g, ' ')))} · ${esc(s.gruppe)}</code><br><span class="muted">${esc((s.teams || []).join(', ') || 'kein Team')}</span>${s.pausiert ? ' <span class="marke pause">pausiert</span>' : ''}${s.dauerhaft ? ' <span class="marke">Teamseite</span>' : ''}${s.fehler ? `<br><span class="fehler">${esc(s.fehler)}</span>` : ''}</td>
         <td>${zeit(s.stand)}<br><span class="muted">Versuch ${zeit(s.abgerufen)}</span></td><td>${s.tabelle} Teams · ${s.spiele} Spiele</td><td>${zeit(s.angefragt)}</td>

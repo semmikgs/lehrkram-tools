@@ -64,6 +64,6 @@
     "spieldauer_min": 60,
     "aktiv_tage": 14,
     "timeout": 30,
-    "user_agent": "Mozilla/5.0 (lehrkram.de trainerwerk)"
+    "user_agent": "Mozilla/5.0 (compatible; lehrkram.de trainerwerk; +https://lehrkram.de/kontakt/)"
   }
 }

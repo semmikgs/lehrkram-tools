@@ -41,7 +41,10 @@ Geheimnis (`TW_NULIGA_ZUFALL`, sonst aus `TW_NULIGA_DB` abgeleitet) – er bleib
 Das Skript läuft jede Minute, holt aber nur, wenn seit dem letzten Abruf ein solcher Zeitpunkt vergangen ist, und je Minute höchstens 2 Staffeln
 (in zufälliger Reihenfolge; die übrigen kommen in den nächsten Minuten dran).
 Dazu kommen die Prüfaufträge aus Einrichtung und Konfigurator (`tw_nuliga_test`, sofort; je Konto höchstens 5 gleichzeitig).
-Zwischen zwei Seiten wartet es zufällig 2–6 s. Bei Fehlern bleiben die alten Daten stehen, der Fehler steht in `tw_nuliga_staffel.fehler`.
+Zwischen zwei Seiten wartet es zufällig 2–6 s.
+**Ablehnung (403/429):** Das Skript hört sofort auf (keine weitere Seite, keine weitere Staffel) und ruft danach **24 h gar nichts**
+ab, auch keine Prüfaufträge (die bekommen „Pause bis …“). Danach zuerst nur ein einzelner Versuch mit einer Staffel.
+Kennung: `Mozilla/5.0 (compatible; lehrkram.de trainerwerk; +https://lehrkram.de/kontakt/)` – die Kontaktadresse hängt das Skript immer an. Bei Fehlern bleiben die alten Daten stehen, der Fehler steht in `tw_nuliga_staffel.fehler`.
 
 ## Wenn nuLiga etwas ändert
 Nichts am Skript ändern: Der Admin passt im Konfigurator (`/handball/trainerwerk/nuliga/`) die Leseregel an, testet

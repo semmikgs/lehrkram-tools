@@ -91,7 +91,7 @@ insert into public.tw_nuliga_regel (id, regel) values (1, $json${
   "halle": { "titel": "h1", "titel_weg": ["\\s*Hallenspielplan\\s*$", "\\s*\\(\\d+\\)\\s*$"],
              "adresse_ueberschrift": "hallenadresse", "plz": "\\b\\d{5}\\b" },
   "abruf": { "modus": "zufall", "fenster": ["09:00", "20:00"], "nach_spiel_min": [8, 15], "ruhe_tage": 7, "spieldauer_min": 60,
-             "aktiv_tage": 14, "timeout": 30, "user_agent": "Mozilla/5.0 (lehrkram.de trainerwerk)" }
+             "aktiv_tage": 14, "timeout": 30, "user_agent": "Mozilla/5.0 (compatible; lehrkram.de trainerwerk; +https://lehrkram.de/kontakt/)" }
 }$json$::jsonb)
 on conflict (id) do nothing;
 
@@ -103,7 +103,8 @@ update public.tw_nuliga_regel
    set vorher = regel,
        regel = jsonb_set(regel, '{abruf}',
          ((coalesce(regel -> 'abruf', '{}'::jsonb) - 'zeiten' - 'vor_spiel_min' - 'nach_spiel_min')
-          || '{"modus": "zufall", "fenster": ["09:00", "20:00"], "nach_spiel_min": [8, 15], "ruhe_tage": 7}'::jsonb)),
+          || '{"modus": "zufall", "fenster": ["09:00", "20:00"], "nach_spiel_min": [8, 15], "ruhe_tage": 7,
+               "user_agent": "Mozilla/5.0 (compatible; lehrkram.de trainerwerk; +https://lehrkram.de/kontakt/)"}'::jsonb)),
        geaendert = now()
  where id = 1 and not coalesce(regel -> 'abruf' ? 'modus', false);
 

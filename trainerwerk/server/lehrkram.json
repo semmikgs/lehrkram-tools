@@ -8,5 +8,5 @@
     "server/setup.sql"
   ],
   "speicher": true,
-  "hinweis": "nuLiga-Abruf sparsamer und zufällig: die Leseregel wird einmalig umgestellt – statt 12/18 Uhr und 2 h vor Spielen nur noch einmal am Tag vor einem Spieltag (Uhrzeit täglich neu gewürfelt, 9–20 Uhr) und 8–15 min nach eigenen Spielen; Saisonpause 1x pro Woche."
+  "hinweis": "nuLiga-Abruf sparsam und zufällig: Leseregel wird einmalig umgestellt (nur noch 1x am Tag vor einem Spieltag zu täglich neuer Zufallszeit 9–20 Uhr und 8–15 min nach eigenen Spielen) und nennt eine Kontaktadresse; nach Ablehnung durch nuLiga 24 h Pause (im Skript)."
 }
