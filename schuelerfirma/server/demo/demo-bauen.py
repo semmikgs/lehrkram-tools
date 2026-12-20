@@ -30,7 +30,7 @@ FUNKTIONEN = (h / 'verwaltung' / 'funktionen.js').read_text()
 
 def seite(html_datei, css_dateien, js_datei, titel, ersetzungen):
     quelle = html_datei.read_text()
-    koerper = re.search(r'<body[^>]*>(.*?)<script src="/lib/lehrkram.js">', quelle, re.S).group(1)
+    koerper = re.search(r'<body[^>]*>(.*?)<script src="/lib/lehrkram.js[^"]*">', quelle, re.S).group(1)
     # alle eigenen Skripte der Seite in ihrer Reihenfolge (ohne lehrkram.js und funktionen.js, die kommen vor die Demo)
     eigene = [x for x in re.findall(r'<script src="([^"/][^"]*)"></script>', quelle) if not x.endswith('funktionen.js')]
     js = '\n'.join((html_datei.parent / x).read_text() for x in eigene)
