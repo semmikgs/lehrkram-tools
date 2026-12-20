@@ -51,12 +51,16 @@
     "plz": "\\b\\d{5}\\b"
   },
   "abruf": {
-    "zeiten": [
-      "12:00",
-      "18:00"
+    "modus": "zufall",
+    "fenster": [
+      "09:00",
+      "20:00"
     ],
-    "vor_spiel_min": 120,
-    "nach_spiel_min": 10,
+    "nach_spiel_min": [
+      8,
+      15
+    ],
+    "ruhe_tage": 7,
     "spieldauer_min": 60,
     "aktiv_tage": 14,
     "timeout": 30,

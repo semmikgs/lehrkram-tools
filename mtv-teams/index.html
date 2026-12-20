@@ -317,7 +317,7 @@
         }).join('');
     if (unsere.some((s) => !s.erg)) html += '<button class="abo" id="alleKal">📅 Alle offenen Spiele in den Kalender</button>';
     html += '</section>';
-    html += `<div class="status">Stand nuLiga: ${team.stand ? new Date(team.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr' : '–'}<br>wird mittags, abends und rund um die Spiele automatisch abgeglichen</div>`;
+    html += `<div class="status">Stand nuLiga: ${team.stand ? new Date(team.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr' : '–'}<br>wird vor Spieltagen und nach den Spielen automatisch abgeglichen</div>`;
     app.innerHTML = html;
     $('quelle').innerHTML = team.link && /^https:\/\/[a-z0-9.-]+\.liga\.nu\//i.test(team.link) ? `Daten: <a href="${esc(team.link)}" target="_blank" rel="noopener">nuLiga (offizielle Seite)</a><br>` : '';
 

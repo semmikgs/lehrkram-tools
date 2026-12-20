@@ -5,9 +5,15 @@ Ein Durchlauf:
   1. liest die Leseregel (public.tw_nuliga_regel, vom Admin im Konfigurator gepflegt),
   2. erledigt offene Prüfaufträge (public.tw_nuliga_test: Einrichtung und Konfigurator),
   3. holt fällige Staffeln neu (public.tw_nuliga_staffel – nur Staffeln, die Trainer eingetragen und zuletzt genutzt haben).
-     Fällig ist eine Staffel zu den festen Zeiten der Regel (Standard 12:00 und 18:00), 2 h vor und 10 min nach
-     jedem Spiel eines eingetragenen Teams (Spielende = Anpfiff + spieldauer_min) und wenn ein Trainer selbst
-     aktualisiert hat (einmal am Tag, Feld jetzt_abrufen).
+     Regel mit abruf.modus = "zufall" (Standard): so wenige Abrufe wie möglich, nie zu festen Zeiten –
+       * einmal am Tag VOR einem Spieltag der Staffel (irgendein Spiel, auch ohne eigenes Team), zu einer Uhrzeit,
+         die jeden Tag neu ausgewürfelt wird (abruf.fenster, Standard 09:00–20:00); spielfreie Tage: kein Abruf,
+       * nach jedem Spiel eines eingetragenen Teams: Spielende (Anpfiff + spieldauer_min) + zufällig 8–15 min,
+       * hat die Staffel gar keine kommenden Spiele mehr (Saisonpause): einmal pro Woche an einem zufälligen Tag,
+         damit ein neuer Spielplan gefunden wird (abruf.ruhe_tage, Standard 7).
+     Ohne modus: wie früher feste Zeiten (abruf.zeiten) und vor_spiel_min/nach_spiel_min.
+     Außerdem: wenn ein Trainer selbst aktualisiert hat (einmal am Tag) oder der Admin „neu abrufen“ wählt (jetzt_abrufen).
+     Je Durchlauf höchstens 2 Staffeln, zwischen zwei Seiten 2–6 s Pause (zufällig).
 
 Die Regel beschreibt, WO auf den nuLiga-Seiten was steht (URLs, Spalten, Muster). Ändert nuLiga etwas,
 passt der Admin nur die Regel an – dieses Skript bleibt gleich.
@@ -21,6 +27,7 @@ import datetime
 import ipaddress
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -130,7 +137,7 @@ class Leser:
             raise LeseFehler("Kein geprüfter Link.")
         url_pruefen(url, self.host)
         if not self._erster and not self._abrufen:
-            time.sleep(1)                # nuLiga schonen
+            time.sleep(random.uniform(2, 6))   # nuLiga schonen, kein fester Takt
         self._erster = False
         if self._abrufen:
             html = self._abrufen(url)
@@ -328,24 +335,82 @@ def anpfiffe(daten, teams):
     return aus
 
 
-def letzter_termin(regel, daten, teams, nun=None):
+def _uhrzeit(z, standard):
+    try:
+        h, m = (int(x) for x in str(z).split(":"))
+        return h * 60 + m
+    except (ValueError, TypeError):
+        return standard
+
+
+def _wuerfel(*teile):
+    """Zufall, der für dieselben Teile gleich bleibt (damit ein Termin nicht bei jedem Durchlauf neu gezogen wird),
+    aber jeden Tag bzw. für jedes Spiel neu ist. Das Geheimnis (Prozess-unabhängig) macht ihn von außen nicht vorhersagbar."""
+    geheim = os.environ.get("TW_NULIGA_ZUFALL", "") or (os.environ.get("TW_NULIGA_DB", "") + "|lehrkram")
+    return random.Random("|".join(str(t) for t in teile) + "|" + geheim)
+
+
+def spieltage(daten):
+    """Alle Tage, an denen in der Staffel irgendein Spiel angesetzt ist (alle Teams, auch ohne eigenes)."""
+    tage = set()
+    for s in (daten or {}).get("spiele", []):
+        try:
+            tage.add(datetime.datetime.strptime(s["datum"], "%d.%m.%Y").date())
+        except (KeyError, ValueError):
+            continue
+    return tage
+
+
+def letzter_termin_zufall(a, daten, teams, sid, nun):
+    """Wie letzter_termin, aber für abruf.modus = "zufall" (siehe Kopf der Datei)."""
+    von, bis = (a.get("fenster") or ["09:00", "20:00"])[:2]
+    von, bis = _uhrzeit(von, 540), _uhrzeit(bis, 1200)
+    if bis <= von:
+        bis = von + 60
+    nach = a.get("nach_spiel_min", [8, 15])
+    nach = (nach, nach) if isinstance(nach, (int, float)) else (tuple(nach) + (nach[0],))[:2]
+    dauer = a.get("spieldauer_min", 60)
+    ruhe = max(1, int(a.get("ruhe_tage", 7)))
+    tage = spieltage(daten)
+    kommend = any(t >= nun.date() for t in tage)
+    termine = []
+    for tag in (nun.date() - datetime.timedelta(days=1), nun.date()):
+        if tag + datetime.timedelta(days=1) in tage:
+            pass                                               # morgen ist Spieltag → heute einmal
+        elif not kommend and tag.toordinal() // ruhe * ruhe + _wuerfel(sid, "ruhe", tag.toordinal() // ruhe).randrange(ruhe) == tag.toordinal():
+            pass                                               # Saisonpause: einmal je ruhe_tage an einem zufälligen Tag
+        else:
+            continue
+        minute = _wuerfel(sid, "tag", tag.isoformat()).randrange(von, bis)
+        termine.append(datetime.datetime.combine(tag, datetime.time(minute // 60, minute % 60), tzinfo=nun.tzinfo))
+    for anpfiff in anpfiffe(daten, teams):
+        extra = _wuerfel(sid, "spiel", anpfiff.isoformat()).uniform(nach[0], nach[1])
+        termine.append(anpfiff + datetime.timedelta(minutes=dauer + extra))
+    vorbei = [t for t in termine if t <= nun]
+    return max(vorbei) if vorbei else None
+
+
+def letzter_termin(regel, daten, teams, nun=None, sid=""):
     """Letzter Abrufzeitpunkt ≤ jetzt nach der Regel (feste Zeiten heute/gestern, vor und nach eigenen Spielen)."""
     a = regel.get("abruf", {})
     nun = nun or jetzt()
+    if a.get("modus") == "zufall":
+        return letzter_termin_zufall(a, daten, teams, sid, nun)
     termine = []
     for tag in (nun.date() - datetime.timedelta(days=1), nun.date()):
         for z in a.get("zeiten", ["12:00", "18:00"]):
             h, m = (int(x) for x in z.split(":"))
             termine.append(datetime.datetime.combine(tag, datetime.time(h, m), tzinfo=nun.tzinfo))
     vor = datetime.timedelta(minutes=a.get("vor_spiel_min", 120))
-    nach = datetime.timedelta(minutes=a.get("spieldauer_min", 60) + a.get("nach_spiel_min", 10))
+    n = a.get("nach_spiel_min", 10)
+    nach = datetime.timedelta(minutes=a.get("spieldauer_min", 60) + (n[0] if isinstance(n, list) else n))
     for anpfiff in anpfiffe(daten, teams):
         termine += [anpfiff - vor, anpfiff + nach]
     vorbei = [t for t in termine if t <= nun]
     return max(vorbei) if vorbei else None
 
 
-def durchlauf(con, max_tests=5, max_staffeln=10):
+def durchlauf(con, max_tests=5, max_staffeln=2):
     from psycopg2.extras import Json
     cur = con.cursor()
     cur.execute("select regel from public.tw_nuliga_regel where id = 1")
@@ -378,9 +443,10 @@ def durchlauf(con, max_tests=5, max_staffeln=10):
                        where angefragt > now() - make_interval(days => %s) or jetzt_abrufen""", (a.get("aktiv_tage", 14),))
     faellig = []
     for sid, link, alt, teams, abgerufen, selbst in cur.fetchall():
-        t = letzter_termin(regel, alt, teams)
+        t = letzter_termin(regel, alt, teams, sid=sid)
         if selbst or abgerufen is None or (t is not None and abgerufen < t):
             faellig.append((sid, link, alt))
+    random.shuffle(faellig)          # Reihenfolge zufällig; übrige kommen in den nächsten Minuten dran
     for sid, link, alt in faellig[:max_staffeln]:
         cur.execute("update public.tw_nuliga_staffel set jetzt_abrufen = false where id = %s", (sid,))
         leser = Leser(regel)

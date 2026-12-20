@@ -8,5 +8,5 @@
     "server/setup.sql"
   ],
   "speicher": true,
-  "hinweis": "nuLiga: Staffeln pausieren/löschen (neue Spalten pausiert, dauerhaft; Funktionen tw_nuliga_pausieren/_loeschen/_tests_abbrechen nur Admin); pausierte werden nicht mehr abgerufen, Teamseiten-Staffeln dauerhaft."
+  "hinweis": "nuLiga-Abruf sparsamer und zufällig: die Leseregel wird einmalig umgestellt – statt 12/18 Uhr und 2 h vor Spielen nur noch einmal am Tag vor einem Spieltag (Uhrzeit täglich neu gewürfelt, 9–20 Uhr) und 8–15 min nach eigenen Spielen; Saisonpause 1x pro Woche."
 }

@@ -90,10 +90,22 @@ insert into public.tw_nuliga_regel (id, regel) values (1, $json${
                  "felder": { "hallenNr": 0, "nr": 1, "heim": 2, "gast": 3, "erg": 4 } },
   "halle": { "titel": "h1", "titel_weg": ["\\s*Hallenspielplan\\s*$", "\\s*\\(\\d+\\)\\s*$"],
              "adresse_ueberschrift": "hallenadresse", "plz": "\\b\\d{5}\\b" },
-  "abruf": { "zeiten": ["12:00", "18:00"], "vor_spiel_min": 120, "nach_spiel_min": 10, "spieldauer_min": 60,
+  "abruf": { "modus": "zufall", "fenster": ["09:00", "20:00"], "nach_spiel_min": [8, 15], "ruhe_tage": 7, "spieldauer_min": 60,
              "aktiv_tage": 14, "timeout": 30, "user_agent": "Mozilla/5.0 (lehrkram.de trainerwerk)" }
 }$json$::jsonb)
 on conflict (id) do nothing;
+
+-- Einmalig (21.12.2026): vorhandene Regel auf zufällige, sparsame Abrufe umstellen – nur wenn sie noch keinen modus hat.
+-- Statt fester Zeiten (12/18 Uhr) und 2 h vor jedem Spiel: einmal am Tag vor einem Spieltag der Staffel zu einer täglich
+-- neu gewürfelten Uhrzeit (09–20 Uhr), 8–15 min nach dem Ende eigener Spiele, in der Saisonpause einmal pro Woche.
+-- Der Admin kann die Werte danach im Konfigurator ändern; die übrigen Teile der Regel bleiben unverändert.
+update public.tw_nuliga_regel
+   set vorher = regel,
+       regel = jsonb_set(regel, '{abruf}',
+         ((coalesce(regel -> 'abruf', '{}'::jsonb) - 'zeiten' - 'vor_spiel_min' - 'nach_spiel_min')
+          || '{"modus": "zufall", "fenster": ["09:00", "20:00"], "nach_spiel_min": [8, 15], "ruhe_tage": 7}'::jsonb)),
+       geaendert = now()
+ where id = 1 and not coalesce(regel -> 'abruf' ? 'modus', false);
 
 -- ---------- Hilfsfunktionen ----------
 

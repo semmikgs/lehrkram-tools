@@ -60,7 +60,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
         <li><code>urls</code>: Adressen der Seiten. Platzhalter <code>{basis}</code> (Link bis <code>/wa/</code>), <code>{championship}</code>, <code>{group}</code>, <code>{verband}</code>, <code>{location}</code>.</li>
         <li><code>tabelle.team_link</code>: Teil des Links in der Team-Zelle (<code>teamPortrait</code>). <code>felder</code>: Spalte relativ zur Team-Zelle (Rang = −1).</li>
         <li><code>spielplan</code>: Muster für Datum/Zeit/Ergebnis, <code>halle_link</code> erkennt die Hallen-Zelle, <code>felder</code> zählen ab der Hallen-Zelle.</li>
-        <li><code>halle</code>: Überschrift und Muster für Hallenname und Adresse. <code>abruf</code>: feste Uhrzeiten (<code>zeiten</code>), Minuten vor und nach eigenen Spielen (<code>vor_spiel_min</code>, <code>nach_spiel_min</code>, Spielende = Anpfiff + <code>spieldauer_min</code>), wie lange nach letzter Nutzung (<code>aktiv_tage</code>).</li>
+        <li><code>halle</code>: Überschrift und Muster für Hallenname und Adresse. <code>abruf</code>: mit <code>"modus": "zufall"</code> so sparsam wie möglich – einmal am Tag <b>vor</b> einem Spieltag der Staffel zu einer täglich neu gewürfelten Uhrzeit im <code>fenster</code> (z. B. 09:00–20:00), nach eigenen Spielen <code>nach_spiel_min</code> (z. B. [8, 15] = zufällig 8–15 min nach Spielende, Spielende = Anpfiff + <code>spieldauer_min</code>), in der Saisonpause einmal je <code>ruhe_tage</code>; spielfreie Tage ohne Abruf. Ohne <code>modus</code>: feste <code>zeiten</code> und <code>vor_spiel_min</code> wie früher. <code>aktiv_tage</code>: wie lange nach letzter Nutzung abgerufen wird.</li>
       </ul>
     </details>
     <textarea id="regel" spellcheck="false"></textarea>
@@ -76,7 +76,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 
   <section class="card">
     <h2>3. Staffeln der Nutzer</h2>
-    <p class="muted">Alle Staffeln, die Trainer eingetragen haben, mit ihren Teams. Abgerufen wird nur für diese: täglich zu den Zeiten der Regel und rund um Spiele der Teams. Fehler hier heißt meist: nuLiga hat etwas geändert → Regel anpassen.</p>
+    <p class="muted">Alle Staffeln, die Trainer eingetragen haben, mit ihren Teams. Abgerufen wird nur für diese: am Tag vor Spieltagen der Staffel (zufällige Uhrzeit) und nach Spielen der Teams. Fehler hier heißt meist: nuLiga hat etwas geändert → Regel anpassen.</p>
     <p class="muted"><b>Pausieren</b> hält den Abruf an (Daten bleiben für Trainer sichtbar). <b>Löschen</b> entfernt die Staffel ganz; trägt ein Trainer den Link später wieder ein, wird sie neu angelegt. Staffeln mit „Teamseite“ werden für die MTV-Teamseite dauerhaft abgerufen.</p>
     <div class="row" style="margin-top:0"><button class="ib" id="neuLaden">Liste neu laden</button><button class="ib" id="alleNeu">Alle neu abrufen</button><button class="ib" id="testsAbbrechen">Hängende Prüfungen abbrechen</button></div>
     <div id="staffeln" style="margin-top:8px"></div>

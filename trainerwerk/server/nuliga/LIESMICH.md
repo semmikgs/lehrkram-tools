@@ -28,15 +28,20 @@ Probe ohne Datenbank: `python3 abruf.py --link "<Link einer Staffel>" --team "MT
 Braucht Python 3 mit `requests`, `beautifulsoup4`, `psycopg2`.
 
 ## Wann abgerufen wird
-Nur Staffeln, die Trainer in trainerwerk eingetragen haben (und die in den letzten `aktiv_tage` genutzt wurden):
-- täglich zu den festen Zeiten der Regel (`abruf.zeiten`, Standard **12:00 und 18:00**),
-- **2 Stunden vor** jedem Spiel eines eingetragenen Teams (`vor_spiel_min`),
-- **10 Minuten nach** jedem Spiel eines eingetragenen Teams (Spielende = Anpfiff + `spieldauer_min`, dann `nach_spiel_min`),
+Nur Staffeln, die Trainer in trainerwerk eingetragen haben (und die in den letzten `aktiv_tage` genutzt wurden), Staffeln der
+MTV-Teamseite (`dauerhaft`) und nie pausierte. Mit `abruf.modus = "zufall"` (Standard seit 21.12.2026) so sparsam wie möglich, nie zu festen Zeiten:
+- **einmal am Tag vor einem Spieltag** der Staffel (irgendein Spiel, auch zwischen fremden Teams) zu einer Uhrzeit, die **jeden Tag neu**
+  ausgewürfelt wird (`abruf.fenster`, Standard 09:00–20:00); an spielfreien Tagen gar nicht,
+- **nach jedem Spiel eines eingetragenen Teams**: Spielende (Anpfiff + `spieldauer_min`) plus zufällig 8–15 min (`nach_spiel_min`),
+- in der **Saisonpause** (keine kommenden Spiele) einmal je `ruhe_tage` (Standard 7) an einem zufälligen Tag, damit ein neuer Spielplan auffällt,
 - wenn ein Trainer im Cockpit „aktualisieren“ tippt – **einmal am Tag** je Trainer und Staffel (`tw_nuliga_refresh`),
 - wenn der Admin im Konfigurator neu abrufen lässt oder die Regel speichert.
-Das Skript läuft jede Minute, holt aber nur, wenn seit dem letzten Abruf ein solcher Zeitpunkt vergangen ist.
+Ohne `modus` gilt das alte Verhalten (feste `zeiten`, `vor_spiel_min`). Der Zufall hängt an Staffel, Tag bzw. Spiel und einem
+Geheimnis (`TW_NULIGA_ZUFALL`, sonst aus `TW_NULIGA_DB` abgeleitet) – er bleibt innerhalb eines Tages gleich, ist aber jeden Tag neu.
+Das Skript läuft jede Minute, holt aber nur, wenn seit dem letzten Abruf ein solcher Zeitpunkt vergangen ist, und je Minute höchstens 2 Staffeln
+(in zufälliger Reihenfolge; die übrigen kommen in den nächsten Minuten dran).
 Dazu kommen die Prüfaufträge aus Einrichtung und Konfigurator (`tw_nuliga_test`, sofort; je Konto höchstens 5 gleichzeitig).
-Zwischen zwei Seiten wartet es 1 s. Bei Fehlern bleiben die alten Daten stehen, der Fehler steht in `tw_nuliga_staffel.fehler`.
+Zwischen zwei Seiten wartet es zufällig 2–6 s. Bei Fehlern bleiben die alten Daten stehen, der Fehler steht in `tw_nuliga_staffel.fehler`.
 
 ## Wenn nuLiga etwas ändert
 Nichts am Skript ändern: Der Admin passt im Konfigurator (`/handball/trainerwerk/nuliga/`) die Leseregel an, testet
