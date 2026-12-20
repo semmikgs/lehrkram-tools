@@ -1,0 +1,12 @@
+.start { max-width: 920px; margin: 0 auto; padding: 28px 20px 40px; }
+.start h1 { margin: 0 0 4px; font-size: 32px; }
+.wege { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin-top: 24px; }
+.weg { display: flex; flex-direction: column; gap: 8px; padding: 28px 26px; border-radius: 22px; text-decoration: none; color: var(--lk-text);
+  background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie), 0 6px 20px rgba(0,0,0,.06); border: 0; font: inherit; text-align: left; cursor: pointer; }
+.weg .gross { font-size: 64px; line-height: 1; }
+.weg b { font-size: 26px; color: var(--lk-haupt); }
+.weg:active { transform: scale(.99); }
+.login { margin-top: 18px; padding: 22px 24px; border-radius: 18px; background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie); display: grid; gap: 12px; max-width: 460px; }
+.login label { display: grid; gap: 4px; font-weight: 600; }
+.login input { font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--lk-linie); }
+.wer { margin-top: 26px; }

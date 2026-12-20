@@ -2,113 +2,43 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kasse">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Schülerfirma">
 <link rel="apple-touch-icon" href="bilder/kasse-icon.png">
 <link rel="icon" href="bilder/kasse-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<title>Schülerfirma – Kasse</title>
-<link rel="stylesheet" href="kasse.css">
+<title>Schülerfirma</title>
+<link rel="stylesheet" href="kasse/kasse.css">
+<link rel="stylesheet" href="start.css">
 </head>
 <body>
 <header id="kopf"></header>
-
-<!-- Anmeldung der Kasse mit Code -->
-<main id="anmeldung" class="anmeldung" hidden>
-  <div class="karte">
-    <h1>Zum Verkaufen anmelden</h1>
-    <p>Gib <b>deinen</b> Code ein. So ist nachvollziehbar, wer verkauft hat. Die Codes erstellen die Lehrkräfte unter <b>Mein Konto › Gruppen &amp; Teams</b> für das Tool „Schülerfirma“.</p>
-    <form id="codeForm" autocomplete="off">
-      <input id="codeFeld" autocapitalize="characters" spellcheck="false" placeholder="CODE" maxlength="12" aria-label="Code der Kasse">
-      <button class="knopf haupt gross" type="submit">Anmelden</button>
-    </form>
-    <p id="codeFehler" class="fehler" role="alert"></p>
-    <p id="wartenHinweis" class="hinweis" hidden></p>
-    <p class="leise">Lehrkräfte: <a href="verwaltung/">Verwaltung der Schülerfirma</a></p>
+<main class="start">
+  <h1 id="titel">Schülerfirma</h1>
+  <p class="leise">Kasse und Verwaltung – nur für die KGS Schwarmstedt.</p>
+  <div class="wege">
+    <a class="weg" href="kasse/" id="wegVerkauf">
+      <span class="gross" aria-hidden="true">🛒</span><b>Verkaufen</b>
+      <span>An der Kasse verkaufen – Anmeldung mit deinem Code.</span>
+    </a>
+    <a class="weg" href="verwaltung/" id="wegVerwaltung">
+      <span class="gross" aria-hidden="true">📋</span><b>Verwaltung</b>
+      <span>Für Lehrkräfte: Produkte, Einkauf, Geld, Auswertung, Team.</span>
+    </a>
   </div>
+  <form class="login" id="login" hidden>
+    <b>Als Lehrkraft anmelden</b>
+    <label>E-Mail <input id="lMail" type="email" autocomplete="username" required></label>
+    <label>Passwort <input id="lPw" type="password" autocomplete="current-password" required></label>
+    <p id="lFehler" class="fehler" role="alert"></p>
+    <button class="knopf haupt gross" type="submit">Anmelden und zur Verwaltung</button>
+    <p class="leise">Noch kein Konto oder Passwort vergessen? <a href="/konto/">Mein Konto</a></p>
+  </form>
+  <p class="wer leise" id="wer"></p>
 </main>
-
-<!-- Kasse -->
-<main id="kasse" class="kasse" hidden>
-  <section class="produkte" aria-label="Produkte">
-    <nav id="seiten" class="seiten" aria-label="Seiten"></nav>
-    <div id="raster" class="raster"></div>
-    <p id="leer" class="leer" hidden>Noch keine Produkte. Die Lehrkraft legt sie in der <a href="verwaltung/">Verwaltung</a> an.</p>
-  </section>
-
-  <aside class="bon" aria-label="Aktueller Verkauf">
-    <div class="bon-kopf"><span id="firmaName">Schülerfirma</span><span id="kassenName" class="leise"></span></div>
-    <ul id="bonListe" class="bon-liste" aria-live="polite"></ul>
-    <p id="bonLeer" class="bon-leer">Produkt antippen</p>
-    <div class="summe"><span>Summe</span><b id="summe">0,00 €</b></div>
-    <div class="bon-knoepfe">
-      <button id="zuruecksetzen" class="knopf grau gross" type="button">↺ Neu</button>
-      <button id="bezahlen" class="knopf haupt gross" type="button" disabled>Bezahlen</button>
-    </div>
-  </aside>
-</main>
-
-<footer id="leiste" class="leiste" hidden>
-  <button id="syncKnopf" class="sync" type="button" title="Jetzt abgleichen"><span id="syncPunkt" class="punkt"></span><span id="syncText">…</span></button>
-  <span class="platz"></span>
-  <span id="werText" class="wer"></span>
-  <button id="abmeldenKnopf" class="knopf klein" type="button">Abmelden</button>
-  <button id="stornoKnopf" class="knopf klein" type="button">Letzter Verkauf</button>
-  <button id="heuteKnopf" class="knopf klein" type="button">Heute</button>
-</footer>
-
-<!-- Bezahlen -->
-<dialog id="bezahlDialog" class="dialog">
-  <h2>Bezahlen</h2>
-  <div class="zeile gross"><span>Zu zahlen</span><b id="dZuZahlen">0,00 €</b></div>
-  <div class="zeile"><span>Gegeben</span><b id="dGegeben">0,00 €</b></div>
-  <div class="geld" id="geldKnoepfe"></div>
-  <div class="zeile rueck"><span id="dRueckText">Rückgeld</span><b id="dRueck">–</b></div>
-  <div class="dialog-knoepfe">
-    <button class="knopf grau" type="button" id="dAbbrechen">Zurück</button>
-    <button class="knopf grau" type="button" id="dKorrektur">Gegeben löschen</button>
-    <button class="knopf haupt gross" type="button" id="dBuchen">Verkauft!</button>
-  </div>
-</dialog>
-
-<!-- Letzter Verkauf (ansehen, ggf. stornieren) -->
-<dialog id="stornoDialog" class="dialog">
-  <h2>Letzter Verkauf</h2>
-  <div id="stornoInhalt"></div>
-  <div class="dialog-knoepfe">
-    <button class="knopf warn" type="button" id="sOk">Stornieren</button>
-    <span class="platz"></span>
-    <button class="knopf haupt gross" type="button" id="sAbbrechen">Schließen</button>
-  </div>
-</dialog>
-
-<!-- Heute -->
-<dialog id="heuteDialog" class="dialog">
-  <h2>Heute an dieser Kasse</h2>
-  <div id="heuteInhalt"></div>
-  <div class="dialog-knoepfe"><span class="leise klein-links"><a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></span><span class="platz"></span><button class="knopf haupt" type="button" id="hOk">Schließen</button></div>
-</dialog>
-
-<!-- Abmelden / Schichtende -->
-<dialog id="abmeldenDialog" class="dialog">
-  <h2>Abmelden</h2>
-  <p id="aText"></p>
-  <div class="dialog-knoepfe">
-    <button class="knopf grau" type="button" id="aNein">Weiter verkaufen</button>
-    <button class="knopf haupt gross" type="button" id="aJa">Abmelden</button>
-  </div>
-</dialog>
-
-<div id="meldung" class="meldung" role="status" aria-live="polite"></div>
-
 <p class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
-
 <script src="/lib/lehrkram.js"></script>
-<script src="symbole.js"></script>
-<script src="kasse.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

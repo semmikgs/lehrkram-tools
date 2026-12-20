@@ -66,9 +66,9 @@ def seite(html_datei, css_dateien, js_datei, titel, ersetzungen):
 </html>
 """
 
-(ziel / 'index.html').write_text(seite(h / 'index.html', [h / 'kasse.css'], h / 'kasse.js', 'Schülerfirma-Kasse (Demo)',
-                                       [('href="verwaltung/"', 'href="verwaltung.html"')]))
-(ziel / 'verwaltung.html').write_text(seite(h / 'verwaltung' / 'index.html', [h / 'kasse.css', h / 'verwaltung' / 'verwaltung.css'],
+(ziel / 'index.html').write_text(seite(h / 'kasse' / 'index.html', [h / 'kasse' / 'kasse.css'], h / 'kasse' / 'kasse.js', 'Schülerfirma-Kasse (Demo)',
+                                       [('href="../verwaltung/"', 'href="verwaltung.html"')]))
+(ziel / 'verwaltung.html').write_text(seite(h / 'verwaltung' / 'index.html', [h / 'kasse' / 'kasse.css', h / 'verwaltung' / 'verwaltung.css'],
                                             h / 'verwaltung' / 'verwaltung.js', 'Schülerfirma-Verwaltung (Demo)',
-                                            [('href="../"', 'href="index.html"'), ('href="/konto/#gruppen"', 'href="#kassen"')]))
+                                            [('href="../kasse/"', 'href="index.html"'), ('href="/konto/#gruppen"', 'href="#kassen"')]))
 print('geschrieben:', ziel / 'index.html', ziel / 'verwaltung.html')

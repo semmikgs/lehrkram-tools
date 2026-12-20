@@ -1,6 +1,6 @@
 # Schülerfirma – Kasse (nur KGS Schwarmstedt)
 
-Adresse: `/schuelerfirma/` (Kasse) und `/schuelerfirma/verwaltung/` (Lehrkräfte). Nicht öffentlich gelistet.
+Adresse: `/intern/schuelerfirma/williscafe/` – Startseite (Verkaufen / Verwaltung), Kasse unter `kasse/`, Verwaltung unter `verwaltung/`. Interner Bereich: der Server liefert die Seiten nur nach Anmeldung aus (KGS-Konto oder Code, siehe TOOL-VORGABEN Abschnitt 12).
 
 ## Ablauf
 1. Der Seiten-Admin legt in der Verwaltung die Firma an (z. B. „Willis Café“) und nennt die erste **Leitung** (KGS-Konto).
@@ -24,7 +24,7 @@ Die Firma hängt an keiner Lerngruppe und keinem Konto: Wird eine Gruppe gelösc
   Wechselt die Person am Gerät, lädt die nächste Anmeldung die wartenden Belege mit hoch – mit dem Namen der ursprünglichen Verkäuferin.
   Belege haben eine UUID von der Kasse; der Server nimmt jeden genau einmal an → keine Konflikte zwischen Kassen.
   Belege werden nie geändert, ein Storno ist ein eigener Gegenbeleg.
-- Service Worker (`sw.js`) startet die Seite auch ohne Netz.
+- Service Worker (`kasse/sw.js`) startet die Seite auch ohne Netz.
 
 ## Was gespeichert wird
 - Server: Firma (Name, Kassen-Lerngruppe), Lehrkräfte der Firma, Produkte (Name, Preis, USt, Bild als JPEG/PNG/WebP, Farbe, Seite, Platz),

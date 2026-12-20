@@ -93,7 +93,7 @@
 
   async function laden(waehlen) {
     if (!L.get()) {
-      const a = el('a', 'knopf haupt', 'Anmelden'); a.href = '/konto/?zurueck=' + encodeURIComponent(location.pathname);
+      const a = el('a', 'knopf haupt', 'Anmelden'); a.href = '../';                 // Startseite der Schülerfirma mit Anmeldung
       hinweis([el('h1', '', 'Schülerfirma – Verwaltung'), el('p', '', 'Bitte mit deinem lehrkram-Konto (@kgsschwarmstedt.de) anmelden.'), a]);
       return;
     }
