@@ -26,6 +26,16 @@
   .wahl { flex: none; font: inherit; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 8px 14px; cursor: pointer;
           border: 2px solid var(--lk-haupt, #c8102e); background: var(--lk-flaeche, #fff); color: var(--lk-haupt, #c8102e); }
   .wahl.an { background: var(--lk-haupt, #c8102e); color: var(--lk-auf-haupt, #fff); }
+  .wahl.ort { border-style: dashed; }
+  .wahl.ort.an { border-style: solid; }
+  @media (min-width: 700px) { .auswahl { flex-wrap: wrap; overflow: visible; } }   /* am PC alle Teams sichtbar, am Handy wischen */
+  .termin-tag { padding: 8px 16px 4px; font-size: 13px; font-weight: 800; color: var(--lk-text-leise, #6b6e78); border-top: 1px solid var(--lk-linie, #e3e4e8); }
+  .termin { display: grid; grid-template-columns: 52px 1fr; gap: 0 10px; padding: 8px 16px 10px; }
+  .termin .uhr { font-weight: 800; color: var(--lk-haupt, #c8102e); font-variant-numeric: tabular-nums; }
+  .termin .wer { font-weight: 700; }
+  .termin .wer button { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .termin .halle { grid-column: 2; font-size: 13px; color: var(--lk-text-leise, #6b6e78); }
+  .termin .halle a { color: inherit; }
   .teamkopf { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
   .teamkopf .t { flex: 1; min-width: 0; }
   .teamkopf h1 { margin: 0; font-size: 19px; line-height: 1.2; }
@@ -138,8 +148,16 @@
   'use strict';
   const L = window.Lehrkram;
   const MTV = { haupt: '#c8102e', akzent: '#fdecef', text: '#1b1c20', hintergrund: '#f4f4f6' };
-  if (L && L.layout) L.layout.anwenden('mtv-teams', { neutral: true, ersatz: MTV });
-  if (L && L.kopf) L.kopf(document.getElementById('kopf'), { tool: 'mtv-teams', titel: 'MTV Schwarmstedt', untertitel: 'Handball · Teams', welt: 'handball', logo: 'logo.jpg', ohneAnmelden: true });
+  const LAYOUT = 'mtv-teams:layout';
+  const LOGO_OK = /^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|\/(?!\/)[A-Za-z0-9_./-]+)$/;
+  // Farben und Logo wie unter /konto/#verein für den MTV eingestellt (öffentlich über mtvteam_layout), sonst Rot/Weiß
+  function layoutSetzen(lay) {
+    const farben = (lay && lay.farben && lay.farben.haupt) ? lay.farben : MTV;
+    if (L && L.layout) L.layout.anwenden('mtv-teams', { neutral: true, ersatz: farben });
+    const logo = lay && typeof lay.logo === 'string' && LOGO_OK.test(lay.logo) ? lay.logo : 'logo.jpg';
+    const k = document.getElementById('kopf'); k.innerHTML = '';
+    if (L && L.kopf) L.kopf(k, { tool: 'mtv-teams', titel: (lay && lay.name) || 'MTV Schwarmstedt', untertitel: 'Handball · Teams', welt: 'handball', logo, ohneAnmelden: true });
+  }
 
   const API = (L && L.CONFIG) ? L.CONFIG : { api: location.origin, key: 'sb_publishable_2IKhZPx5TxakrvJ4HjC0sT_l_j3Mfn2' };
   const FAV = 'mtv-teams:favorit', CACHE = 'mtv-teams:stand';
@@ -162,6 +180,11 @@
   // ---------- Zustand ----------
   let liste = [], gewaehlt = null, team = null, ansicht = { reiter: 'kommend', alle: false }, hinweis = '';
   const cache = lies(CACHE) || { liste: null, teams: {} };
+  let termine = null;                                 // Spiele aller Teams, 14 Tage (für Heim/Auswärts)
+  const HEIM = '@heim', AUS = '@aus';
+  const istOrt = (id) => id === HEIM || id === AUS;
+  layoutSetzen(lies(LAYOUT));
+  rpc('mtvteam_layout').then((lay) => { if (lay && JSON.stringify(lay) !== JSON.stringify(lies(LAYOUT))) { schreib(LAYOUT, lay); layoutSetzen(lay); } }).catch(() => {});
 
   function zeitpunkt(s) {
     const d = String(s.datum || '').split('.').map(Number), z = String(s.zeit || '').split(':').map(Number);
@@ -217,12 +240,14 @@
   // ---------- Anzeige ----------
   function auswahlZeichnen() {
     const fav = lies(FAV);
-    $('auswahl').innerHTML = liste.map((t) => `<button class="wahl ${t.id === gewaehlt ? 'an' : ''}" role="tab" aria-selected="${t.id === gewaehlt}" data-id="${esc(t.id)}">${t.id === fav ? '★ ' : ''}${esc(t.name)}</button>`).join('');
+    $('auswahl').innerHTML = `<button class="wahl ort ${gewaehlt === HEIM ? 'an' : ''}" role="tab" aria-selected="${gewaehlt === HEIM}" data-id="${HEIM}" title="Heimspiele aller Teams, nächste 2 Wochen">🏠 Heim</button>`
+      + `<button class="wahl ort ${gewaehlt === AUS ? 'an' : ''}" role="tab" aria-selected="${gewaehlt === AUS}" data-id="${AUS}" title="Auswärtsspiele aller Teams, nächste 2 Wochen">🌍 Auswärts</button>`
+      + liste.map((t) => `<button class="wahl ${t.id === gewaehlt ? 'an' : ''}" role="tab" aria-selected="${t.id === gewaehlt}" data-id="${esc(t.id)}">${t.id === fav ? '★ ' : ''}${esc(t.name)}</button>`).join('');
     const an = $('auswahl').querySelector('.an'); if (an && an.scrollIntoView) an.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function alleZeichnen() {
-    const andere = liste.filter((t) => t.id !== gewaehlt);
+    const andere = istOrt(gewaehlt) ? liste : liste.filter((t) => t.id !== gewaehlt);
     $('alle').hidden = !andere.length;
     $('alleListe').innerHTML = andere.map((t) => {
       const n = t.naechstes;
@@ -238,8 +263,9 @@
     const app = $('app');
     if (!team) { app.innerHTML = '<section class="karte"><div class="leer">Team nicht gefunden.</div></section>'; return; }
     const fav = lies(FAV) === team.id;
-    let html = `<section class="karte"><div class="teamkopf"><div class="t"><h1>${esc(team.name)}</h1><div class="sub">${esc(team.liga || team.team)}</div></div>
-      <button class="stern ${fav ? 'an' : ''}" id="stern" aria-pressed="${fav}">${fav ? '★ Mein Team' : '☆ Als mein Team merken'}</button></div></section>`;
+    // Ist das Team schon „Mein Team“, zeigt das oben der Stern – keine eigene Kachel. Sonst: als mein Team merken (ersetzt das bisherige).
+    let html = fav ? '' : `<section class="karte"><div class="teamkopf"><div class="t"><h1>${esc(team.name)}</h1><div class="sub">${esc(team.liga || team.team)}</div></div>
+      <button class="stern" id="stern">☆ Als mein Team merken</button></div></section>`;
     if (hinweis) html += '<div class="status warn">' + esc(hinweis) + '</div>';
     const d = team.daten;
     if (!d) { app.innerHTML = html + '<section class="karte"><div class="leer">Die Daten werden gerade zum ersten Mal von nuLiga geholt. Bitte in ein paar Minuten neu laden.</div></section>'; return; }
@@ -301,11 +327,47 @@
       const s = unsere.find((x) => String(x.nr) === b.dataset.kal); if (s) icsLaden([s], 'MTV-' + (s.nr || 'Spiel') + '.ics');
     });
     const ak = $('alleKal'); if (ak) ak.onclick = () => icsLaden(unsere.filter((s) => !s.erg), 'MTV-' + team.name.replace(/[^\wäöüÄÖÜß-]+/g, '-') + '.ics');
-    $('stern').onclick = () => { schreib(FAV, lies(FAV) === team.id ? null : team.id); teamZeichnen(); auswahlZeichnen(); };
+    if ($('stern')) $('stern').onclick = () => { schreib(FAV, team.id); teamZeichnen(); auswahlZeichnen(); };
   }
 
   // ---------- Laden ----------
+  function ortZeichnen() {
+    const heim = gewaehlt === HEIM, app = $('app');
+    if (!termine) { app.innerHTML = '<div class="karte lade"><div class="kreis"></div>Lade Spiele …</div>'; return; }
+    const l = termine.filter((t) => !!t.heim === heim);
+    let html = `<section class="karte"><h2>${heim ? '🏠 Heimspiele' : '🌍 Auswärtsspiele'} · nächste 2 Wochen</h2>`;
+    if (!l.length) html += `<div class="leer">Keine ${heim ? 'Heimspiele' : 'Auswärtsspiele'} in den nächsten zwei Wochen.</div>`;
+    let tag = '';
+    for (const t of l) {
+      const ts = zeitpunkt(t);
+      if (t.datum !== tag) { tag = t.datum; html += `<div class="termin-tag">${WT[new Date(ts).getDay()]}, ${esc(t.datum)} · ${tageBis(ts)}</div>`; }
+      const ort = t.halle || '', maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.adresse ? ort + ', ' + t.adresse : ort);
+      html += `<div class="termin"><span class="uhr">${esc(t.zeit)}</span>
+        <span class="wer"><button data-team="${esc(t.id)}">${esc(t.name)}</button> ${heim ? 'gegen' : 'bei'} ${esc(t.gegner)}</span>
+        ${ort ? `<span class="halle">📍 <a href="${esc(maps)}" target="_blank" rel="noopener">${esc(ort)}</a></span>` : ''}</div>`;
+    }
+    html += '</section>';
+    if (hinweis) html = '<div class="status warn">' + esc(hinweis) + '</div>' + html;
+    app.innerHTML = html;
+    $('quelle').innerHTML = '';
+    app.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { teamLaden(b.dataset.team); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
+
+  async function ortLaden(id) {
+    gewaehlt = id; auswahlZeichnen(); alleZeichnen();
+    if (!termine) termine = cache.termine || null;
+    ortZeichnen();
+    try { termine = await rpc('mtvteam_termine', { p_tage: 14 }); cache.termine = termine; schreib(CACHE, cache); hinweis = ''; }
+    catch (e) {
+      if (gewaehlt !== id) return;
+      if (!termine) { $('app').innerHTML = '<section class="karte"><div class="leer">Die Spiele konnten gerade nicht geladen werden.</div></section>'; return; }
+      hinweis = 'Gerade keine Verbindung – angezeigt wird der zuletzt geladene Stand.';
+    }
+    if (gewaehlt === id) ortZeichnen();
+  }
+
   async function teamLaden(id) {
+    if (istOrt(id)) return ortLaden(id);
     gewaehlt = id; ansicht = { reiter: 'kommend', alle: false };
     auswahlZeichnen(); alleZeichnen();
     team = cache.teams[id] || null; hinweis = '';
@@ -315,7 +377,7 @@
       if (gewaehlt !== id) return;
       team = t;
       const alt = cache.teams || {}, f = lies(FAV);          // offline gemerkt: aktuelles Team und Favorit
-      cache.teams = { [id]: t }; if (f && f !== id && alt[f]) cache.teams[f] = alt[f];
+      cache.teams = { [id]: t }; if (f && f !== id && alt[f]) cache.teams[f] = alt[f];   // termine bleiben im cache
       schreib(CACHE, cache);
     } catch (e) {
       if (gewaehlt !== id) return;

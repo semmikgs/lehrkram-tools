@@ -1,7 +1,11 @@
 {
   "name": "MTV-Teams",
   "adresse": "/handball/teams/",
-  "welten": ["handball"],
-  "sql": ["server/setup.sql"],
-  "hinweis": "Neu: MTV-Teamseite – Tabelle mtvteam_eintrag und Funktionen mtvteam_* (öffentlich nur mtvteam_liste/mtvteam_team mit öffentlichen nuLiga-Daten, Pflege nur Seiten-Admin). Erst nach dem SQL von trainerwerk einspielen (braucht Spalte dauerhaft)."
+  "welten": [
+    "handball"
+  ],
+  "sql": [
+    "server/setup.sql"
+  ],
+  "hinweis": "Neu: mtvteam_termine (Heim-/Auswärtsspiele aller Teams der nächsten 14 Tage) und mtvteam_layout (Farben und Logo des MTV aus kern.verein, öffentlich, ohne Code) – beide für die Teamseite ohne Anmeldung."
 }
