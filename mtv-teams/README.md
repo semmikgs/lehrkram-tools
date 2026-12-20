@@ -1,4 +1,4 @@
-# MTV-Teams (`/handball/mtv/`)
+# MTV-Teams (`/handball/teams/`)
 
 Öffentliche Seite (ohne Anmeldung, nicht auf der Startseite gelistet) mit den nuLiga-Daten der MTV-Mannschaften:
 Team wählen, als „Mein Team“ merken (nur im Gerät), nächstes Spiel mit Route und Kalender, letztes Ergebnis, Tabelle, Spiele;
