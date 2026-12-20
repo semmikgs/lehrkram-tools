@@ -9,5 +9,5 @@
   ],
   "codes": true,
   "sichtbarkeit": "nur-kgs",
-  "hinweis": "Neu: Seiten-Admin hat in jeder Firma alle Rechte und kann Lehrkräfte entfernen (sf_a_lehrkraft_entfernen, die letzte bleibt); dazu Freischaltungen je Firma/Lehrkraft, Produkt-Symbol, einfacher Einkauf und Tagesabschluss; braucht Plattform-SQL 011."
+  "hinweis": "Neu: „An Kassen senden“ – Kassen zeigen nur den gesendeten Produktstand (sf_firma.kasse_version/kasse_daten, sf_l_kasse_senden, sf_l_kasse_status, sf_kasse_version); dazu Admin entfernt Lehrkräfte und hat alle Rechte, Freischaltungen je Firma/Lehrkraft, Produkt-Symbol, Einkauf, Tagesabschluss; braucht Plattform-SQL 011."
 }

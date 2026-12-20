@@ -29,7 +29,7 @@
       titel: 'Produkte & Produktgruppen',
       was: 'Alles, was an der Kasse verkauft wird. Jedes Produkt hat einen Preis, am besten ein Foto, und gehört zu einer Gruppe.',
       warum: 'Die Kasse zeigt genau diese Kacheln. Die Farbe der Gruppe hilft den Verkäufer:innen, schnell das Richtige zu finden.',
-      schritte: ['„+ Produkt“: Name, Preis, Gruppe, Foto.', 'Reihenfolge mit ◀ ▶ ändern – so wie es an der Kasse stehen soll.', 'Preisänderungen gelten nur für neue Verkäufe.'],
+      schritte: ['„+ Produkt“: Name, Preis, Gruppe, Foto.', 'Reihenfolge mit ◀ ▶ ändern – so wie es an der Kasse stehen soll.', 'Fertig? „An Kassen senden“ tippen – erst dann sehen die Kassen die Änderungen.', 'Preisänderungen gelten nur für neue Verkäufe.'],
       beispiel: 'Gruppe „Heißgetränke“ (braun) mit Kaffee 1,00 € und Kakao 1,20 €.'
     },
     lager: {

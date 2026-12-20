@@ -179,6 +179,16 @@
   }
   const gruppe = (id) => db.gruppen.find((g) => g.id === id);
   const pjson = (p) => Object.assign({}, p, { farbe: (gruppe(p.gruppe) || {}).farbe || p.farbe || null, bestand: bestand(p.id) });
+  // „An Kassen senden“: Kassen zeigen den zuletzt gesendeten Stand (wie sf_kassendaten_live in setup.sql)
+  function kassendatenLive() {
+    return JSON.parse(JSON.stringify({
+      produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map((p) => { const x = pjson(p); delete x.bestand; delete x.geaendert; return x; }),
+      gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position) }));
+  }
+  function kasseStand() {
+    if (!db.kasse) { db.kasse = { version: 1, daten: kassendatenLive(), gesendet: new Date().toISOString(), von: 'B. Wilke' }; sichern(); }
+    return db.kasse;
+  }
   const sortP = (a, b) => a.seite - b.seite || a.position - b.position || a.name.localeCompare(b.name);
   const imZeitraum = (zeit, von, bis) => { const t = tag(zeit); return t >= von && t <= bis; };
   const verkaeufer = () => { const out = []; db.lerngruppen.filter((g) => db.verknuepft.includes(g.id)).forEach((g) => g.mitglieder.forEach((m) => { if (m.zugang) out.push(m); })); return out; };
@@ -219,8 +229,18 @@
       const v = verkaeufer().find((m) => m.zugang === zugang.get().id);
       if (!v || !v.aktiv) throw new Error('Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.');
       return { firma: db.firma, kasse: { id: v.zugang, name: v.alias }, funktionen: db.funktionen,
-        produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map(pjson),
-        gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position), stand: new Date().toISOString() };
+        produkte: kasseStand().daten.produkte.map((x) => Object.assign({}, x, { bestand: bestand(x.id) })),
+        gruppen: kasseStand().daten.gruppen, version: kasseStand().version, stand: new Date().toISOString() };
+    },
+    sf_kasse_version: () => kasseStand().version,
+    sf_l_kasse_status: () => {
+      pruefen(); const k = kasseStand();
+      return { version: k.version, gesendet: k.gesendet, von: k.von, offen: JSON.stringify(k.daten) !== JSON.stringify(kassendatenLive()) };
+    },
+    sf_l_kasse_senden: () => {
+      pruefen(['verkauf']); const k = kasseStand();
+      k.daten = kassendatenLive(); k.version += 1; k.gesendet = new Date().toISOString(); k.von = ichLk().anzeigename || ichLk().email; sichern();
+      return k.version;
     },
     sf_kasse_buchen: ({ p_liste }) => {
       const ok = []; const fehler = [];
@@ -243,7 +263,7 @@
         }
         ok.push(b.id);
       });
-      sichern(); return { ok, fehler };
+      sichern(); return { ok, fehler, version: kasseStand().version };
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',

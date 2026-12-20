@@ -306,7 +306,9 @@
     if (f) t += ' · ' + f + ' abgelehnt (Lehrkraft)';
     $('syncText').textContent = t;
   }
-  let geholtSeitStart = false;            // nach dem Öffnen der Kasse immer frische Produkte holen
+  // Produkte holt die Kasse nur, wenn die Verwaltung einen neuen Stand „an die Kassen gesendet“ hat.
+  // Geprüft wird nur eine kleine Versionsnummer: beim Öffnen, beim Zurückwechseln und beim Hochladen von Verkäufen.
+  let versionPruefen = true;
   async function abgleichen() {
     if (laeuft) return;
     if (!z.get()) {                       // niemand angemeldet: Belege bleiben gespeichert
@@ -320,9 +322,11 @@
     let fehler = false;
     try {
       const warte = lies(K.warte(), []);
+      let version = null;
       for (let i = 0; i < warte.length; i += 100) {
         const teil = warte.slice(i, i + 100);
         const r = await rpc('sf_kasse_buchen', { p_liste: teil });
+        if (r.version != null) version = r.version;
         const ok = new Set(r.ok || []);
         const endgueltig = (r.fehler || []).filter((x) => !x.spaeter);
         const weg = new Set([...ok, ...endgueltig.map((x) => x.id)]);
@@ -334,10 +338,11 @@
           schreib(K.fehler(), fl.slice(-200));
         }
       }
-      // nach hochgeladenen Verkäufen sofort neu holen, damit der Bestand stimmt
-      if (!geholtSeitStart || warte.length || !daten || !daten.stand || Date.now() - new Date(daten.holen || 0).getTime() > 2 * 60e3) {
-        await produkteHolen(); geholtSeitStart = true;
-      }
+      if (version == null && versionPruefen && daten && daten.stand) version = await rpc('sf_kasse_version');
+      versionPruefen = false;
+      // Bestand an der Kasse: nach hochgeladenen Verkäufen neu holen, damit er stimmt
+      const bestandNeu = warte.length && daten && (daten.funktionen || []).includes('bestand_kasse');
+      if (!daten || !daten.stand || (version != null && version !== daten.version) || bestandNeu) await produkteHolen();
       zuletzt = new Date().toISOString(); schreib('sf.zuletzt', zuletzt);
     } catch (e) {
       fehler = true;
@@ -365,7 +370,7 @@
     $('anmeldung').hidden = true; $('kasse').hidden = false; $('leiste').hidden = false;
     document.body.classList.remove('ohne-leiste');
     daten = lies(K.daten(), null);
-    if (daten && daten.kasse && daten.kasse.id !== ich()) daten.holen = null;   // andere Person: sofort neu holen
+    if (daten && daten.kasse && daten.kasse.id !== ich()) daten.stand = null;   // andere Person: sofort neu holen
     kopfDaten(); seitenZeichnen(); bonZeichnen(); syncAnzeigen(!navigator.onLine);
     abgleichen();
   }
@@ -421,12 +426,12 @@
   $('abmeldenKnopf').onclick = abmeldenFragen;
   $('aNein').onclick = () => $('abmeldenDialog').close();
   $('aJa').onclick = abmelden;
-  $('syncKnopf').onclick = () => { if (!z.get()) { anmeldungZeigen(); return; } if (daten) daten.holen = null; abgleichen(); };
+  $('syncKnopf').onclick = () => { if (!z.get()) { anmeldungZeigen(); return; } if (daten) daten.stand = null; abgleichen(); };
   window.addEventListener('online', abgleichen);
   window.addEventListener('offline', () => syncAnzeigen(true));
   setInterval(abgleichen, 20000);
   // zurück in die Kasse (z. B. aus der Verwaltung): Produkte neu holen
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { geholtSeitStart = false; abgleichen(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { versionPruefen = true; abgleichen(); } });
 
   Lehrkram.layout.anwenden(TOOL);
   kopfZeichnen();

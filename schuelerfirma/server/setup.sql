@@ -41,6 +41,11 @@ alter table public.sf_firma add column if not exists funktionen text[] not null
 alter table public.sf_firma drop constraint if exists sf_firma_funktionen_check;
 alter table public.sf_firma add constraint sf_firma_funktionen_check check (cardinality(funktionen) <= 60);
 alter table public.sf_lehrkraft add column if not exists rollen text[] not null default '{}';
+-- Was die Kassen zeigen: zuletzt aus der Verwaltung „an die Kassen gesendeter“ Stand (Produkte, Gruppen)
+alter table public.sf_firma add column if not exists kasse_version integer not null default 0;
+alter table public.sf_firma add column if not exists kasse_daten jsonb;
+alter table public.sf_firma add column if not exists kasse_gesendet timestamptz;
+alter table public.sf_firma add column if not exists kasse_von uuid references auth.users on delete set null;
 -- eigene Freischaltungen einer Lehrkraft (null = wie die Firma), setzt nur der Seiten-Admin
 alter table public.sf_lehrkraft add column if not exists funktionen text[];
 alter table public.sf_lehrkraft drop constraint if exists sf_lehrkraft_rollen_check;
@@ -290,6 +295,16 @@ language sql stable security definer set search_path = '' as $$
     'bestand', public.sf_bestand(p.id), 'geaendert', p.geaendert);
 $$;
 
+-- Aktueller Stand der Produkte/Gruppen einer Firma, so wie er an die Kassen gesendet würde (ohne Bestand)
+create or replace function public.sf_kassendaten_live(f uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'produkte', (select coalesce(jsonb_agg(public.sf_produkt_json(p) - 'bestand' - 'geaendert' order by p.seite, p.position, p.name), '[]')
+                   from public.sf_produkt p where p.firma = f and p.aktiv),
+    'gruppen', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'farbe', g.farbe)
+                   order by g.position, g.name), '[]') from public.sf_gruppe g where g.firma = f));
+$$;
+
 -- ------------------------------------------------------------
 -- Kasse (Code-Konto)
 -- ------------------------------------------------------------
@@ -299,20 +314,37 @@ create or replace function public.sf_kasse_start() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   f uuid := public.sf_kassen_firma();
+  d jsonb;
 begin
   if f is null then
     raise exception 'Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.' using errcode = '42501';
   end if;
+  -- gesendeter Stand; noch nie gesendet (neue Firma) = aktueller Stand
+  d := coalesce((select x.kasse_daten from public.sf_firma x where x.id = f), public.sf_kassendaten_live(f));
   return jsonb_build_object(
     'firma', (select jsonb_build_object('id', x.id, 'name', x.name) from public.sf_firma x where x.id = f),
     'funktionen', (select to_jsonb(x.funktionen) from public.sf_firma x where x.id = f),
     'kasse', (select jsonb_build_object('id', auth.uid(), 'name', coalesce(nullif(trim(m.alias), ''), 'Team ' || m.position))
                 from kern.zugang z join kern.mitglied m on m.id = z.mitglied where z.id = auth.uid()),
-    'produkte', (select coalesce(jsonb_agg(public.sf_produkt_json(p) order by p.seite, p.position, p.name), '[]')
-                   from public.sf_produkt p where p.firma = f and p.aktiv),
-    'gruppen', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'farbe', g.farbe)
-                   order by g.position, g.name), '[]') from public.sf_gruppe g where g.firma = f),
+    -- Bestand immer aktuell dazurechnen
+    'produkte', (select coalesce(jsonb_agg(x || jsonb_build_object('bestand', public.sf_bestand((x->>'id')::uuid))), '[]')
+                   from jsonb_array_elements(d->'produkte') x),
+    'gruppen', coalesce(d->'gruppen', '[]'),
+    'version', (select x.kasse_version from public.sf_firma x where x.id = f),
     'stand', now());
+end;
+$$;
+
+-- Nur die Versionsnummer des gesendeten Stands (winzig; die Kasse lädt erst bei neuer Nummer alles)
+create or replace function public.sf_kasse_version() returns integer
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  f uuid := public.sf_kassen_firma();
+begin
+  if f is null then
+    raise exception 'Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.' using errcode = '42501';
+  end if;
+  return (select x.kasse_version from public.sf_firma x where x.id = f);
 end;
 $$;
 
@@ -437,7 +469,8 @@ begin
       fehler := fehler || jsonb_build_object('id', b->>'id', 'grund', 'Beleg fehlerhaft: ' || sqlerrm, 'spaeter', false);
     end;
   end loop;
-  return jsonb_build_object('ok', ok, 'fehler', fehler);
+  return jsonb_build_object('ok', ok, 'fehler', fehler,
+    'version', (select x.kasse_version from public.sf_firma x where x.id = f));
 end;
 $$;
 
@@ -468,6 +501,32 @@ begin
                  from public.sf_firma f join public.sf_lehrkraft l on l.firma = f.id and l.nutzer = auth.uid()));
 end;
 $$;
+-- Stand der Kassen: Version, wann/von wem gesendet, ob ungesendete Änderungen da sind
+create or replace function public.sf_l_kasse_status(p_firma uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.sf_pruefen(p_firma);
+  return (select jsonb_build_object('version', f.kasse_version, 'gesendet', f.kasse_gesendet,
+            'von', (select coalesce(lk.anzeigename, lower(u.email)) from auth.users u left join kern.lehrkraft lk on lk.id = u.id where u.id = f.kasse_von),
+            'offen', f.kasse_daten is null or f.kasse_daten <> public.sf_kassendaten_live(f.id))
+          from public.sf_firma f where f.id = p_firma);
+end;
+$$;
+
+-- Aktuellen Stand an die Kassen senden (Kassen holen ihn beim nächsten Kontakt)
+create or replace function public.sf_l_kasse_senden(p_firma uuid) returns integer
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v integer;
+begin
+  perform public.sf_pruefen(p_firma, array['verkauf']);
+  update public.sf_firma set kasse_daten = public.sf_kassendaten_live(id), kasse_version = kasse_version + 1,
+         kasse_gesendet = now(), kasse_von = auth.uid()
+   where id = p_firma returning kasse_version into v;
+  return v;
+end;
+$$;
+
 create or replace function public.sf_l_firma_umbenennen(p_firma uuid, p_name text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
@@ -1087,6 +1146,10 @@ begin
   update public.sf_firma set name = trim(p_name) where id = p_firma;
 end;
 $$;
+
+-- Bestehende Firmen: bisherigen Stand einmalig als „gesendet“ übernehmen, damit die Kassen nichts verlieren
+update public.sf_firma set kasse_daten = public.sf_kassendaten_live(id), kasse_version = 1, kasse_gesendet = now()
+ where kasse_daten is null;
 
 -- ------------------------------------------------------------
 -- Alte Funktionen aus dem ersten Entwurf entfernen

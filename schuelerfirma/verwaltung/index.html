@@ -130,7 +130,11 @@
         <h2 class="flex">Produkte</h2>
         <button class="knopf haupt" id="produktNeu" type="button" data-rolle="verkauf">+ Produkt</button>
       </div>
-      <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen übernehmen Änderungen sofort beim Öffnen, sonst spätestens nach 2 Minuten (oder mit Tipp auf den Status unten links).</p>
+      <div id="kasseStatus" class="kassestatus" role="status">
+        <span id="kasseStatusText"></span>
+        <button class="knopf haupt" id="kasseSenden" type="button" data-rolle="verkauf">An Kassen senden</button>
+      </div>
+      <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen zeigen Änderungen erst, wenn du auf „An Kassen senden“ tippst – so kannst du in Ruhe bearbeiten. Die Kassen holen den neuen Stand beim nächsten Öffnen oder beim nächsten Verkauf.</p>
       <div id="produktSeiten"></div>
       <details id="ausgeblendet" hidden><summary>Ausgeblendete Produkte</summary><div id="ausgeblendetListe" class="pliste"></div></details>
     </section>

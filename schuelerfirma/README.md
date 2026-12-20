@@ -60,6 +60,8 @@ immer alle Rollen und Funktionen – Rollen, die keine Lehrkraft mehr hat, liege
 - **Auswertung:** Einnahmen, Einkäufe, Überschuss, Gewinn auf Verkauftes, Balken je Tag, je Produkt und Kasse, CSV.
 - **Team:** verknüpfte Lerngruppen, Code-Status, zuletzt verkauft, Verkäufe der letzten 30 Tage, heute.
 - **Einstellungen:** Name, Lehrkräfte und Rollen (Leitung). Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen.
+- Produktänderungen gehen erst mit „An Kassen senden“ (Reiter Produkte) an die Kassen. Die Kasse fragt nur eine
+  Versionsnummer ab (beim Öffnen, beim Zurückwechseln, beim Hochladen von Verkäufen) und lädt Produkte nur bei neuer Nummer.
 - Kasse zeigt „noch N“ bzw. „leer?“ auf der Kachel, wenn der Mindestbestand erreicht ist (Stand letzter Abgleich minus noch nicht hochgeladene Verkäufe; verkaufen geht trotzdem).
 
 ## Später geplant

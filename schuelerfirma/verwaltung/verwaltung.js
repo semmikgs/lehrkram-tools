@@ -272,7 +272,27 @@
     } catch (e) { $('produktSeiten').textContent = e.message; return; }
     gruppenZeichnen();
     produkteZeichnen();
+    kasseStatusLaden();
   }
+
+  // ---------- Änderungen an die Kassen senden ----------
+  async function kasseStatusLaden() {
+    let st;
+    try { st = await rpc('sf_l_kasse_status', { p_firma: firma.id }); } catch (e) { $('kasseStatusText').textContent = e.message; return; }
+    const wann = st.gesendet ? new Date(st.gesendet).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
+    $('kasseStatus').classList.toggle('offen', !!st.offen);
+    $('kasseStatusText').textContent = st.offen
+      ? 'Es gibt Änderungen, die die Kassen noch nicht haben.'
+      : 'Die Kassen haben den aktuellen Stand' + (wann ? ' (gesendet ' + wann + (st.von ? ' von ' + st.von : '') + ')' : '') + '.';
+    $('kasseSenden').disabled = !st.offen;
+    return st;
+  }
+  $('kasseSenden').onclick = async () => {
+    $('kasseSenden').disabled = true;
+    try { await rpc('sf_l_kasse_senden', { p_firma: firma.id }); melden('An die Kassen gesendet.'); }
+    catch (e) { melden(e.message, true); }
+    kasseStatusLaden();
+  };
 
   function gruppenZeichnen() {
     const box = $('gruppenListe'); box.textContent = '';
@@ -922,6 +942,12 @@
       if (ohneArt.length) aufgabe(ohneArt.length + ' Einkauf/Einkäufe ohne „Art der Ausgabe“', 'Ansehen', () => reiterZeigen('einkauf'));
       const letzter = eks.map((e) => e.datum).sort().pop();
       if (a30 && a30.belege > 0 && (!letzter || letzter < iso(vor14))) aufgabe('Seit über zwei Wochen wurde kein Einkauf eingetragen – liegen noch Kassenzettel herum?', 'Einkauf eintragen', () => $('sEinkauf').click());
+    }
+    if (hat('produkte') && darf('verkauf')) {
+      try {
+        const st = await rpc('sf_l_kasse_status', { p_firma: firma.id });
+        if (st.offen) aufgabe('Geänderte Produkte sind noch nicht an die Kassen gesendet.', 'Ansehen', () => reiterZeigen('produkte'), 'wichtig');
+      } catch (e) { /* Hinweis ist nur eine Hilfe */ }
     }
     if (lg) {
       const knappe = lg.produkte.filter(knapp);
