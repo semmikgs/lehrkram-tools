@@ -197,7 +197,9 @@ language sql stable security definer set search_path = '' as $$
     join kern.lerngruppe g on g.id = m.gruppe
     join public.sf_firma_gruppe fg on fg.lerngruppe = g.id
    where z.id = auth.uid() and z.tool = 'schuelerfirma' and z.aktiv
-     and public.sf_ist_kgs(g.besitzer);
+     -- Gruppe muss von einer KGS-Lehrkraft betreut werden (Gründerin oder weitere Lehrkraft einer gemeinsamen Gruppe)
+     and (public.sf_ist_kgs(g.besitzer)
+          or exists (select 1 from kern.gruppe_lehrkraft gl where gl.gruppe = g.id and public.sf_ist_kgs(gl.lehrkraft)));
 $$;
 
 -- Gehört Code-Konto v (Verkäufer:in) zur Firma f?
@@ -322,7 +324,8 @@ begin
       verk := coalesce(nullif(b->>'verkaeufer', '')::uuid, auth.uid());
       if verk <> auth.uid() and not public.sf_verkaeufer_der_firma(verk, f) then
         -- unbekannt (z. B. Code inzwischen gelöscht): Name vom Gerät übernehmen, Konto offen lassen
-        kname := left(coalesce(nullif(trim(b->>'verkaeufer_name'), ''), 'unbekannt'), 40);
+        -- vom Gerät übernommen und ungeprüft: im Kassenbuch mit „(Gerät)“ kenntlich
+        kname := left(coalesce(nullif(trim(b->>'verkaeufer_name'), ''), 'unbekannt'), 30) || ' (Gerät)';
         verk := null;
       else
         select coalesce(nullif(trim(m.alias), ''), 'Team ' || m.position) into kname
@@ -887,6 +890,7 @@ begin
                               order by lower(u.email)), '[]')
                               from public.sf_lehrkraft l join auth.users u on u.id = l.nutzer where l.firma = f.id),
             'gruppen', (select count(*) from public.sf_firma_gruppe where firma = f.id),
+            'ohne_leitung', not exists (select 1 from public.sf_lehrkraft l where l.firma = f.id and 'leitung' = any (l.rollen)),
             'belege', (select count(*) from public.sf_verkauf where firma = f.id)) order by f.name), '[]')
             from public.sf_firma f);
 end;

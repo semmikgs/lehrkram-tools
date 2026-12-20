@@ -9,5 +9,5 @@
   ],
   "codes": true,
   "sichtbarkeit": "nur-kgs",
-  "hinweis": "Umbau: Firma hängt an keiner Lerngruppe mehr (legt der Seiten-Admin an), Lehrkräfte mit Rollen (leitung/finanzen/verkauf/personal), Team-Gruppen in sf_firma_gruppe, jede:r Verkäufer:in mit eigenem Code, Belege mit Verkäufer:in; alte Funktionen sf_l_firma_anlegen/kollege(n)/kassen entfallen, neu sf_l_team*, sf_l_lehrkraefte, sf_l_lehrkraft_setzen, sf_a_*; braucht Plattform-SQL 011."
+  "hinweis": "Umbau zur Firma mit Rollen (Seiten-Admin legt an, Lehrkräfte leitung/finanzen/verkauf/personal, Team-Gruppen in sf_firma_gruppe, eigener Code je Verkäufer:in); dazu: Codes gelten auch, wenn nur eine weitere KGS-Lehrkraft die gemeinsame Gruppe betreut, ungeprüfte Verkäufernamen vom Gerät tragen „(Gerät)“, sf_a_firmen meldet Firmen ohne Leitung; braucht Plattform-SQL 011."
 }

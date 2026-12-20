@@ -127,6 +127,7 @@
     liste.forEach((f) => {
       const d = el('div', 'afirma');
       d.append(el('b', '', f.name), el('span', 'leise', ' · ' + f.belege + ' Belege · ' + f.gruppen + ' Team-Gruppe(n)'));
+      if (f.ohne_leitung) d.append(el('p', 'fehler', 'Diese Firma hat keine Leitung mehr (z. B. Konto gelöscht) – bitte unten eine Lehrkraft mit Rolle Leitung zuordnen.'));
       const ul = el('ul');
       f.lehrkraefte.forEach((l) => ul.append(el('li', '', l.email + ' – ' + (l.rollen.map((r) => (ROLLEN.find((x) => x[0] === r) || [r, r])[1]).join(', ') || 'keine Rolle'))));
       d.append(ul);

@@ -114,7 +114,7 @@
       { id: uuid(), produkt: produkte[13].id, menge: -2, grund: 'eigenverbrauch', notiz: 'Probe für das neue Rezept', zeit: vorWoche.toISOString() }];
     produkte.forEach((p) => { delete p.ek; delete p.beliebt; });
     return { firma: { id: 'demo-willi', name: 'Willis Café' }, lehrkraefte: LEHRKRAEFTE, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen,
-      lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['leitung'] }], gruppen: 1, belege: 0 }] };
+      lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true }] };
   }
   let db = lies(DB, null);
   if (!db) { db = startdaten(); schreib(DB, db); }
@@ -194,7 +194,7 @@
         if (db.belege.some((x) => x.id === b.id)) { ok.push(b.id); return; }
         const vid = b.verkaeufer || zugang.get().id;
         const v = verkaeufer().find((m) => m.zugang === vid);
-        const kasse = v ? v.zugang : null; const kname = v ? v.alias : (b.verkaeufer_name || 'unbekannt');
+        const kasse = v ? v.zugang : null; const kname = v ? v.alias : (b.verkaeufer_name || 'unbekannt') + ' (Gerät)';
         if (b.art === 'storno') {
           const o = db.belege.find((x) => x.id === b.bezug);
           if (!o) { fehler.push({ id: b.id, grund: 'Stornierter Beleg fehlt noch', spaeter: true }); return; }
@@ -320,7 +320,7 @@
     sf_a_firmen: () => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       return [{ id: db.firma.id, name: db.firma.name, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
-        belege: db.belege.length }].concat(db.andereFirmen);
+        belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
