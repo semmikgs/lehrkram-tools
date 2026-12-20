@@ -28,7 +28,7 @@
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  const DB = 'sf.demo.db.v3';
+  const DB = 'sf.demo.db.v4';
   const LEHRKRAEFTE = [
     { id: 'lk-1', email: 'b.wilke@beispiel.de', anzeigename: 'B. Wilke', rollen: ['leitung'] },
     { id: 'lk-2', email: 's.hansen@beispiel.de', anzeigename: 'S. Hansen', rollen: ['finanzen'] },
@@ -38,6 +38,15 @@
   const TEAM = ['Mia', 'Ben', 'Lea', 'Noah', 'Emma', 'Finn', 'Sofia', 'Paul', 'Hanna', 'Elias', 'Kasse 1'];
   const CODES = ['MIA4KP7Z', 'BEN8RT2Q', 'LEA3WX9M', 'NOAH5JD2', 'EMMA7HV4', 'FINN2ZK8', 'SOFI6QP3', 'PAUL9MW5', 'HANN4TX7', 'ELIA8BR2', 'KASSE1XY'];
 
+  // ein kleines Bild „Kassenzettel“ für die Beispieldaten
+  function kassenzettel() {
+    const c = document.createElement('canvas'); c.width = 240; c.height = 360; const g = c.getContext('2d');
+    g.fillStyle = '#e9e5dc'; g.fillRect(0, 0, 240, 360); g.fillStyle = '#fffdf7'; g.fillRect(30, 15, 180, 330);
+    g.fillStyle = '#333'; g.font = 'bold 15px sans-serif'; g.fillText('KASSENBON', 75, 45); g.font = '11px monospace';
+    for (let i = 0; i < 12; i++) { g.fillText('Artikel ' + (i + 1), 45, 75 + i * 18); g.fillText((Math.random() * 9 + 1).toFixed(2), 160, 75 + i * 18); }
+    g.font = 'bold 13px monospace'; g.fillText('SUMME', 45, 310); g.fillText('48,60', 155, 310);
+    return c.toDataURL('image/jpeg', 0.6);
+  }
   function startdaten() {
     let saat = 11; const zufall = () => (saat = (saat * 9301 + 49297) % 233280) / 233280;
     const G = [['Heißgetränke', '#6d4c41'], ['Kaltgetränke', '#1565c0'], ['Backwaren', '#e0a030'], ['Obst & Snacks', '#2e7d32'], ['Süßes', '#ad1457']]
@@ -92,10 +101,13 @@
     const verkauftZwischen = (pid, a, b) => belege.filter((v) => v.zeit >= a && v.zeit < b)
       .reduce((s, v) => s + v.positionen.filter((x) => x.produkt === pid).reduce((t, x) => t + x.menge, 0), 0);
     const einkaeufe = [];
-    const einkauf = (datum, laden, pos) => {
+    const zettel = kassenzettel();
+    let nr = 4180;
+    const einkauf = (datum, laden, pos, art, extra) => {
       const ps = pos.filter((x) => x.menge > 0);
-      if (ps.length) einkaeufe.push({ id: uuid(), datum: tag(datum), laden, notiz: '', bild: null, erstellt: new Date(datum).toISOString(),
-        positionen: ps, summe_cent: ps.reduce((s, x) => s + x.menge * x.preis_cent, 0) });
+      const s = ps.reduce((t, x) => t + x.menge * x.preis_cent, 0) + ((extra && extra.rest) || 0);
+      if (ps.length || (extra && extra.rest)) einkaeufe.push({ id: uuid(), datum: tag(datum), laden, notiz: (extra && extra.notiz) || '', bild: zettel, erstellt: new Date(datum).toISOString(),
+        positionen: ps, summe_cent: s, betrag_cent: s, art: art || 'ware', rechnungsnummer: String(nr++), von_email: 's.hansen@beispiel.de' });
     };
     const start = new Date(jetzt); start.setDate(start.getDate() - 29);
     einkauf(start, 'Großmarkt (Startbestand)', produkte.map((p) => ({ produkt: p.id, name: p.name, menge: p.mindestbestand * 3, preis_cent: p.ek })));
@@ -108,13 +120,32 @@
       einkauf(mo, 'Bäckerei Sonnenschein', back.map((p) => ({ produkt: p.id, name: p.name, menge: menge(p), preis_cent: p.ek })));
       einkauf(new Date(mo.getTime() + 3600e3), 'Großmarkt', rest.map((p) => ({ produkt: p.id, name: p.name, menge: menge(p), preis_cent: p.ek + (w === 1 && p.name === 'Kaffee' ? 2 : 0) })));
     }
+    // Verbrauchsmaterial und eine Ausgabe ohne Foto/Art (zeigt „Das ist noch zu tun“)
+    const vor20 = new Date(jetzt); vor20.setDate(vor20.getDate() - 20);
+    einkauf(vor20, 'Drogeriemarkt', [], 'material', { rest: 1890, notiz: 'Becher, Servietten, Spülmittel' });
+    const vor3 = new Date(jetzt); vor3.setDate(vor3.getDate() - 3); vor3.setHours(15, 0, 0, 0);
+    einkaufs_ohne(vor3);
+    function einkaufs_ohne(d) { einkaeufe.push({ id: uuid(), datum: tag(d), laden: 'Supermarkt', notiz: '', bild: null, erstellt: d.toISOString(), positionen: [],
+      summe_cent: 1249, betrag_cent: 1249, art: null, rechnungsnummer: '', von_email: 't.krueger@beispiel.de' }); }
+    // Tagesabschlüsse für alle Verkaufstage bis vorgestern
+    const tage = [...new Set(belege.map((b) => tag(b.zeit)))].sort();
+    const abschluesse = []; let bleibt = 3000;
+    tage.slice(0, -2).forEach((t, i) => {
+      const ein = belege.filter((b) => tag(b.zeit) === t).reduce((s, b) => s + b.summe_cent, 0);
+      const diff = i % 7 === 3 ? -50 : i % 11 === 5 ? 20 : 0;
+      const gez = bleibt + ein + diff; const ent = gez - 3000;
+      abschluesse.push({ id: uuid(), datum: t, anfang_cent: bleibt, einnahmen_cent: ein, soll_cent: bleibt + ein, gezaehlt_cent: gez, entnommen_cent: ent,
+        notiz: diff < 0 ? 'vermutlich falsches Rückgeld' : diff > 0 ? 'Trinkgeld?' : '', zaehlung: {}, von: 's.hansen@beispiel.de', erstellt: new Date(t + 'T14:00').toISOString() });
+      bleibt = gez - ent;
+    });
     const vorWoche = new Date(jetzt); vorWoche.setDate(vorWoche.getDate() - 6); vorWoche.setHours(14, 0, 0, 0);
     const lagerbuchungen = [
       { id: uuid(), produkt: produkte[9].id, menge: -3, grund: 'verdorben', notiz: 'vom Vortag, nicht mehr verkauft', zeit: vorWoche.toISOString() },
       { id: uuid(), produkt: produkte[13].id, menge: -2, grund: 'eigenverbrauch', notiz: 'Probe für das neue Rezept', zeit: vorWoche.toISOString() }];
     produkte.forEach((p) => { delete p.ek; delete p.beliebt; });
     return { firma: { id: 'demo-willi', name: 'Willis Café' }, lehrkraefte: LEHRKRAEFTE, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen,
-      lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true }] };
+      lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], abschluesse,
+      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
   }
   let db = lies(DB, null);
   if (!db) { db = startdaten(); schreib(DB, db); }
@@ -184,7 +215,7 @@
     sf_kasse_start: () => {
       const v = verkaeufer().find((m) => m.zugang === zugang.get().id);
       if (!v || !v.aktiv) throw new Error('Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.');
-      return { firma: db.firma, kasse: { id: v.zugang, name: v.alias },
+      return { firma: db.firma, kasse: { id: v.zugang, name: v.alias }, funktionen: db.funktionen,
         produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map(pjson),
         gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position), stand: new Date().toISOString() };
     },
@@ -213,7 +244,30 @@
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch() }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: db.funktionen }] : [] }),
+    sf_a_funktionen: ({ p_firma, p_funktionen }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      if (p_firma === db.firma.id) db.funktionen = p_funktionen; else { const f = db.andereFirmen.find((x) => x.id === p_firma); if (f) f.funktionen = p_funktionen; }
+      sichern();
+    },
+    sf_l_tagesabschluss_vorschlag: ({ p_datum }) => {
+      pruefen();
+      const ein = db.belege.filter((b) => tag(b.zeit) === p_datum).reduce((s, b) => s + b.summe_cent, 0);
+      const vorher = db.abschluesse.filter((a) => a.datum < p_datum).sort((a, b) => (a.datum < b.datum ? 1 : -1))[0];
+      const erledigt = new Set(db.abschluesse.map((a) => a.datum));
+      const offen = [...new Set(db.belege.map((b) => tag(b.zeit)))].filter((t) => !erledigt.has(t) && t >= tag(Date.now() - 14 * 864e5)).sort().reverse();
+      return { datum: p_datum, einnahmen_cent: ein, anfang_cent: vorher ? vorher.gezaehlt_cent - vorher.entnommen_cent : 0, offen, vorhanden: erledigt.has(p_datum) };
+    },
+    sf_l_tagesabschluss_speichern: ({ p_daten: d }) => {
+      pruefen(['finanzen', 'verkauf']);
+      if (d.gezaehlt_cent == null || d.gezaehlt_cent < 0) throw new Error('Bitte das gezählte Geld angeben.');
+      const ein = db.belege.filter((b) => tag(b.zeit) === d.datum).reduce((s, b) => s + b.summe_cent, 0);
+      db.abschluesse = db.abschluesse.filter((a) => a.datum !== d.datum);
+      db.abschluesse.push({ id: uuid(), datum: d.datum, anfang_cent: d.anfang_cent || 0, einnahmen_cent: ein, soll_cent: (d.anfang_cent || 0) + ein, gezaehlt_cent: d.gezaehlt_cent,
+        entnommen_cent: d.entnommen_cent || 0, notiz: d.notiz || '', zaehlung: d.zaehlung || {}, von: ichLk().email, erstellt: new Date().toISOString() });
+      sichern();
+    },
+    sf_l_tagesabschluesse: ({ p_von, p_bis }) => { pruefen(); return db.abschluesse.filter((a) => a.datum >= p_von && a.datum <= p_bis).sort((a, b) => (a.datum < b.datum ? 1 : -1)); },
     sf_l_firma_umbenennen: ({ p_name }) => { pruefen(['leitung']); db.firma.name = p_name.trim(); sichern(); },
     sf_l_lehrkraefte: () => { pruefen(); return db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, ich: l.id === ichLk().id })); },
     sf_l_lehrkraft_setzen: ({ p_email, p_rollen }) => { pruefen(['leitung']); lehrkraftSetzen(p_email, p_rollen); },
@@ -252,10 +306,12 @@
     sf_l_lager: ({ p_tage }) => { pruefen(); return lagerListe(p_tage || 14); },
     sf_l_einkauf_speichern: ({ p_daten: d }) => {
       pruefen(['finanzen', 'verkauf']);
-      if (!d.positionen || !d.positionen.length) throw new Error('Der Einkauf braucht mindestens ein Produkt.');
-      const pos = d.positionen.map((x) => { const p = db.produkte.find((y) => y.id === x.produkt); if (!p) throw new Error('Produkt nicht gefunden.'); return { produkt: p.id, name: p.name, menge: x.menge, preis_cent: x.preis_cent }; });
+      const pos = (d.positionen || []).map((x) => { const p = db.produkte.find((y) => y.id === x.produkt); if (!p) throw new Error('Produkt nicht gefunden.'); return { produkt: p.id, name: p.name, menge: x.menge, preis_cent: x.preis_cent }; });
+      const ps = pos.reduce((s, x) => s + x.menge * x.preis_cent, 0);
+      const betrag = d.betrag_cent != null && d.betrag_cent !== '' ? +d.betrag_cent : ps;
+      if (!(betrag > 0)) throw new Error('Bitte den Betrag des Einkaufs angeben.');
       const e = { id: uuid(), datum: d.datum || tag(Date.now()), laden: d.laden || '', notiz: d.notiz || '', bild: d.bild || null, erstellt: new Date().toISOString(), positionen: pos,
-        summe_cent: pos.reduce((s, x) => s + x.menge * x.preis_cent, 0) };
+        summe_cent: betrag, betrag_cent: betrag, art: d.art || null, rechnungsnummer: d.rechnungsnummer || '', von_email: ichLk().email };
       db.einkaeufe.push(e); sichern(); return e.id;
     },
     sf_l_einkaeufe: ({ p_von, p_bis }) => { pruefen(); return db.einkaeufe.filter((e) => e.datum >= p_von && e.datum <= p_bis)
@@ -319,12 +375,12 @@
     // ----- Seiten-Admin -----
     sf_a_firmen: () => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      return [{ id: db.firma.id, name: db.firma.name, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
+      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      db.andereFirmen.push({ id: uuid(), name: p_name.trim(), lehrkraefte: [{ email: p_leitung.trim().toLowerCase(), rollen: ['leitung'] }], gruppen: 0, belege: 0 });
+      db.andereFirmen.push({ id: uuid(), name: p_name.trim(), lehrkraefte: [{ email: p_leitung.trim().toLowerCase(), rollen: ['leitung'] }], gruppen: 0, belege: 0, funktionen: window.SF_FUNKTIONEN.stufe(1) });
       sichern();
     },
     sf_a_lehrkraft: ({ p_firma, p_email, p_rollen }) => {

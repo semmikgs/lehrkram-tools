@@ -9,5 +9,5 @@
   ],
   "codes": true,
   "sichtbarkeit": "nur-kgs",
-  "hinweis": "Umbau zur Firma mit Rollen (Seiten-Admin legt an, Lehrkräfte leitung/finanzen/verkauf/personal, Team-Gruppen in sf_firma_gruppe, eigener Code je Verkäufer:in); dazu: Codes gelten auch, wenn nur eine weitere KGS-Lehrkraft die gemeinsame Gruppe betreut, ungeprüfte Verkäufernamen vom Gerät tragen „(Gerät)“, sf_a_firmen meldet Firmen ohne Leitung; braucht Plattform-SQL 011."
+  "hinweis": "Neu: Freischaltungen je Firma (sf_firma.funktionen, sf_a_funktionen), einfacher Einkauf nur mit Betrag plus Art, Bon-Nr. (neue Spalten in sf_einkauf) und Tagesabschluss mit Bargeldzählung (Tabelle sf_tagesabschluss, sf_l_tagesabschluss_*); dazu der Umbau zur Firma mit Rollen, braucht Plattform-SQL 011."
 }

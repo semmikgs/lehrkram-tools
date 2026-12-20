@@ -18,7 +18,7 @@
 
   <!-- Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen -->
   <section id="admin" class="karte breit admin" hidden>
-    <h2>Schülerfirmen (Seiten-Admin)</h2>
+    <h2 class="mit-hilfe" data-hilfe="funktionen">Schülerfirmen (Seiten-Admin)</h2>
     <div id="adminListe"></div>
     <form id="adminNeu" class="reihe">
       <label class="flex">Neue Firma <input id="adminName" maxlength="60" required placeholder="z. B. Willis Café"></label>
@@ -32,22 +32,92 @@
   <section id="firma" hidden>
     <div class="firmenkopf">
       <h1 id="firmaTitel">Schülerfirma</h1>
-      <span id="meineRollen" class="rollen"></span>
+      <span id="meineRollen" class="rollen" data-funktion="rollen"></span>
       <select id="firmaWahl" aria-label="Schülerfirma wählen" hidden></select>
-      <a class="knopf" href="../">Zur Kasse</a>
+      <a class="knopf" href="../" data-funktion="kasse">Zur Kasse</a>
     </div>
     <nav class="reiter" role="tablist">
-      <button role="tab" data-reiter="produkte" aria-selected="true">Produkte</button>
-      <button role="tab" data-reiter="lager">Lager</button>
-      <button role="tab" data-reiter="einkauf">Einkauf</button>
-      <button role="tab" data-reiter="auswertung">Auswertung</button>
-      <button role="tab" data-reiter="team">Team</button>
+      <button role="tab" data-reiter="start" aria-selected="true">Start</button>
+      <button role="tab" data-reiter="einkauf" data-funktion="einkauf">Einkauf</button>
+      <button role="tab" data-reiter="geld" data-funktion="tagesabschluss">Geld</button>
+      <button role="tab" data-reiter="produkte" data-funktion="produkte">Produkte</button>
+      <button role="tab" data-reiter="lager" data-funktion="lager">Lager</button>
+      <button role="tab" data-reiter="auswertung" data-funktion="uebersicht verkaufszahlen">Auswertung</button>
+      <button role="tab" data-reiter="team" data-funktion="team">Team</button>
       <button role="tab" data-reiter="einstellungen">Einstellungen</button>
     </nav>
 
+    <!-- Start -->
+    <section data-teil="start">
+      <h2 class="mit-hilfe" data-hilfe="start">Hallo! Was möchtest du tun?</h2>
+      <div class="startknoepfe">
+        <button type="button" class="startknopf" id="sEinkauf" data-funktion="einkauf" data-rolle="finanzen verkauf"><b>Einkauf eintragen</b><span>Kassenzettel zur Hand nehmen</span></button>
+        <button type="button" class="startknopf" id="sAbschluss" data-funktion="tagesabschluss" data-rolle="finanzen verkauf"><b>Tagesabschluss machen</b><span>Geld in der Kasse zählen</span></button>
+        <a class="startknopf" href="../" data-funktion="kasse"><b>Zur Kasse</b><span>Verkaufen am iPad</span></a>
+        <button type="button" class="startknopf" id="sAuswertung" data-funktion="uebersicht"><b>Wie läuft’s?</b><span>Einnahmen und Ausgaben</span></button>
+      </div>
+      <div id="startZahlen" class="zahlen" data-funktion="uebersicht"></div>
+      <div data-funktion="aufgaben">
+        <h2>Das ist noch zu tun</h2>
+        <ul id="aufgaben" class="aufgaben"></ul>
+      </div>
+    </section>
+
+    <!-- Einkauf -->
+    <section data-teil="einkauf" hidden>
+      <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="einkauf">Einkäufe</h2>
+        <button class="knopf haupt gross" id="ekAssistent" type="button" data-rolle="finanzen verkauf">+ Einkauf eintragen</button>
+      </div>
+      <details id="ekDirekt" class="karte flach" data-rolle="finanzen verkauf">
+        <summary>Ohne Assistent eintragen (Formular)</summary>
+        <form id="einkaufForm">
+          <div class="reihe">
+            <label>Datum <input type="date" id="ekDatum" required></label>
+            <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Bäckerei Sonnenschein" list="ladenListe"></label>
+            <label>Betrag laut Beleg (€) <input id="ekBetrag" inputmode="decimal" placeholder="48,60"></label>
+          </div>
+          <div class="reihe">
+            <label data-funktion="ausgabe_art">Art der Ausgabe <select id="ekArt"></select></label>
+            <label data-funktion="rechnungsnummer">Bon-/Rechnungsnr. <input id="ekRnr" maxlength="40"></label>
+            <label data-funktion="beleg_foto">Foto vom Kassenzettel <input type="file" id="ekBild" accept="image/*" capture="environment"></label>
+            <img id="ekVorschau" class="ekvorschau" alt="Kassenzettel" hidden>
+          </div>
+          <div class="scroll" data-funktion="einkauf_produkte"><table class="tabelle" id="ekZeilen">
+            <thead><tr><th>Produkt</th><th class="z">Menge</th><th class="z">Preis je Stück</th><th class="z">Summe</th><th></th></tr></thead>
+            <tbody></tbody>
+            <tfoot><tr><td><button class="knopf klein" type="button" id="ekZeileNeu">+ Zeile</button></td><td></td><th class="z">Produkte</th><th class="z" id="ekSumme">0,00 €</th><td></td></tr></tfoot>
+          </table></div>
+          <label>Notiz <input id="ekNotiz" maxlength="300"></label>
+          <p id="ekFehler" class="fehler"></p>
+          <button class="knopf haupt" type="submit">Einkauf speichern</button>
+        </form>
+      </details>
+      <datalist id="ladenListe"></datalist>
+
+      <div class="werkzeug">
+        <h3 class="flex">Bisherige Einkäufe</h3>
+        <label>von <input type="date" id="ekVon"></label>
+        <label>bis <input type="date" id="ekBis"></label>
+        <button class="knopf" type="button" id="ekCsv" data-funktion="export">Einkäufe als CSV</button>
+      </div>
+      <div id="einkaufListe"></div>
+    </section>
+
+    <!-- Geld: Tagesabschlüsse -->
+    <section data-teil="geld" hidden>
+      <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="tagesabschluss">Tagesabschlüsse</h2>
+        <button class="knopf haupt gross" id="taAssistent" type="button" data-rolle="finanzen verkauf">Tagesabschluss machen</button>
+        <button class="knopf" type="button" id="taCsv" data-funktion="export">Als CSV</button>
+      </div>
+      <p class="leise">Soll = Wechselgeld am Morgen + Einnahmen laut Kasse. Gezählt = was wirklich in der Kasse lag. Kleine Differenzen kommen vor – wichtig ist, dass sie notiert werden.</p>
+      <div class="scroll"><table class="tabelle" id="taTabelle"></table></div>
+    </section>
+
     <!-- Produkte und Produktgruppen -->
-    <section data-teil="produkte">
-      <h2>Produktgruppen</h2>
+    <section data-teil="produkte" hidden>
+      <h2 class="mit-hilfe" data-hilfe="produkte">Produktgruppen</h2>
       <p class="leise">Die Farbe der Gruppe ist die Farbe der Kacheln an der Kasse (sichtbar bei Produkten ohne Foto).</p>
       <div id="gruppenListe" class="gruppen"></div>
       <p><button class="knopf" id="gruppeNeu" type="button" data-rolle="verkauf">+ Produktgruppe</button></p>
@@ -64,69 +134,43 @@
     <!-- Lager -->
     <section data-teil="lager" hidden>
       <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="lager">Lager</h2>
         <label>Verkäufe der letzten
           <select id="lagerTage"><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select></label>
-        <button class="knopf" id="inventurKnopf" type="button" data-rolle="verkauf">Inventur (zählen)</button>
+        <button class="knopf" id="inventurKnopf" type="button" data-rolle="verkauf" data-funktion="inventur">Inventur (zählen)</button>
         <button class="knopf haupt" id="inventurSpeichern" type="button" hidden>Gezählte Mengen speichern</button>
         <button class="knopf grau" id="inventurAbbrechen" type="button" hidden>Abbrechen</button>
       </div>
       <p id="lagerHinweis" class="leise"></p>
       <div class="scroll"><table class="tabelle lager" id="lagerTabelle"></table></div>
 
-      <h2>Einkaufsliste</h2>
-      <p class="leise">Alles, was den Mindestbestand erreicht hat oder leer ist. Vorschlag: so viel, dass es etwa eine Woche (5 Verkaufstage) reicht, mindestens aber das Doppelte des Mindestbestands.</p>
-      <div id="einkaufsliste"></div>
-
-      <details id="korrekturenBox"><summary>Korrekturen der letzten 30 Tage</summary><div id="korrekturen"></div></details>
-    </section>
-
-    <!-- Einkauf -->
-    <section data-teil="einkauf" hidden>
-      <h2 data-rolle="finanzen verkauf">Einkauf erfassen</h2>
-      <form id="einkaufForm" class="karte flach" data-rolle="finanzen verkauf">
-        <div class="reihe">
-          <label>Datum <input type="date" id="ekDatum" required></label>
-          <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Edeka Schwarmstedt"></label>
-        </div>
-        <div class="scroll"><table class="tabelle" id="ekZeilen">
-          <thead><tr><th>Produkt</th><th class="z">Menge</th><th class="z">Preis je Stück</th><th class="z">Summe</th><th></th></tr></thead>
-          <tbody></tbody>
-          <tfoot><tr><td><button class="knopf klein" type="button" id="ekZeileNeu">+ Zeile</button></td><td></td><th class="z">Gesamt</th><th class="z" id="ekSumme">0,00 €</th><td></td></tr></tfoot>
-        </table></div>
-        <div class="reihe">
-          <label class="flex">Notiz <input id="ekNotiz" maxlength="300"></label>
-          <label>Foto vom Kassenzettel <input type="file" id="ekBild" accept="image/png,image/jpeg,image/webp,image/heic"></label>
-          <img id="ekVorschau" class="ekvorschau" alt="Kassenzettel" hidden>
-        </div>
-        <p id="ekFehler" class="fehler"></p>
-        <button class="knopf haupt" type="submit">Einkauf speichern</button>
-      </form>
-
-      <div class="werkzeug">
-        <h2 class="flex">Bisherige Einkäufe</h2>
-        <label>von <input type="date" id="ekVon"></label>
-        <label>bis <input type="date" id="ekBis"></label>
-        <button class="knopf" type="button" id="ekCsv">Einkäufe als CSV</button>
+      <div data-funktion="einkaufsliste">
+        <h2>Einkaufsliste</h2>
+        <p class="leise">Alles, was den Mindestbestand erreicht hat oder leer ist. Vorschlag: so viel, dass es etwa eine Woche (5 Verkaufstage) reicht, mindestens aber das Doppelte des Mindestbestands.</p>
+        <div id="einkaufsliste"></div>
       </div>
-      <div id="einkaufListe"></div>
+
+      <details id="korrekturenBox" data-funktion="inventur"><summary>Korrekturen der letzten 30 Tage</summary><div id="korrekturen"></div></details>
     </section>
 
     <!-- Auswertung -->
     <section data-teil="auswertung" hidden>
       <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="auswertung">Auswertung</h2>
         <label>von <input type="date" id="von"></label>
         <label>bis <input type="date" id="bis"></label>
         <button class="knopf" type="button" data-zeitraum="heute">Heute</button>
         <button class="knopf" type="button" data-zeitraum="woche">Woche</button>
         <button class="knopf" type="button" data-zeitraum="monat">Monat</button>
         <button class="knopf" type="button" data-zeitraum="jahr">Kalenderjahr</button>
-        <button class="knopf haupt" type="button" id="csv">Verkäufe als CSV</button>
+        <button class="knopf" type="button" id="csv" data-funktion="export">Verkäufe als CSV</button>
       </div>
       <div id="auswertungInhalt"></div>
     </section>
 
     <!-- Team -->
     <section data-teil="team" hidden>
+      <h2 class="mit-hilfe" data-hilfe="team">Team</h2>
       <p>Wer verkauft, meldet sich an einem beliebigen Gerät mit dem <b>eigenen Code</b> an – so ist nachvollziehbar, wer im Einsatz war.
         Für eine gemeinsame Kasse einfach ein Mitglied „Kasse 1“ anlegen und dessen Code am Gerät verwenden.
         Codes erzeugen und drucken: <a href="/konto/#gruppen">Mein Konto › Gruppen &amp; Teams</a> (Tool „Schülerfirma“).
@@ -141,20 +185,24 @@
 
     <!-- Einstellungen -->
     <section data-teil="einstellungen" hidden>
+      <h2 class="mit-hilfe" data-hilfe="einstellungen">Einstellungen</h2>
       <form id="umbenennenForm" class="reihe" data-rolle="leitung">
         <label>Name <input id="firmaName" maxlength="60" required></label>
         <button class="knopf" type="submit">Speichern</button>
       </form>
-      <h2>Lehrkräfte und Rollen</h2>
-      <p class="leise"><b>Leitung</b>: alles, auch Lehrkräfte und Rollen · <b>Finanzen</b>: Einkauf, Auswertung, Export ·
+      <h3>Lehrkräfte<span data-funktion="rollen"> und Rollen</span></h3>
+      <p class="leise" data-funktion="rollen"><b>Leitung</b>: alles, auch Lehrkräfte und Rollen · <b>Finanzen</b>: Einkauf, Geld, Auswertung, Export ·
         <b>Verkauf</b>: Produkte, Gruppen, Lager, Einkauf · <b>Personal</b>: Team und Codes. Ansehen dürfen alle Lehrkräfte der Firma.
         Nur Konten mit @kgsschwarmstedt.de; Rollen ändert die Leitung.</p>
       <div class="scroll"><table class="tabelle" id="lehrkraefte"></table></div>
       <form id="kollegeForm" class="reihe" data-rolle="leitung">
         <label class="flex">E-Mail <input id="kollegeMail" type="email" placeholder="name@kgsschwarmstedt.de" required></label>
-        <button class="knopf" type="submit">Hinzufügen (Rolle Verkauf)</button>
+        <button class="knopf" type="submit">Hinzufügen</button>
       </form>
       <p id="kollegeFehler" class="fehler"></p>
+      <h3>Freigeschaltete Funktionen</h3>
+      <p class="leise">Welche Funktionen ihr nutzt, legt der Seiten-Admin fest. Im Hintergrund werden immer alle Daten gespeichert – wird später mehr freigeschaltet, ist nichts verloren.</p>
+      <ul id="freigeschaltet" class="freigeschaltet"></ul>
     </section>
   </section>
 </main>
@@ -172,8 +220,8 @@
         <label>Foto <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
         <button class="knopf klein" type="button" id="pBildWeg">Foto entfernen</button>
         <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
-        <label>Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
-        <label>Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
+        <label data-funktion="einkaufsliste">Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
+        <label data-funktion="ust">Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
       </div>
     </div>
     <p id="pFehler" class="fehler"></p>
@@ -231,6 +279,25 @@
   <div class="dialog-knoepfe"><button class="knopf haupt" type="button" id="fotoZu">Schließen</button></div>
 </dialog>
 
+<!-- Funktionen freischalten (Seiten-Admin) -->
+<dialog id="funktionenDialog" class="dialog breit">
+  <h2 id="fnTitel">Funktionen freischalten</h2>
+  <div class="reihe">
+    <span class="leise">Vorgabe:</span>
+    <button type="button" class="knopf klein" data-stufe="1">Stufe 1</button>
+    <button type="button" class="knopf klein" data-stufe="2">bis Stufe 2</button>
+    <button type="button" class="knopf klein" data-stufe="3">bis Stufe 3</button>
+    <button type="button" class="knopf klein" data-stufe="4">alles</button>
+  </div>
+  <p id="fnMeldung" class="hinweis" hidden role="status"></p>
+  <div id="fnListe" class="fnliste"></div>
+  <p id="fnFehler" class="fehler"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="fnAbbrechen">Abbrechen</button>
+    <button class="knopf haupt" type="button" id="fnSpeichern">Speichern</button>
+  </div>
+</dialog>
+
 <!-- Rückfrage (statt confirm) -->
 <dialog id="frageDialog" class="dialog">
   <p id="frageText"></p>
@@ -243,6 +310,10 @@
 <p class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
 
 <script src="/lib/lehrkram.js"></script>
+<script src="funktionen.js"></script>
+<script src="hilfe.js"></script>
+<script src="tabelle.js"></script>
+<script src="assistent.js"></script>
 <script src="verwaltung.js"></script>
 </body>
 </html>

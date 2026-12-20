@@ -26,7 +26,15 @@ Beleg (Verkauf/Storno) → Positionen mit Name und Preis zum Verkaufszeitpunkt.
 - Team = verknüpfte Lerngruppen (`sf_firma_gruppe`); gemeinsame Lerngruppen mehrerer Lehrkräfte (Plattform-SQL 011).
 - Ein Code je Verkäufer:in; Belege mit Verkäufer:in; Wechsel am Gerät ohne Verlust (Warteschlange je Gerät).
 
+## Stufe 2c (gebaut, 20.12.2026): Freischaltungen, Hilfen, Assistenten, Tagesabschluss
+- Zielgruppe: Lehrkräfte ohne kaufmännische Vorkenntnisse – Überforderung vermeiden, schrittweise anlernen.
+- Seiten-Admin schaltet Funktionen einzeln frei (Stufen als Vorgabe); Daten werden immer vollständig gespeichert.
+- Einfacher Einkauf: Datum, Laden, Betrag (Positionen freiwillig); dazu Art der Ausgabe, Bon-Nr., Foto – je nach Freischaltung.
+- Tagesabschluss je Verkaufstag (`sf_tagesabschluss`): Wechselgeld, Soll, gezählt (mit Stückelung), entnommen, Notiz.
+- Exporte enthalten lieber zu viele als zu wenige Spalten (Erfasst von/am, IDs, Foto ja/nein, nicht zugeordnete Beträge).
+
 ## Stufe 3 (geplant)
+- **Jahresübersicht:** Einnahmen/Ausgaben je Monat und Art der Ausgabe; Paket für Kassenwart/Steuerberatung.
 - **Personal:** Schichtplan (Pausen/Tage), Verfügbarkeiten, Tausch, geleistete Stunden (Nachweis fürs Zeugnis).
 - **Kassenbuch:** Anfangsbestand je Kasse und Tag, Entnahmen/Einlagen, gezähltes Bargeld beim Tagesabschluss, Differenz.
 - **Steuer:** Export als Einnahmen-Überschuss-Rechnung (Einnahmen nach Steuersatz, Ausgaben nach Kategorie) als CSV/PDF;

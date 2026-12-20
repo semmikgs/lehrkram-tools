@@ -17,6 +17,18 @@
   const ROLLEN = [['leitung', 'Leitung'], ['finanzen', 'Finanzen'], ['verkauf', 'Verkauf'], ['personal', 'Personal']];
   const darf = (...r) => !!firma && (firma.rollen.includes('leitung') || r.some((x) => firma.rollen.includes(x)));
   const rolle = (e, r) => { e.dataset.rolle = r; return e; };
+  // Freischaltungen (Seiten-Admin): hat('lager') usw.; Elemente mit data-funktion="a b" sind sichtbar, wenn eine davon an ist
+  const hat = (f) => !!firma && (firma.funktionen || []).includes(f);
+  function sichtbarkeit(wurzel) {
+    (wurzel || document).querySelectorAll('[data-funktion]').forEach((e) => e.classList.toggle('aus-fn', !e.dataset.funktion.split(' ').some(hat)));
+  }
+  let aktuellerReiter = 'start';
+  let mTimer;
+  function melden(text) {
+    let m = document.getElementById('meldung');
+    if (!m) { m = el('div', 'meldung'); m.id = 'meldung'; m.setAttribute('role', 'status'); document.body.append(m); }
+    m.textContent = text; m.classList.add('an'); clearTimeout(mTimer); mTimer = setTimeout(() => m.classList.remove('an'), 2600);
+  }
 
   let start = null;        // { darf, firmen }
   let firma = null;        // gewählte Firma
@@ -92,6 +104,7 @@
     }
     $('admin').hidden = !start.admin;
     if (start.admin) adminLaden();
+    SfHilfe.knoepfeSetzen();
     if (!start.firmen.length) {
       if (start.admin) { $('hinweis').hidden = true; $('firma').hidden = true; return; }
       hinweis([el('h1', '', 'Noch keiner Schülerfirma zugeordnet'),
@@ -110,10 +123,12 @@
     $('firmaTitel').textContent = firma.name;
     $('firmaName').value = firma.name;
     ROLLEN.forEach(([r]) => document.body.classList.toggle('r-' + r, firma.rollen.includes(r)));
+    sichtbarkeit();
+    SfHilfe.knoepfeSetzen();
     const rb = $('meineRollen'); rb.textContent = '';
     ROLLEN.filter(([r]) => firma.rollen.includes(r)).forEach(([, n]) => rb.append(el('span', 'rolle', n)));
     produkte = []; gruppen = []; lager = null;
-    reiterZeigen(location.hash.slice(1) || 'produkte');
+    reiterZeigen(location.hash.slice(1) || 'start');
   }
   $('firmaWahl').onchange = () => laden($('firmaWahl').value);
 
@@ -145,10 +160,50 @@
           laden(firma && firma.id);
         } catch (err) { f2.textContent = err.message; }
       };
-      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2);
+      const fk = el('button', 'knopf', 'Funktionen freischalten (' + (f.funktionen || []).length + ' an)'); fk.type = 'button'; fk.onclick = () => funktionenOeffnen(f);
+      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2, fk);
       box.append(d);
     });
   }
+  // ---------- Seiten-Admin: Funktionen freischalten ----------
+  let fnFirma = null; let fnListe = [];
+  function funktionenOeffnen(f) {
+    fnFirma = f; fnListe = (f.funktionen || []).slice();
+    $('fnTitel').textContent = 'Funktionen für „' + f.name + '“';
+    $('fnMeldung').hidden = true; $('fnFehler').textContent = '';
+    funktionenZeichnen();
+    $('funktionenDialog').showModal();
+  }
+  function fnMelden(t) { $('fnMeldung').textContent = t; $('fnMeldung').hidden = !t; }
+  function funktionenZeichnen() {
+    const box = $('fnListe'); box.textContent = '';
+    const K = SF_FUNKTIONEN;
+    Object.keys(K.STUFEN).forEach((s) => {
+      const teil = el('fieldset', 'fnstufe'); teil.append(el('legend', '', K.STUFEN[s]));
+      K.liste.filter((f) => String(f.stufe) === s).forEach((f) => {
+        const lab = el('label', 'fn' + (f.geplant ? ' geplant' : ''));
+        const c = el('input'); c.type = 'checkbox'; c.checked = fnListe.includes(f.id); c.disabled = !!f.geplant;
+        c.onchange = () => {
+          const r = c.checked ? K.einschalten(fnListe, f.id) : K.ausschalten(fnListe, f.id);
+          fnListe = r.liste; fnMelden(r.meldung); funktionenZeichnen();
+        };
+        const t = el('span', 'fntext'); t.append(el('b', '', f.name), el('span', 'leise', f.text));
+        if (f.braucht.length) t.append(el('span', 'braucht', 'braucht: ' + f.braucht.map(K.name).join(', ')));
+        lab.append(c, t); teil.append(lab);
+      });
+      box.append(teil);
+    });
+  }
+  document.querySelectorAll('#funktionenDialog [data-stufe]').forEach((b) => {
+    b.onclick = () => { fnListe = SF_FUNKTIONEN.stufe(+b.dataset.stufe); fnMelden('Vorgabe ' + b.textContent + ' gewählt – einzelne Häkchen kannst du danach noch ändern.'); funktionenZeichnen(); };
+  });
+  $('fnAbbrechen').onclick = () => $('funktionenDialog').close();
+  $('fnSpeichern').onclick = async () => {
+    try {
+      await rpc('sf_a_funktionen', { p_firma: fnFirma.id, p_funktionen: fnListe });
+      $('funktionenDialog').close(); laden(firma && firma.id);
+    } catch (e) { $('fnFehler').textContent = e.message; }
+  };
   $('adminNeu').onsubmit = async (e) => {
     e.preventDefault(); $('adminFehler').textContent = '';
     try {
@@ -159,9 +214,11 @@
   };
 
   // ---------- Reiter ----------
-  const REITER = { produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, auswertung: auswerten, team: teamLaden, einstellungen: lehrkraefteLaden };
+  const REITER = { start: startLaden, produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, geld: geldLaden, auswertung: auswerten, team: teamLaden, einstellungen: lehrkraefteLaden };
   function reiterZeigen(name) {
-    if (!REITER[name]) name = 'produkte';
+    const knopf = document.querySelector('.reiter [data-reiter="' + name + '"]');
+    if (!REITER[name] || !knopf || knopf.classList.contains('aus-fn')) name = 'start';
+    aktuellerReiter = name;
     document.querySelectorAll('.reiter button').forEach((b) => b.setAttribute('aria-selected', b.dataset.reiter === name));
     document.querySelectorAll('[data-teil]').forEach((s) => { s.hidden = s.dataset.teil !== name; });
     history.replaceState(null, '', '#' + name);
@@ -366,8 +423,8 @@
     try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: +$('lagerTage').value }); }
     catch (e) { t.textContent = e.message; return; }
     lagerZeichnen();
-    einkaufslisteZeichnen();
-    korrekturenLaden();
+    if (hat('einkaufsliste')) einkaufslisteZeichnen();
+    if (hat('inventur')) korrekturenLaden();
   }
   $('lagerTage').onchange = lagerLaden;
 
@@ -381,40 +438,46 @@
   function lagerZeichnen() {
     const t = $('lagerTabelle'); t.textContent = '';
     $('lagerHinweis').textContent = lager.verkaufstage
-      ? 'In den letzten ' + lager.tage + ' Tagen wurde an ' + lager.verkaufstage + ' Tag(en) verkauft. „Je Tag“ ist der Schnitt dieser Verkaufstage, „reicht“ zählt Verkaufstage.'
+      ? 'In den letzten ' + lager.tage + ' Tagen wurde an ' + lager.verkaufstage + ' Tag(en) verkauft. „Je Tag“ ist der Schnitt dieser Verkaufstage, „reicht“ zählt Verkaufstage. Spaltenüberschrift antippen zum Sortieren.'
       : 'In den letzten ' + lager.tage + ' Tagen wurde nichts verkauft.';
+    const mitMindest = hat('einkaufsliste'); const mitKorrektur = hat('inventur');
     const kopf = t.createTHead().insertRow();
     const spalten = inventur ? ['Produkt', 'Bestand laut Liste', 'Gezählt']
-      : ['Produkt', 'Bestand', 'Mindest', 'Verkauft', 'Je Tag', 'Reicht', 'EK Ø', 'VK', 'Gewinn/Stk.', ''];
+      : ['Produkt', 'Bestand'].concat(mitMindest ? ['Mindest'] : []).concat(['Verkauft', 'Je Tag', 'Reicht', 'EK Ø', 'VK', 'Gewinn/Stk.']).concat(mitKorrektur ? [''] : []);
     spalten.forEach((x, i) => kopf.append(el('th', i ? 'z' : '', x)));
     const tb = t.createTBody();
     lager.produkte.forEach((p) => {
       const r = tb.insertRow();
-      if (!inventur && knapp(p)) r.className = p.bestand <= 0 ? 'leer' : 'knapp';
+      if (!inventur && mitMindest && knapp(p)) r.className = p.bestand <= 0 ? 'leer' : 'knapp';
       const c0 = r.insertCell(); const dot = el('span', 'punkt'); dot.style.background = p.farbe || STANDARDFARBE;
       c0.append(dot, document.createTextNode(p.name));
       if (p.gruppe_name) c0.append(el('span', 'leise', ' · ' + p.gruppe_name));
-      const zelle = (v) => { const c = r.insertCell(); c.className = 'z'; c.textContent = v; return c; };
+      const zelle = (v, w) => { const c = r.insertCell(); c.className = 'z'; c.textContent = v; if (w != null) c.dataset.wert = w; return c; };
       if (inventur) {
-        zelle(p.bestand == null ? '–' : p.bestand);
+        zelle(p.bestand == null ? '–' : p.bestand, p.bestand);
         const c = zelle(''); const i = el('input'); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.dataset.produkt = p.id;
         i.placeholder = p.bestand == null ? '' : String(Math.max(p.bestand, 0)); i.setAttribute('aria-label', 'Gezählt ' + p.name);
         c.append(i);
         return;
       }
-      zelle(p.bestand == null ? '–' : p.bestand);
-      zelle(p.mindestbestand == null ? '' : p.mindestbestand);
-      zelle(p.verkauft);
-      zelle(p.je_tag ? String(p.je_tag).replace('.', ',') : '0');
-      zelle(reichweite(p));
-      zelle(p.ek_cent == null ? '–' : euro(p.ek_cent));
-      zelle(euro(p.preis_cent));
-      zelle(p.ek_cent == null ? '–' : euro(p.preis_cent - p.ek_cent) + (p.preis_cent ? ' (' + Math.round((p.preis_cent - p.ek_cent) / p.preis_cent * 100) + ' %)' : ''));
-      const c = zelle(''); const b = rolle(el('button', 'knopf klein', '±'), 'verkauf'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
-      b.onclick = () => korrigieren(p); c.append(b);
+      zelle(p.bestand == null ? '–' : p.bestand, p.bestand);
+      if (mitMindest) zelle(p.mindestbestand == null ? '' : p.mindestbestand, p.mindestbestand);
+      zelle(p.verkauft, p.verkauft);
+      zelle(p.je_tag ? String(p.je_tag).replace('.', ',') : '0', p.je_tag || 0);
+      const rw = p.bestand != null && p.je_tag ? (p.bestand <= 0 ? 0 : p.bestand / p.je_tag) : null;
+      zelle(reichweite(p), rw);
+      zelle(p.ek_cent == null ? '–' : euro(p.ek_cent), p.ek_cent);
+      zelle(euro(p.preis_cent), p.preis_cent);
+      zelle(p.ek_cent == null ? '–' : euro(p.preis_cent - p.ek_cent) + (p.preis_cent ? ' (' + Math.round((p.preis_cent - p.ek_cent) / p.preis_cent * 100) + ' %)' : ''), p.ek_cent == null ? null : p.preis_cent - p.ek_cent);
+      if (mitKorrektur) {
+        const c = zelle(''); const b = rolle(el('button', 'knopf klein', '±'), 'verkauf'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
+        b.onclick = () => korrigieren(p); c.append(b);
+      }
     });
     if (!lager.produkte.length) { const c = tb.insertRow().insertCell(); c.colSpan = spalten.length; c.className = 'leise'; c.textContent = 'Noch keine Produkte.'; }
+    else if (!inventur) { kopf.lastChild.dataset.nichtSortieren = ''; SfTabelle.sortierbar(t); }
     $('inventurKnopf').hidden = inventur; $('inventurSpeichern').hidden = !inventur; $('inventurAbbrechen').hidden = !inventur;
+    sichtbarkeit();
   }
   $('inventurKnopf').onclick = () => { inventur = true; lagerZeichnen(); };
   $('inventurAbbrechen').onclick = () => { inventur = false; lagerZeichnen(); };
@@ -473,8 +536,10 @@
         const p = lager.produkte.find((x) => x.id === c.dataset.produkt);
         return { produkt: p.id, menge: +ul.querySelector('[data-menge="' + p.id + '"]').value || 1, preis_cent: p.letzter_ek_cent || p.ek_cent || '' };
       });
-      reiterZeigen('einkauf');
-      einkaufFormular(zeilen);
+      if (hat('assistent')) {
+        const betrag = zeilen.reduce((s2, z) => s2 + (z.menge || 0) * (z.preis_cent || 0), 0);
+        einkaufAssistent({ art: 'ware', betrag_cent: betrag || null, positionen: zeilen.map((z) => ({ produkt: z.produkt, menge: z.menge, preis_cent: z.preis_cent === '' ? null : z.preis_cent })) });
+      } else { reiterZeigen('einkauf'); einkaufFormular(zeilen); }
     };
     box.append(ul, b);
   }
@@ -495,14 +560,23 @@
   }
 
   // =====================================================================
-  // Einkauf
+  // Einkauf (einfach: Datum, Laden, Betrag – je nach Freischaltung mehr)
   // =====================================================================
+  const ARTEN = [['ware', 'Ware zum Verkaufen', 'Lebensmittel, Getränke, alles was an der Kasse verkauft wird'],
+    ['material', 'Verbrauchsmaterial', 'Becher, Servietten, Spülmittel, Tüten'],
+    ['ausstattung', 'Ausstattung', 'Geräte, Kasse, Regale – Dinge, die lange halten'],
+    ['gebuehr', 'Gebühren', 'Kontoführung, Genehmigungen'],
+    ['sonstiges', 'Sonstiges', 'alles andere']];
+  const artName = (a) => (ARTEN.find((x) => x[0] === a) || [a, 'nicht angegeben'])[1];
   let ekBild = null;
+  let einkaeufe = [];
   async function einkaufReiter() {
-    if (!produkte.length) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
-    if (!lager) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    if (!produkte.length && hat('einkauf_produkte')) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
+    if (!lager && hat('einkauf_produkte')) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    const sel = $('ekArt'); if (!sel.options.length) { const o0 = el('option', '', '– bitte wählen –'); o0.value = ''; sel.append(o0); ARTEN.forEach(([v, n]) => { const o = el('option', '', n); o.value = v; sel.append(o); }); }
     if (!$('ekZeilen').tBodies[0].rows.length) einkaufFormular([]);
     if (!$('ekVon').value) { const h = new Date(); $('ekVon').value = iso(new Date(h.getFullYear(), 0, 1)); $('ekBis').value = iso(h); }
+    $('ekDirekt').hidden = hat('assistent') ? false : false;
     einkaeufeLaden();
   }
   function ekPreisVorschlag(pid) {
@@ -511,11 +585,12 @@
   }
   function einkaufFormular(zeilen) {
     $('ekDatum').value = iso(new Date());
-    $('ekLaden').value = ''; $('ekNotiz').value = ''; $('ekBild').value = ''; ekBild = null; $('ekVorschau').hidden = true;
-    $('ekFehler').textContent = '';
+    $('ekLaden').value = ''; $('ekNotiz').value = ''; $('ekBetrag').value = ''; $('ekRnr').value = ''; $('ekArt').value = '';
+    $('ekBild').value = ''; ekBild = null; $('ekVorschau').hidden = true; $('ekFehler').textContent = '';
     const tb = $('ekZeilen').tBodies[0]; tb.textContent = '';
-    (zeilen.length ? zeilen : [{}, {}, {}]).forEach(ekZeile);
+    (zeilen.length ? zeilen : [{}, {}]).forEach(ekZeile);
     ekSumme();
+    if (zeilen.length) { $('ekArt').value = 'ware'; $('ekDirekt').open = true; $('ekDirekt').scrollIntoView({ behavior: 'smooth' }); }
   }
   function ekZeile(z) {
     z = z || {};
@@ -551,6 +626,7 @@
       s += z;
     });
     $('ekSumme').textContent = euro(s);
+    if (s && !$('ekBetrag').value) $('ekBetrag').placeholder = centText(s);
   }
   $('ekZeileNeu').onclick = () => ekZeile({});
   $('ekBild').onchange = async () => {
@@ -558,41 +634,164 @@
     try { ekBild = await bildLesen(f, 1400, 0.7); $('ekVorschau').src = ekBild; $('ekVorschau').hidden = false; }
     catch (e) { $('ekFehler').textContent = e.message; }
   };
+  // gemeinsame Prüfung für Formular und Assistent
+  function einkaufPruefen(d) {
+    if (!d.datum) return 'Bitte das Datum angeben.';
+    if (d.datum > iso(new Date())) return 'Das Datum liegt in der Zukunft.';
+    if (d.betrag_cent == null || d.betrag_cent <= 0) return 'Bitte den Gesamtbetrag vom Kassenzettel eintragen, z. B. 48,60.';
+    if (hat('beleg_pflicht') && !d.bild) return 'Bitte ein Foto vom Kassenzettel machen – das ist bei euch Pflicht.';
+    if (d.positionen && d.positionen.some((p) => !p.produkt || !(p.menge > 0) || p.preis_cent == null)) return 'Jede Produkt-Zeile braucht Produkt, Menge und Preis je Stück.';
+    return null;
+  }
+  async function einkaufSpeichern(d) {
+    await rpc('sf_l_einkauf_speichern', { p_firma: firma.id, p_daten: {
+      datum: d.datum, laden: d.laden || '', notiz: d.notiz || '', bild: d.bild || '', betrag_cent: d.betrag_cent,
+      art: d.art || '', rechnungsnummer: d.rechnungsnummer || '', positionen: d.positionen || [] } });
+    lager = null;
+  }
   $('einkaufForm').onsubmit = async (e) => {
     e.preventDefault(); $('ekFehler').textContent = '';
-    const pos = ekPositionen().filter((p) => p.produkt || p.menge || p.preis_cent);
-    const falsch = pos.find((p) => !p.produkt || !(p.menge > 0) || p.preis_cent == null);
-    if (!pos.length) { $('ekFehler').textContent = 'Bitte mindestens ein Produkt mit Menge und Preis eintragen.'; return; }
-    if (falsch) { $('ekFehler').textContent = 'Jede Zeile braucht Produkt, Menge und Preis je Stück (z. B. 0,45).'; return; }
-    try {
-      await rpc('sf_l_einkauf_speichern', { p_firma: firma.id, p_daten: {
-        datum: $('ekDatum').value, laden: $('ekLaden').value, notiz: $('ekNotiz').value, bild: ekBild || '',
-        positionen: pos.map((p) => ({ produkt: p.produkt, menge: p.menge, preis_cent: p.preis_cent })) } });
-      lager = null;
-      einkaufFormular([]);
-      try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (err) { /* weiter */ }
-      einkaeufeLaden();
-      $('ekFehler').textContent = '';
-      $('ekSumme').textContent = 'gespeichert ✓';
-    } catch (err) { $('ekFehler').textContent = err.message; }
+    const pos = hat('einkauf_produkte') ? ekPositionen().filter((p) => p.produkt || p.menge || p.preis_cent).map((p) => ({ produkt: p.produkt, menge: p.menge, preis_cent: p.preis_cent })) : [];
+    let betrag = centAus($('ekBetrag').value);
+    if (betrag == null && pos.length) betrag = pos.reduce((s, p) => s + (p.menge || 0) * (p.preis_cent || 0), 0);
+    const d = { datum: $('ekDatum').value, laden: $('ekLaden').value.trim(), betrag_cent: betrag, art: hat('ausgabe_art') ? $('ekArt').value : '',
+      rechnungsnummer: hat('rechnungsnummer') ? $('ekRnr').value.trim() : '', bild: hat('beleg_foto') ? ekBild : null, notiz: $('ekNotiz').value.trim(), positionen: pos };
+    const f = einkaufPruefen(d); if (f) { $('ekFehler').textContent = f; return; }
+    try { await einkaufSpeichern(d); einkaufFormular([]); $('ekDirekt').open = false; einkaeufeLaden(); melden('Einkauf gespeichert ✓'); }
+    catch (err) { $('ekFehler').textContent = err.message; }
   };
+
+  // ---------- Assistent „Einkauf eintragen“ ----------
+  function eingabe(box, d, feld, opt) {
+    const i = el('input'); Object.assign(i, opt || {}); i.className = 'gross-eingabe';
+    if (d[feld] != null) i.value = opt && opt.anzeigen ? opt.anzeigen(d[feld]) : d[feld];
+    i.oninput = () => { d[feld] = opt && opt.lesen ? opt.lesen(i.value) : i.value; };
+    box.append(i); return i;
+  }
+  function chips(box, werte, klick) {
+    const w = el('div', 'chips');
+    werte.forEach(([v, n, t]) => { const b = el('button', 'chip'); b.type = 'button'; b.textContent = n; if (t) b.title = t; b.onclick = () => klick(v, b, w); w.append(b); });
+    box.append(w); return w;
+  }
+  async function einkaufAssistent(vorgabe) {
+    if (!einkaeufe.length) { try { einkaeufe = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: '2000-01-01', p_bis: iso(new Date()) }); } catch (e) { /* weiter */ } }
+    if (hat('einkauf_produkte')) {
+      if (!produkte.length) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
+      if (!lager) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    }
+    const laeden = [...new Set(einkaeufe.map((e) => e.laden).filter(Boolean))].slice(0, 6);
+    const d = Object.assign({ datum: iso(new Date()), positionen: [] }, vorgabe || {});
+    SfAssistent.starten({
+      titel: 'Einkauf eintragen', daten: d, speichernText: 'Einkauf speichern',
+      schritte: [
+        { titel: 'Wann hast du eingekauft?', hinweis: 'Das Datum steht oben auf dem Kassenzettel.',
+          zeigen: (box) => {
+            const i = eingabe(box, d, 'datum', { type: 'date', max: iso(new Date()) });
+            const gestern = new Date(); gestern.setDate(gestern.getDate() - 1);
+            chips(box, [[iso(new Date()), 'Heute'], [iso(gestern), 'Gestern']], (v) => { d.datum = v; i.value = v; });
+          }, pruefen: () => (!d.datum ? 'Bitte ein Datum wählen.' : d.datum > iso(new Date()) ? 'Das Datum liegt in der Zukunft.' : null) },
+        { titel: 'Wo hast du eingekauft?', hinweis: 'Name des Ladens – steht ganz oben auf dem Kassenzettel.',
+          zeigen: (box) => { const i = eingabe(box, d, 'laden', { maxLength: 60, placeholder: 'z. B. Bäckerei Sonnenschein' }); if (laeden.length) chips(box, laeden.map((l) => [l, l]), (v) => { d.laden = v; i.value = v; }); },
+          pruefen: () => (!d.laden || !d.laden.trim() ? 'Bitte den Laden eintragen.' : null) },
+        { titel: 'Wie viel hat alles zusammen gekostet?', hinweis: 'Die Endsumme unten auf dem Kassenzettel („Summe“, „Total“, „zu zahlen“).',
+          zeigen: (box) => { const i = eingabe(box, d, 'betrag_cent', { inputMode: 'decimal', placeholder: '0,00', lesen: centAus, anzeigen: centText }); i.classList.add('betrag'); const zl = el('div', 'betragzeile'); i.replaceWith(zl); zl.append(i, el('span', 'einheit', '€')); },
+          pruefen: () => (d.betrag_cent == null || d.betrag_cent <= 0 ? 'Bitte einen Betrag eingeben, z. B. 48,60.' : null) },
+        { titel: 'Was wurde gekauft?', hinweis: 'Das hilft später bei der Abrechnung: Ware wird verkauft, Material wird verbraucht, Ausstattung bleibt lange.', wenn: () => hat('ausgabe_art'),
+          zeigen: (box) => {
+            const w = el('div', 'auswahl');
+            ARTEN.forEach(([v, n, t]) => { const b = el('button', 'auswahlknopf' + (d.art === v ? ' an' : '')); b.type = 'button'; b.append(el('b', '', n), el('span', '', t));
+              b.onclick = () => { d.art = v; w.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x === b)); }; w.append(b); });
+            box.append(w);
+          }, pruefen: () => (!d.art ? 'Bitte eine Art auswählen.' : null) },
+        { titel: 'Bon- oder Rechnungsnummer', hinweis: 'Steht meist oben oder unten auf dem Beleg („Bon-Nr.“, „Beleg“, „Rechnung“). Kein Beleg mit Nummer? Einfach leer lassen.', wenn: () => hat('rechnungsnummer'),
+          zeigen: (box) => { eingabe(box, d, 'rechnungsnummer', { maxLength: 40, placeholder: 'z. B. 4711' }); } },
+        { titel: 'Foto vom Kassenzettel', hinweis: hat('beleg_pflicht') ? 'Pflicht: Fotografiere den Kassenzettel, sodass alles lesbar ist.' : 'Fotografiere den Kassenzettel, sodass alles lesbar ist. Den Zettel trotzdem aufbewahren!', wenn: () => hat('beleg_foto'),
+          zeigen: (box) => {
+            const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment'); i.className = 'gross-eingabe';
+            const v = el('img', 'ekvorschau gross'); v.alt = 'Kassenzettel'; v.hidden = !d.bild; if (d.bild) v.src = d.bild;
+            const f = el('p', 'fehler');
+            i.onchange = async () => { const x = i.files[0]; if (!x) return; try { d.bild = await bildLesen(x, 1400, 0.7); v.src = d.bild; v.hidden = false; } catch (e) { f.textContent = e.message; } };
+            box.append(i, v, f);
+          }, pruefen: () => (hat('beleg_pflicht') && !d.bild ? 'Bitte ein Foto machen – bei euch ist das Pflicht.' : null) },
+        { titel: 'Was genau hast du gekauft?', hinweis: 'Nur Ware zum Verkaufen eintragen: Produkt, Stückzahl, Preis je Stück. So weiß das Lager Bescheid. Rest (z. B. Pfand) darf übrig bleiben.',
+          wenn: () => hat('einkauf_produkte') && (!hat('ausgabe_art') || d.art === 'ware'),
+          zeigen: (box) => {
+            const liste = el('div', 'stueckliste');
+            const rest = el('p', 'rest');
+            const neu = () => {
+              let s = 0; d.positionen.forEach((p) => { s += (p.menge || 0) * (p.preis_cent || 0); });
+              const r = (d.betrag_cent || 0) - s;
+              rest.textContent = 'Produkte zusammen: ' + euro(s) + ' · Kassenzettel: ' + euro(d.betrag_cent || 0) + (r ? ' · nicht zugeordnet: ' + euro(r) : ' ✓');
+              rest.className = 'rest' + (r < 0 ? ' zuviel' : '');
+            };
+            produkte.filter((p) => p.aktiv).forEach((p) => {
+              let pos = d.positionen.find((x) => x.produkt === p.id);
+              const z = el('div', 'stueck'); const n = el('span', 'n', p.name);
+              const m = el('input'); m.type = 'number'; m.min = '0'; m.inputMode = 'numeric'; m.placeholder = '0'; m.value = pos ? pos.menge : ''; m.setAttribute('aria-label', 'Stück ' + p.name);
+              const pr = el('input'); pr.inputMode = 'decimal'; pr.placeholder = 'Preis/Stk.'; pr.setAttribute('aria-label', 'Preis je Stück ' + p.name);
+              const vor = pos ? pos.preis_cent : ekPreisVorschlag(p.id); if (vor !== '' && vor != null) pr.value = centText(vor);
+              const upd = () => {
+                const menge = parseInt(m.value, 10) || 0; const preis = centAus(pr.value);
+                d.positionen = d.positionen.filter((x) => x.produkt !== p.id);
+                if (menge > 0) { pos = { produkt: p.id, menge, preis_cent: preis }; d.positionen.push(pos); }
+                neu();
+              };
+              m.oninput = pr.oninput = upd;
+              z.append(n, m, el('span', 'leise', 'Stk. à'), pr, el('span', 'leise', '€'));
+              liste.append(z);
+            });
+            box.append(liste, rest); neu();
+          },
+          pruefen: () => (d.positionen.some((p) => p.preis_cent == null) ? 'Bitte bei jedem Produkt mit Stückzahl auch den Preis je Stück eintragen.' : null) },
+        { titel: 'Alles richtig?', hinweis: 'Prüfe kurz die Angaben. Danach den Kassenzettel in den Ordner „Schülerfirma“ legen.',
+          zeigen: (box) => {
+            const dl = el('dl', 'zusammenfassung');
+            const zeile = (a, b) => { dl.append(el('dt', '', a), el('dd', '', b)); };
+            zeile('Datum', datumDe(d.datum)); zeile('Laden', d.laden); zeile('Betrag', euro(d.betrag_cent || 0));
+            if (hat('ausgabe_art')) zeile('Art', artName(d.art));
+            if (hat('rechnungsnummer')) zeile('Bon-Nr.', d.rechnungsnummer || '–');
+            if (hat('beleg_foto')) zeile('Foto', d.bild ? 'ja' : 'nein');
+            if (d.positionen.length) zeile('Produkte', d.positionen.map((p) => p.menge + '× ' + (produkte.find((x) => x.id === p.produkt) || {}).name).join(', '));
+            box.append(dl);
+            const n = el('label', '', 'Notiz (freiwillig)'); const i = el('input'); i.maxLength = 300; i.value = d.notiz || ''; i.oninput = () => { d.notiz = i.value; }; n.append(i); box.append(n);
+          }, pruefen: () => einkaufPruefen(d) }
+      ],
+      speichern: async (x) => { await einkaufSpeichern(x); return 'gespeichert'; },
+      fertig: () => { melden('Einkauf gespeichert ✓ – Kassenzettel aufbewahren!'); if (aktuellerReiter === 'einkauf') einkaeufeLaden(); else if (aktuellerReiter === 'start') startLaden(); }
+    });
+  }
+  $('ekAssistent').onclick = () => (hat('assistent') ? einkaufAssistent() : ($('ekDirekt').open = true));
+  $('sEinkauf').onclick = () => (hat('assistent') ? einkaufAssistent() : (reiterZeigen('einkauf'), $('ekDirekt').open = true));
+
   $('ekVon').onchange = $('ekBis').onchange = () => einkaeufeLaden();
-  let einkaeufe = [];
   async function einkaeufeLaden() {
     const box = $('einkaufListe'); box.textContent = 'Lade …';
-    try { einkaeufe = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: $('ekVon').value, p_bis: $('ekBis').value }); }
+    let liste;
+    try { liste = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: $('ekVon').value, p_bis: $('ekBis').value }); }
     catch (e) { box.textContent = e.message; return; }
+    einkaeufe = liste;
+    const dl = $('ladenListe'); dl.textContent = '';
+    [...new Set(liste.map((e) => e.laden).filter(Boolean))].forEach((l) => { const o = el('option'); o.value = l; dl.append(o); });
     box.textContent = '';
-    if (!einkaeufe.length) { box.append(el('p', 'leise', 'Keine Einkäufe in diesem Zeitraum.')); return; }
-    box.append(el('p', '', 'Summe: ' + euro(einkaeufe.reduce((s, x) => s + x.summe_cent, 0)) + ' in ' + einkaeufe.length + ' Einkauf/Einkäufen'));
-    einkaeufe.forEach((x) => {
+    if (!liste.length) { box.append(el('p', 'leise', 'Keine Einkäufe in diesem Zeitraum.')); return; }
+    box.append(el('p', '', 'Summe: ' + euro(liste.reduce((s, x) => s + x.summe_cent, 0)) + ' in ' + liste.length + ' Einkauf/Einkäufen'));
+    liste.forEach((x) => {
       const d = el('div', 'einkauf'); const k = el('div', 'kopf');
-      k.append(el('b', '', datumDe(x.datum)), el('span', '', x.laden || 'ohne Laden'), el('span', 'platz'), el('b', '', euro(x.summe_cent)));
+      k.append(el('b', '', datumDe(x.datum)), el('span', '', x.laden || 'ohne Laden'));
+      if (hat('ausgabe_art')) k.append(el('span', x.art ? 'marke' : 'marke fehlt', artName(x.art)));
+      if (hat('rechnungsnummer') && x.rechnungsnummer) k.append(el('span', 'leise', 'Nr. ' + x.rechnungsnummer));
+      k.append(el('span', 'platz'), el('b', '', euro(x.summe_cent)));
       if (x.hat_bild) { const f = el('button', 'knopf klein', 'Kassenzettel'); f.type = 'button'; f.onclick = () => fotoZeigen(x.id); k.append(f); }
+      else if (hat('beleg_foto')) k.append(el('span', 'marke fehlt', 'ohne Foto'));
       const w = rolle(el('button', 'knopf klein', 'Löschen'), 'finanzen'); w.type = 'button'; w.onclick = () => einkaufLoeschen(x); k.append(w);
-      const ul = el('ul');
-      x.positionen.forEach((p) => ul.append(el('li', '', p.menge + '× ' + p.name + ' à ' + euro(p.preis_cent))));
-      d.append(k, ul);
+      d.append(k);
+      if (hat('einkauf_produkte') && x.positionen.length) {
+        const ul = el('ul');
+        x.positionen.forEach((p) => ul.append(el('li', '', p.menge + '× ' + p.name + ' à ' + euro(p.preis_cent))));
+        const r = x.summe_cent - x.positionen.reduce((s, p) => s + p.menge * p.preis_cent, 0);
+        if (r) ul.append(el('li', '', 'nicht zugeordnet: ' + euro(r)));
+        d.append(ul);
+      }
       if (x.notiz) d.append(el('p', 'leise', x.notiz));
       box.append(d);
     });
@@ -603,21 +802,207 @@
   }
   $('fotoZu').onclick = () => $('fotoDialog').close();
   async function einkaufLoeschen(x) {
-    if (!await fragen('Einkauf vom ' + datumDe(x.datum) + ' (' + euro(x.summe_cent) + ') löschen? Der Bestand verringert sich entsprechend.')) return;
+    if (!await fragen('Einkauf vom ' + datumDe(x.datum) + ' (' + euro(x.summe_cent) + ') löschen?' + (hat('lager') ? ' Der Bestand verringert sich entsprechend.' : ''))) return;
     try { await rpc('sf_l_einkauf_loeschen', { p_firma: firma.id, p_id: x.id }); lager = null; einkaeufeLaden(); }
     catch (e) { alert(e.message); }
   }
   function csvLaden(name, kopf, zeilen) {
     const feld = (v) => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const blob = new Blob(['﻿' + [kopf.join(';')].concat(zeilen.map((z) => z.map(feld).join(';'))).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\ufeff' + [kopf.join(';')].concat(zeilen.map((z) => z.map(feld).join(';'))).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.append(a); a.click(); a.remove();
   }
+  // Export: lieber zu viel als zu wenig – jede Zeile vollständig, Positionen und Rest als eigene Zeilen
   $('ekCsv').onclick = () => {
     const z = [];
-    einkaeufe.forEach((x) => x.positionen.forEach((p, i) => z.push([datumDe(x.datum), x.laden, x.id, i + 1, p.name, p.menge, centText(p.preis_cent), centText(p.menge * p.preis_cent), x.notiz])));
+    einkaeufe.forEach((x) => {
+      const basis = [datumDe(x.datum), x.laden, x.rechnungsnummer || '', x.art ? artName(x.art) : 'nicht angegeben', centText(x.summe_cent), x.hat_bild ? 'ja' : 'nein', x.id];
+      let s = 0;
+      x.positionen.forEach((p, i) => { s += p.menge * p.preis_cent; z.push(basis.concat([i + 1, p.name, p.menge, centText(p.preis_cent), centText(p.menge * p.preis_cent), x.notiz, x.von_email || '', x.erstellt ? new Date(x.erstellt).toLocaleString('de-DE') : ''])); });
+      const r = x.summe_cent - s;
+      if (r || !x.positionen.length) z.push(basis.concat([x.positionen.length + 1, x.positionen.length ? 'nicht zugeordnet' : 'gesamt', '', '', centText(r), x.notiz, x.von_email || '', x.erstellt ? new Date(x.erstellt).toLocaleString('de-DE') : '']));
+    });
     csvLaden('schuelerfirma_einkaeufe_' + $('ekVon').value + '_bis_' + $('ekBis').value + '.csv',
-      ['Datum', 'Laden', 'Einkauf', 'Pos', 'Produkt', 'Menge', 'Preis je Stück', 'Betrag', 'Notiz'], z);
+      ['Datum', 'Laden', 'Bon-/Rechnungsnr.', 'Art', 'Betrag Beleg', 'Foto', 'Einkauf-ID', 'Pos', 'Produkt', 'Menge', 'Preis je Stück', 'Betrag Position', 'Notiz', 'Erfasst von', 'Erfasst am'], z);
+  };
+
+  // =====================================================================
+  // Start: große Knöpfe, Kennzahlen, „Das ist noch zu tun“
+  // =====================================================================
+  async function startLaden() {
+    const h = new Date(); const monat = iso(new Date(h.getFullYear(), h.getMonth(), 1));
+    const vor14 = new Date(); vor14.setDate(vor14.getDate() - 14);
+    const vor30 = new Date(); vor30.setDate(vor30.getDate() - 30);
+    const anfragen = [
+      hat('uebersicht') || hat('aufgaben') ? rpc('sf_l_auswertung', { p_firma: firma.id, p_von: iso(vor30) < monat ? iso(vor30) : monat, p_bis: iso(h) }) : null,
+      hat('aufgaben') && hat('einkauf') ? rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: iso(vor30), p_bis: iso(h) }) : null,
+      hat('aufgaben') && hat('tagesabschluss') ? rpc('sf_l_tagesabschluesse', { p_firma: firma.id, p_von: iso(vor14), p_bis: iso(h) }) : null,
+      hat('aufgaben') && hat('einkaufsliste') ? rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }) : null,
+      hat('uebersicht') ? rpc('sf_l_auswertung', { p_firma: firma.id, p_von: monat, p_bis: iso(h) }) : null];
+    let a30, eks, tas, lg, am;
+    try { [a30, eks, tas, lg, am] = await Promise.all(anfragen.map((x) => x || Promise.resolve(null))); }
+    catch (e) { $('aufgaben').textContent = e.message; return; }
+    // Kennzahlen dieses Monats
+    const z = $('startZahlen'); z.textContent = '';
+    if (am) {
+      const ueber = am.umsatz_cent - (am.einkauf_cent || 0);
+      [['Eingenommen (' + h.toLocaleDateString('de-DE', { month: 'long' }) + ')', euro(am.umsatz_cent), ''], ['Ausgegeben', euro(am.einkauf_cent || 0), ''],
+       ['Übrig', euro(ueber), ueber >= 0 ? 'gut' : 'schlecht'], ['Verkäufe', String(am.belege), '']].forEach(([t, w, k]) => {
+        const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', w)); z.append(d);
+      });
+    }
+    // Aufgaben
+    const ul = $('aufgaben'); ul.textContent = '';
+    const aufgabe = (text, knopf, aktion, art) => {
+      const li = el('li', art || ''); li.append(el('span', '', text));
+      if (knopf) { const b = el('button', 'knopf klein', knopf); b.type = 'button'; b.onclick = aktion; li.append(b); }
+      ul.append(li);
+    };
+    if (tas && a30) {
+      const erledigt = new Set(tas.map((t) => t.datum));
+      const offen = a30.je_tag.filter((t) => t.tag >= iso(vor14) && t.tag < iso(h) && !erledigt.has(t.tag)).map((t) => t.tag);
+      offen.forEach((t) => aufgabe('Tagesabschluss fehlt für ' + datumDe(t), 'Jetzt machen', () => tagesabschlussAssistent(t), 'wichtig'));
+    }
+    if (eks) {
+      const ohneFoto = hat('beleg_foto') ? eks.filter((e) => !e.hat_bild) : [];
+      if (ohneFoto.length) aufgabe(ohneFoto.length + ' Einkauf/Einkäufe der letzten 30 Tage ohne Foto vom Kassenzettel', 'Ansehen', () => reiterZeigen('einkauf'));
+      const ohneArt = hat('ausgabe_art') ? eks.filter((e) => !e.art) : [];
+      if (ohneArt.length) aufgabe(ohneArt.length + ' Einkauf/Einkäufe ohne „Art der Ausgabe“', 'Ansehen', () => reiterZeigen('einkauf'));
+      const letzter = eks.map((e) => e.datum).sort().pop();
+      if (a30 && a30.belege > 0 && (!letzter || letzter < iso(vor14))) aufgabe('Seit über zwei Wochen wurde kein Einkauf eingetragen – liegen noch Kassenzettel herum?', 'Einkauf eintragen', () => $('sEinkauf').click());
+    }
+    if (lg) {
+      const knappe = lg.produkte.filter(knapp);
+      if (knappe.length) aufgabe('Knapp: ' + knappe.slice(0, 5).map((p) => p.name).join(', ') + (knappe.length > 5 ? ' …' : ''), 'Einkaufsliste', () => reiterZeigen('lager'));
+    }
+    if (!ul.children.length) ul.append(el('li', 'fertig', 'Alles erledigt – gut gemacht!'));
+  }
+  $('sAuswertung').onclick = () => reiterZeigen('auswertung');
+
+  // =====================================================================
+  // Geld: Tagesabschluss
+  // =====================================================================
+  const STUECKELUNG = [5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+  const stName = (c) => (c >= 100 ? (c / 100) + ' €' : c + ' ct');
+  let abschluesse = [];
+  async function geldLaden() {
+    const t = $('taTabelle'); t.textContent = 'Lade …';
+    const h = new Date(); const v = new Date(); v.setDate(v.getDate() - 90);
+    try { abschluesse = await rpc('sf_l_tagesabschluesse', { p_firma: firma.id, p_von: iso(v), p_bis: iso(h) }); }
+    catch (e) { t.textContent = e.message; return; }
+    t.textContent = '';
+    const kopf = t.createTHead().insertRow();
+    const sp = ['Tag', 'Einnahmen'].concat(hat('wechselgeld') ? ['Wechselgeld'] : []).concat(['Soll', 'Gezählt', 'Differenz'])
+      .concat(hat('wechselgeld') ? ['Entnommen', 'Bleibt'] : []).concat(['Notiz', 'Von']);
+    sp.forEach((x, i) => kopf.append(el('th', i && i < sp.length - 2 ? 'z' : '', x)));
+    const tb = t.createTBody();
+    abschluesse.forEach((a) => {
+      const r = tb.insertRow();
+      const z = (text, w, kl) => { const c = r.insertCell(); c.textContent = text; if (w != null) c.dataset.wert = w; if (kl) c.className = kl; return c; };
+      z(datumDe(a.datum), a.datum.replace(/-/g, ''));
+      z(euro(a.einnahmen_cent), a.einnahmen_cent, 'z');
+      if (hat('wechselgeld')) z(euro(a.anfang_cent), a.anfang_cent, 'z');
+      z(euro(a.soll_cent), a.soll_cent, 'z'); z(euro(a.gezaehlt_cent), a.gezaehlt_cent, 'z');
+      const diff = a.gezaehlt_cent - a.soll_cent;
+      z((diff > 0 ? '+' : '') + euro(diff), diff, 'z ' + (diff === 0 ? 'gut' : Math.abs(diff) <= 200 ? 'knapp-text' : 'schlecht'));
+      if (hat('wechselgeld')) { z(euro(a.entnommen_cent), a.entnommen_cent, 'z'); z(euro(a.gezaehlt_cent - a.entnommen_cent), a.gezaehlt_cent - a.entnommen_cent, 'z'); }
+      z(a.notiz || ''); z(a.von || '');
+    });
+    if (!abschluesse.length) { const c = tb.insertRow().insertCell(); c.colSpan = sp.length; c.className = 'leise'; c.textContent = 'Noch kein Tagesabschluss in den letzten 90 Tagen.'; }
+    SfTabelle.sortierbar(t, { spalte: 0, richtung: 'ab' });
+  }
+  async function tagesabschlussAssistent(tag) {
+    const h = new Date(); const v = new Date(); v.setDate(v.getDate() - 14);
+    let vorschlag;
+    try { vorschlag = await rpc('sf_l_tagesabschluss_vorschlag', { p_firma: firma.id, p_datum: tag || iso(h) }); }
+    catch (e) { alert(e.message); return; }
+    const d = { datum: vorschlag.datum, einnahmen_cent: vorschlag.einnahmen_cent, anfang_cent: hat('wechselgeld') ? vorschlag.anfang_cent : 0,
+      zaehlung: {}, gezaehlt_cent: null, entnommen_cent: 0, notiz: '', offen: vorschlag.offen || [] };
+    const neuLaden = async () => {
+      const x = await rpc('sf_l_tagesabschluss_vorschlag', { p_firma: firma.id, p_datum: d.datum });
+      d.einnahmen_cent = x.einnahmen_cent; if (hat('wechselgeld')) d.anfang_cent = x.anfang_cent; d.vorhanden = x.vorhanden;
+    };
+    d.vorhanden = vorschlag.vorhanden;
+    const soll = () => (d.anfang_cent || 0) + (d.einnahmen_cent || 0);
+    SfAssistent.starten({
+      titel: 'Tagesabschluss', daten: d, speichernText: 'Abschluss speichern',
+      schritte: [
+        { titel: 'Für welchen Tag?', hinweis: 'Meist heute. Fehlt ein Abschluss von einem früheren Tag, kannst du ihn hier nachholen.',
+          zeigen: (box) => {
+            const i = eingabe(box, d, 'datum', { type: 'date', max: iso(h) });
+            const vorschlaege = [[iso(h), 'Heute']].concat(d.offen.filter((t) => t !== iso(h)).slice(0, 5).map((t) => [t, datumDe(t) + ' (fehlt)']));
+            chips(box, vorschlaege, (x) => { d.datum = x; i.value = x; });
+          },
+          pruefen: () => (!d.datum ? 'Bitte einen Tag wählen.' : d.datum > iso(h) ? 'Der Tag liegt in der Zukunft.' : null) },
+        { titel: 'Wechselgeld am Morgen', hinweis: 'Wie viel Geld lag VOR dem Verkauf in der Kasse? Vorgeschlagen ist, was beim letzten Abschluss in der Kasse geblieben ist.', wenn: () => hat('wechselgeld'),
+          zeigen: (box) => {
+            neuLaden().then(() => { i.value = centText(d.anfang_cent || 0); if (d.vorhanden) box.append(el('p', 'hinweis', 'Für diesen Tag gibt es schon einen Abschluss – er wird ersetzt.')); });
+            const i = eingabe(box, d, 'anfang_cent', { inputMode: 'decimal', lesen: (x) => centAus(x) ?? 0, anzeigen: centText }); i.classList.add('betrag'); const zl = el('div', 'betragzeile'); i.replaceWith(zl); zl.append(i, el('span', 'einheit', '€'));
+          } },
+        { titel: 'Zähle das Geld in der Kasse', hinweis: 'Tippe ein, wie viele Münzen und Scheine es von jeder Sorte sind. Oder unten direkt die Summe, wenn schon gezählt.',
+          zeigen: (box) => {
+            if (!hat('wechselgeld')) neuLaden();
+            const g = el('div', 'zaehler'); const summe = el('p', 'zaehlsumme');
+            const direkt = el('input'); direkt.inputMode = 'decimal'; direkt.placeholder = 'oder Summe direkt'; direkt.className = 'gross-eingabe';
+            const neu = () => {
+              const s = STUECKELUNG.reduce((t, c) => t + c * (d.zaehlung[c] || 0), 0);
+              if (s > 0) { d.gezaehlt_cent = s; direkt.value = ''; }
+              summe.textContent = 'Gezählt: ' + euro(d.gezaehlt_cent || 0);
+            };
+            STUECKELUNG.forEach((c) => {
+              const f = el('label', 'stueckelung'); f.append(el('span', '', stName(c)));
+              const i = el('input'); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.placeholder = '0'; i.value = d.zaehlung[c] || '';
+              i.oninput = () => { d.zaehlung[c] = parseInt(i.value, 10) || 0; neu(); }; f.append(i); g.append(f);
+            });
+            direkt.oninput = () => { d.zaehlung = {}; g.querySelectorAll('input').forEach((x) => { x.value = ''; }); d.gezaehlt_cent = centAus(direkt.value); summe.textContent = 'Gezählt: ' + euro(d.gezaehlt_cent || 0); };
+            if (d.gezaehlt_cent != null && !Object.values(d.zaehlung).some(Boolean)) direkt.value = centText(d.gezaehlt_cent);
+            box.append(g, direkt, summe); neu();
+          },
+          pruefen: () => (d.gezaehlt_cent == null ? 'Bitte das gezählte Geld eintragen (auch 0 ist möglich).' : null) },
+        { titel: 'Stimmt das Geld?', hinweis: '',
+          zeigen: (box) => {
+            const diff = (d.gezaehlt_cent || 0) - soll();
+            const dl = el('dl', 'zusammenfassung');
+            const zeile = (a, b) => { dl.append(el('dt', '', a), el('dd', '', b)); };
+            if (hat('wechselgeld')) zeile('Wechselgeld am Morgen', euro(d.anfang_cent || 0));
+            zeile('Einnahmen laut Kasse', euro(d.einnahmen_cent || 0)); zeile('Sollte in der Kasse sein', euro(soll())); zeile('Gezählt', euro(d.gezaehlt_cent || 0));
+            box.append(dl);
+            const a = el('p', 'ampel ' + (diff === 0 ? 'gut' : Math.abs(diff) <= 200 ? 'knapp' : 'schlecht'));
+            a.textContent = diff === 0 ? 'Passt genau – super!' : (diff > 0 ? euro(diff) + ' zu viel. ' : euro(-diff) + ' zu wenig. ')
+              + (diff === 0 ? '' : Math.abs(diff) <= 200 ? 'Kleine Differenzen kommen vor (Rückgeld). Bitte kurz notieren.' : 'Bitte noch einmal zählen. Häufige Gründe: Storno vergessen, falsches Rückgeld, Geld schon herausgenommen, Verkäufe noch nicht hochgeladen (iPad ohne WLAN).');
+            box.append(a);
+            const n = el('label', '', diff ? 'Was könnte der Grund sein? (bitte ausfüllen)' : 'Notiz (freiwillig)');
+            const i = el('input'); i.maxLength = 300; i.value = d.notiz; i.oninput = () => { d.notiz = i.value; }; n.append(i); box.append(n);
+          },
+          pruefen: () => ((d.gezaehlt_cent || 0) !== soll() && !d.notiz.trim() ? 'Bei einer Differenz bitte kurz notieren, was passiert sein könnte.' : null) },
+        { titel: 'Geld herausnehmen', hinweis: 'Nimmst du Geld aus der Kasse (z. B. in den Tresor oder zur Bank)? Lass genug Wechselgeld für den nächsten Tag drin.', wenn: () => hat('wechselgeld'),
+          zeigen: (box) => {
+            const bleibt = el('p', 'zaehlsumme');
+            const i = eingabe(box, d, 'entnommen_cent', { inputMode: 'decimal', lesen: (x) => centAus(x) ?? 0, anzeigen: centText }); i.classList.add('betrag'); const zl = el('div', 'betragzeile'); i.replaceWith(zl); zl.append(i, el('span', 'einheit', '€'));
+            const neu = () => { bleibt.textContent = 'Bleibt als Wechselgeld in der Kasse: ' + euro((d.gezaehlt_cent || 0) - (d.entnommen_cent || 0)); };
+            i.addEventListener('input', neu);
+            const vorschlag = Math.max(0, (d.gezaehlt_cent || 0) - (d.anfang_cent || 0));
+            chips(box, [[vorschlag, 'Alles außer Wechselgeld (' + euro(vorschlag) + ')'], [0, 'Nichts']], (x) => { d.entnommen_cent = x; i.value = centText(x); neu(); });
+            box.append(bleibt); neu();
+          },
+          pruefen: () => ((d.entnommen_cent || 0) > (d.gezaehlt_cent || 0) ? 'Es kann nicht mehr herausgenommen werden, als in der Kasse ist.' : null) }
+      ],
+      speichern: async () => {
+        await rpc('sf_l_tagesabschluss_speichern', { p_firma: firma.id, p_daten: {
+          datum: d.datum, anfang_cent: d.anfang_cent || 0, gezaehlt_cent: d.gezaehlt_cent, entnommen_cent: d.entnommen_cent || 0,
+          notiz: d.notiz.trim(), zaehlung: d.zaehlung } });
+        return 'ok';
+      },
+      fertig: () => { melden('Tagesabschluss gespeichert ✓'); if (aktuellerReiter === 'geld') geldLaden(); else if (aktuellerReiter === 'start') startLaden(); }
+    });
+  }
+  $('taAssistent').onclick = () => tagesabschlussAssistent();
+  $('sAbschluss').onclick = () => tagesabschlussAssistent();
+  $('taCsv').onclick = () => {
+    csvLaden('schuelerfirma_tagesabschluesse.csv', ['Tag', 'Einnahmen laut Kasse', 'Wechselgeld morgens', 'Soll', 'Gezählt', 'Differenz', 'Entnommen', 'Bleibt in der Kasse', 'Notiz', 'Erfasst von', 'Erfasst am', 'Zählung'],
+      abschluesse.map((a) => [datumDe(a.datum), centText(a.einnahmen_cent), centText(a.anfang_cent), centText(a.soll_cent), centText(a.gezaehlt_cent),
+        centText(a.gezaehlt_cent - a.soll_cent), centText(a.entnommen_cent), centText(a.gezaehlt_cent - a.entnommen_cent), a.notiz || '', a.von || '',
+        a.erstellt ? new Date(a.erstellt).toLocaleString('de-DE') : '', Object.entries(a.zaehlung || {}).filter(([, n]) => n).map(([c, n]) => n + '×' + stName(+c)).join(' ')]));
   };
 
   // =====================================================================
@@ -649,10 +1034,12 @@
         r.insertCell().textContent = m.name;
         r.insertCell().textContent = !m.code ? 'noch kein Code' : (m.aktiv ? 'aktiv' : 'gesperrt');
         r.insertCell().textContent = m.letzter_verkauf ? new Date(m.letzter_verkauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
-        const c1 = r.insertCell(); c1.className = 'z'; c1.textContent = m.verkaeufe_30;
-        const c2 = r.insertCell(); c2.className = 'z'; c2.textContent = euro(m.heute_cent);
+        if (m.letzter_verkauf) r.cells[2].dataset.wert = new Date(m.letzter_verkauf).getTime();
+        const c1 = r.insertCell(); c1.className = 'z'; c1.textContent = m.verkaeufe_30; c1.dataset.wert = m.verkaeufe_30;
+        const c2 = r.insertCell(); c2.className = 'z'; c2.textContent = euro(m.heute_cent); c2.dataset.wert = m.heute_cent;
       });
       if (!g.mitglieder.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Mitglieder.'; }
+      else SfTabelle.sortierbar(tab);
       const sc = el('div', 'scroll'); sc.append(tab); d.append(sc);
       box.append(d);
     });
@@ -672,7 +1059,7 @@
   };
 
   // =====================================================================
-  // Auswertung
+  // Auswertung: „Wie läuft’s?“ (Übersicht) und Verkaufszahlen (sortierbar, Spitzenreiter)
   // =====================================================================
   function zeitraum(art) {
     const h = new Date(); let v = new Date(h);
@@ -684,6 +1071,19 @@
   }
   document.querySelectorAll('[data-zeitraum]').forEach((b) => { b.onclick = () => zeitraum(b.dataset.zeitraum); });
   $('von').onchange = $('bis').onchange = () => auswerten();
+  // Tabelle mit sortierbaren Spalten: spalten = [{ titel, zahl }], zeilen = [[{ text, wert, kl, knoten }]]
+  function sortTabelle(spalten, zeilen, start, leer) {
+    const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
+    spalten.forEach((s) => k.append(el('th', s.zahl ? 'z' : '', s.titel)));
+    const tb = t.createTBody();
+    zeilen.forEach((r) => { const tr = tb.insertRow(); r.forEach((c, i) => {
+      const td = tr.insertCell(); if (c.knoten) td.append(c.knoten); else td.textContent = c.text != null ? c.text : '';
+      if (c.wert != null) td.dataset.wert = c.wert; td.className = (spalten[i].zahl ? 'z ' : '') + (c.kl || '');
+    }); });
+    if (!zeilen.length) { const c = tb.insertRow().insertCell(); c.colSpan = spalten.length; c.className = 'leise'; c.textContent = leer || 'keine Daten'; }
+    else SfTabelle.sortierbar(t, start);
+    const s = el('div', 'scroll'); s.append(t); return s;
+  }
   async function auswerten() {
     if (!$('von').value) { const h = new Date(); $('von').value = iso(new Date(h.getFullYear(), h.getMonth(), 1)); $('bis').value = iso(h); }
     const box = $('auswertungInhalt'); box.textContent = 'Lade …';
@@ -694,46 +1094,82 @@
     } catch (e) { box.textContent = e.message; return; }
     box.textContent = '';
     const ek = {}; lg.produkte.forEach((p) => { ek[p.name] = p.ek_cent; });
-    const rohgewinn = a.je_produkt.reduce((s, p) => s + (ek[p.name] != null ? p.umsatz_cent - p.menge * ek[p.name] : 0), 0);
     const ueberschuss = a.umsatz_cent - (a.einkauf_cent || 0);
-    const z = el('div', 'zahlen');
-    [['Einnahmen', euro(a.umsatz_cent), ''], ['Einkäufe', euro(a.einkauf_cent || 0), ''],
-     ['Einnahmen − Einkäufe', euro(ueberschuss), ueberschuss >= 0 ? 'gut' : 'schlecht'],
-     ['Gewinn auf Verkauftes', euro(rohgewinn), rohgewinn >= 0 ? 'gut' : 'schlecht'],
-     ['Verkäufe', a.belege, ''], ['Ø je Verkauf', a.belege ? euro(Math.round(a.umsatz_cent / a.belege)) : '–', ''],
-     ['Stornos', a.stornos + ' (' + euro(a.storno_cent) + ')', '']].forEach(([t, w, k]) => {
-      const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', String(w))); z.append(d);
-    });
-    box.append(z);
-    box.append(el('p', 'leise', '„Einnahmen − Einkäufe“ ist der Kassen-Überschuss im Zeitraum (Grundlage für die Steuer). „Gewinn auf Verkauftes“ rechnet je verkauftem Stück Verkaufspreis minus durchschnittlichen Einkaufspreis (nur Produkte mit erfasstem Einkauf).'));
 
-    if (a.je_tag.length) {
-      box.append(el('h3', '', 'Einnahmen je Tag'));
-      const max = Math.max(...a.je_tag.map((t) => t.umsatz_cent), 1);
-      const b = el('div', 'balken');
-      a.je_tag.forEach((t) => {
-        const r = el('div', 'zeile2');
-        const bar = el('div', 'b'); bar.style.width = Math.max(0, t.umsatz_cent / max * 100) + '%';
-        const w = el('div'); w.append(bar);
-        r.append(el('span', '', new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })), w, el('span', 'z', euro(t.umsatz_cent)));
-        b.append(r);
+    if (hat('uebersicht')) {
+      box.append(el('h3', '', 'Wie läuft’s?'));
+      const z = el('div', 'zahlen');
+      [['Eingenommen', euro(a.umsatz_cent), ''], ['Ausgegeben (Einkäufe)', euro(a.einkauf_cent || 0), ''],
+       ['Übrig', euro(ueberschuss), ueberschuss >= 0 ? 'gut' : 'schlecht'], ['Verkäufe', a.belege, ''],
+       ['Ø je Verkauf', a.belege ? euro(Math.round(a.umsatz_cent / a.belege)) : '–', ''], ['Stornos', a.stornos + ' (' + euro(a.storno_cent) + ')', '']].forEach(([t, w, k]) => {
+        const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', String(w))); z.append(d);
       });
-      box.append(b);
+      box.append(z);
+      box.append(el('p', 'leise', '„Übrig“ = Einnahmen minus alle Einkäufe im Zeitraum (Geld, das tatsächlich übrig ist). Ware, die noch im Lager liegt, ist darin schon als Ausgabe enthalten.'));
+      if (a.je_tag.length > 1) {
+        box.append(el('h3', '', 'Einnahmen je Tag'));
+        const max = Math.max(...a.je_tag.map((t) => t.umsatz_cent), 1);
+        const b = el('div', 'balken');
+        a.je_tag.forEach((t) => {
+          const r = el('div', 'zeile2'); const bar = el('div', 'b'); bar.style.width = Math.max(0, t.umsatz_cent / max * 100) + '%';
+          const w = el('div'); w.append(bar);
+          r.append(el('span', '', new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })), w, el('span', 'z', euro(t.umsatz_cent)));
+          b.append(r);
+        });
+        box.append(b);
+      }
     }
-    const tabelle = (titel, kopf, zeilen) => {
-      const w = el('div'); w.append(el('h3', '', titel));
-      const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
-      kopf.forEach((x, i) => k.append(el('th', i ? 'z' : '', x)));
-      const tb = t.createTBody();
-      zeilen.forEach((r) => { const tr = tb.insertRow(); r.forEach((x, i) => { const c = tr.insertCell(); c.textContent = x; if (i) c.className = 'z'; }); });
-      if (!zeilen.length) { const c = tb.insertRow().insertCell(); c.colSpan = kopf.length; c.textContent = 'keine Verkäufe'; c.className = 'leise'; }
-      const s = el('div', 'scroll'); s.append(t); w.append(s); return w;
-    };
-    const zwei = el('div', 'zwei');
-    zwei.append(tabelle('Je Produkt', ['Produkt', 'Menge', 'Einnahmen', 'Gewinn'], a.je_produkt.filter((p) => p.menge).map((p) =>
-      [p.name, p.menge, euro(p.umsatz_cent), ek[p.name] != null ? euro(p.umsatz_cent - p.menge * ek[p.name]) : '–'])));
-    zwei.append(tabelle('Je Verkäufer:in', ['Name', 'Verkäufe', 'Einnahmen'], a.je_kasse.map((k) => [k.kasse, k.belege, euro(k.umsatz_cent)])));
-    box.append(zwei);
+
+    if (hat('verkaufszahlen')) {
+      // Spitzenreiter: Gewinn = (Verkaufspreis − Einkaufspreis Ø) × verkaufte Stück
+      const prod = a.je_produkt.filter((p) => p.menge).map((p) => {
+        const e = ek[p.name];
+        const gewinn = e != null ? p.umsatz_cent - p.menge * e : null;
+        return Object.assign({}, p, { ek: e, gewinn, stueck: e != null && p.menge ? Math.round(gewinn / p.menge) : null });
+      });
+      const mitGewinn = prod.filter((p) => p.gewinn != null).sort((x, y) => y.gewinn - x.gewinn);
+      const maxG = Math.max(1, ...mitGewinn.map((p) => p.gewinn));
+      const platz = {}; mitGewinn.slice(0, 3).forEach((p, i) => { if (p.gewinn > 0) platz[p.name] = i + 1; });
+      const kopf = el('div', 'werkzeug'); kopf.append(el('h3', 'flex', 'Verkaufszahlen je Produkt'), el('span', 'leise', 'Spaltenüberschrift antippen zum Sortieren'));
+      box.append(kopf);
+      if (mitGewinn.length) {
+        const sp = el('div', 'spitzen');
+        mitGewinn.slice(0, 3).filter((p) => p.gewinn > 0).forEach((p, i) => {
+          const k = el('div', 'spitze platz' + (i + 1));
+          k.append(el('span', 'rang', (i + 1) + '. Platz'), el('b', '', p.name), el('span', '', euro(p.gewinn) + ' Gewinn'),
+            el('span', 'leise', p.menge + ' Stück × ' + euro(p.stueck) + ' je Stück'));
+          sp.append(k);
+        });
+        box.append(sp);
+      }
+      const indikator = (p) => {
+        if (p.gewinn == null) return null;
+        const w = el('div', 'indikator'); const b = el('div', 'ib' + (p.gewinn < 0 ? ' neg' : '')); b.style.width = Math.max(2, Math.abs(p.gewinn) / maxG * 100) + '%';
+        w.append(b); if (platz[p.name]) w.append(el('span', 'stern', '★ ' + platz[p.name])); return w;
+      };
+      box.append(sortTabelle(
+        [{ titel: 'Produkt' }, { titel: 'Stück', zahl: true }, { titel: 'Einnahmen', zahl: true }, { titel: 'VK Ø', zahl: true }, { titel: 'EK Ø', zahl: true },
+         { titel: 'Gewinn/Stück', zahl: true }, { titel: 'Gewinn', zahl: true }, { titel: 'Spitzenreiter' }],
+        prod.map((p) => [{ text: p.name }, { text: p.menge, wert: p.menge }, { text: euro(p.umsatz_cent), wert: p.umsatz_cent },
+          { text: euro(Math.round(p.umsatz_cent / p.menge)), wert: Math.round(p.umsatz_cent / p.menge) },
+          { text: p.ek != null ? euro(p.ek) : '–', wert: p.ek }, { text: p.stueck != null ? euro(p.stueck) : '–', wert: p.stueck },
+          { text: p.gewinn != null ? euro(p.gewinn) : '–', wert: p.gewinn, kl: p.gewinn != null && p.gewinn < 0 ? 'schlecht' : '' },
+          { knoten: indikator(p), wert: p.gewinn }]),
+        { spalte: 6, richtung: 'ab' }, 'keine Verkäufe im Zeitraum'));
+      box.append(el('p', 'leise', 'Spitzenreiter = die drei Produkte mit dem meisten Gewinn (Verkaufspreis − durchschnittlicher Einkaufspreis) × Stückzahl. Der Balken zeigt den Gewinn im Vergleich zum besten Produkt.'
+        + (prod.some((p) => p.gewinn == null) ? ' „–“: für dieses Produkt ist noch kein Einkaufspreis bekannt' + (hat('einkauf_produkte') ? '.' : ' (dafür muss „Produkte im Einkauf“ freigeschaltet sein).') : '')));
+      const zwei = el('div', 'zwei');
+      const w1 = el('div'); w1.append(el('h3', '', 'Je Tag'), sortTabelle([{ titel: 'Tag' }, { titel: 'Verkäufe', zahl: true }, { titel: 'Einnahmen', zahl: true }],
+        a.je_tag.map((t) => [{ text: new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }), wert: +t.tag.replace(/-/g, '') },
+          { text: t.belege, wert: t.belege }, { text: euro(t.umsatz_cent), wert: t.umsatz_cent }]), { spalte: 0, richtung: 'ab' }, 'keine Verkäufe'));
+      const w2 = el('div'); w2.append(el('h3', '', 'Je Verkäufer:in'), sortTabelle([{ titel: 'Name' }, { titel: 'Verkäufe', zahl: true }, { titel: 'Einnahmen', zahl: true }],
+        a.je_kasse.map((k) => [{ text: k.kasse }, { text: k.belege, wert: k.belege }, { text: euro(k.umsatz_cent), wert: k.umsatz_cent }]), { spalte: 2, richtung: 'ab' }, 'keine Verkäufe'));
+      zwei.append(w1, w2); box.append(zwei);
+    }
+    if (hat('jahresuebersicht')) {
+      box.append(el('h3', '', 'Jahresübersicht'));
+      box.append(el('p', 'leise', 'Kommt als Nächstes: Einnahmen und Ausgaben je Monat und nach Art der Ausgabe – als Grundlage für Kassenwart bzw. Steuerberatung.'));
+    }
     box.append(el('p', 'leise', 'Stornos sind eigene Gegenbuchungen; Belege werden nie gelöscht. Gezählt wird nach der Uhrzeit an der Kasse.'));
   }
   $('csv').onclick = async () => {
@@ -750,7 +1186,16 @@
   // =====================================================================
   // Einstellungen
   // =====================================================================
+  function freigeschaltetZeigen() {
+    const ul = $('freigeschaltet'); ul.textContent = '';
+    Object.keys(SF_FUNKTIONEN.STUFEN).forEach((s) => {
+      const an = SF_FUNKTIONEN.liste.filter((f) => String(f.stufe) === s && hat(f.id));
+      if (an.length) ul.append(el('li', '', SF_FUNKTIONEN.STUFEN[s] + ': ' + an.map((f) => f.name).join(', ')));
+    });
+    if (!ul.children.length) ul.append(el('li', 'leise', 'Noch nichts freigeschaltet.'));
+  }
   async function lehrkraefteLaden() {
+    freigeschaltetZeigen();
     const t = $('lehrkraefte'); t.textContent = ''; $('kollegeFehler').textContent = '';
     let liste;
     try { liste = await rpc('sf_l_lehrkraefte', { p_firma: firma.id }); } catch (e) { t.textContent = e.message; return; }
@@ -758,6 +1203,7 @@
     ['Lehrkraft'].concat(ROLLEN.map((r) => r[1])).concat(['']).forEach((x, i) => k.append(el('th', i ? 'z' : '', x)));
     const tb = t.createTBody();
     const leitung = darf('leitung');
+    if (!hat('rollen')) [...k.cells].slice(1).forEach((c) => c.classList.add('aus-fn'));
     liste.forEach((l) => {
       const r = tb.insertRow();
       r.insertCell().textContent = (l.anzeigename ? l.anzeigename + ' · ' : '') + l.email + (l.ich ? ' (du)' : '');
@@ -767,7 +1213,8 @@
         i.setAttribute('aria-label', n + ' für ' + l.email); c.append(i); return i;
       });
       const c = r.insertCell();
-      if (leitung) {
+      if (!hat('rollen')) [...r.cells].slice(1).forEach((x) => x.classList.add('aus-fn'));
+      if (leitung && hat('rollen')) {
         const sp = el('button', 'knopf klein', 'Speichern'); sp.type = 'button';
         sp.onclick = async () => {
           const rollen = boxen.filter((i) => i.checked).map((i) => i.value);
@@ -782,7 +1229,7 @@
   $('kollegeForm').onsubmit = async (e) => {
     e.preventDefault(); $('kollegeFehler').textContent = '';
     try {
-      await rpc('sf_l_lehrkraft_setzen', { p_firma: firma.id, p_email: $('kollegeMail').value, p_rollen: ['verkauf'] });
+      await rpc('sf_l_lehrkraft_setzen', { p_firma: firma.id, p_email: $('kollegeMail').value, p_rollen: hat('rollen') ? ['verkauf'] : ['leitung'] });
       $('kollegeMail').value = ''; lehrkraefteLaden();
     } catch (err) { $('kollegeFehler').textContent = err.message; }
   };

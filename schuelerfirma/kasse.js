@@ -115,7 +115,7 @@
     liste.forEach((p) => {
       const b = kachel(p);
       b.setAttribute('aria-label', p.name + ', ' + euro(p.preis_cent));
-      const best = bestandHier(p);
+      const best = daten && daten.funktionen && !daten.funktionen.includes('bestand_kasse') ? null : bestandHier(p);
       if (best != null && (best <= 0 || (p.mindestbestand != null && best <= p.mindestbestand))) {
         const l = document.createElement('span'); l.className = 'lager' + (best <= 0 ? ' leer' : '');
         l.textContent = best <= 0 ? 'leer?' : 'noch ' + best; b.append(l);

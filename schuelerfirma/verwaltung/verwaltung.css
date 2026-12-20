@@ -97,3 +97,113 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
 .teamgruppe h3 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .rollenwahl { display: flex; gap: 10px; flex-wrap: wrap; }
 .rollenwahl label { flex-direction: row; gap: 4px; align-items: center; font-weight: 400; }
+
+/* ---------- Freischaltungen ---------- */
+.aus-fn { display: none !important; }
+
+/* ---------- Hilfe ---------- */
+.mit-hilfe { display: flex; align-items: center; gap: 10px; }
+.hilfe-knopf { width: 30px; height: 30px; border-radius: 15px; border: 0; cursor: pointer; flex: none; font-weight: 800; font-size: 16px;
+  background: color-mix(in srgb, var(--lk-haupt) 14%, var(--lk-flaeche)); color: var(--lk-haupt); }
+.hilfe-knopf:focus-visible { outline: 3px solid var(--lk-akzent); }
+.hilfe-dialog h3 { margin: 14px 0 4px; font-size: 16px; }
+.hilfe-dialog p, .hilfe-dialog li { line-height: 1.45; }
+.beispiel { background: color-mix(in srgb, var(--lk-akzent) 16%, var(--lk-flaeche)); padding: 10px 12px; border-radius: 10px; }
+
+/* ---------- Start ---------- */
+.startknoepfe { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 10px 0 18px; }
+.startknopf { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 18px; border-radius: 16px; border: 0; cursor: pointer;
+  background: var(--lk-haupt); color: var(--lk-auf-haupt); text-decoration: none; min-height: 96px; justify-content: center; font: inherit; }
+.startknopf b { font-size: 20px; }
+.startknopf span { opacity: .85; font-size: 15px; }
+.startknopf:nth-child(2) { background: #2e7d32; }
+.startknopf:nth-child(3) { background: color-mix(in srgb, var(--lk-text) 80%, var(--lk-haupt)); }
+.startknopf:nth-child(4) { background: var(--lk-akzent); color: #1f2933; }
+.startknopf:active { transform: scale(.98); }
+.aufgaben { list-style: none; padding: 0; margin: 0; }
+.aufgaben li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px;
+  background: var(--lk-flaeche); box-shadow: inset 4px 0 0 var(--lk-akzent), inset 0 0 0 1px var(--lk-linie); }
+.aufgaben li.wichtig { box-shadow: inset 4px 0 0 var(--warn), inset 0 0 0 1px var(--lk-linie); }
+.aufgaben li.fertig { box-shadow: inset 4px 0 0 var(--ok), inset 0 0 0 1px var(--lk-linie); color: var(--ok); font-weight: 700; }
+
+/* ---------- Einkauf / Marken ---------- */
+.marke { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--lk-haupt) 12%, var(--lk-flaeche)); color: var(--lk-haupt); }
+.marke.fehlt { background: color-mix(in srgb, var(--lk-akzent) 25%, var(--lk-flaeche)); color: #6b4a00; }
+details.karte.flach > summary { cursor: pointer; font-weight: 600; }
+details.karte.flach[open] > summary { margin-bottom: 12px; }
+
+/* ---------- Assistent ---------- */
+.dialog.assistent { width: min(640px, 96vw); }
+.as-kopf { display: flex; justify-content: space-between; font-size: 13px; }
+.as-balken { height: 6px; border-radius: 3px; background: var(--lk-linie); margin: 6px 0 14px; overflow: hidden; }
+.as-balken div { height: 100%; background: var(--lk-haupt); transition: width .2s; }
+.dialog.assistent h2 { font-size: 24px; margin: 0 0 4px; }
+.as-inhalt { min-height: 120px; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.gross-eingabe { font-size: 22px !important; padding: 12px 14px !important; width: 100%; }
+.gross-eingabe.betrag { font-size: 34px !important; text-align: right; max-width: 260px; }
+.as-inhalt .einheit { font-size: 22px; margin-top: -8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; font: inherit; font-weight: 600;
+  background: color-mix(in srgb, var(--lk-haupt) 12%, var(--lk-flaeche)); color: var(--lk-haupt); min-height: 44px; }
+.auswahl { display: grid; gap: 8px; }
+.auswahlknopf { display: flex; flex-direction: column; text-align: left; gap: 2px; padding: 12px 14px; border-radius: 12px; cursor: pointer; font: inherit;
+  border: 2px solid var(--lk-linie); background: var(--lk-flaeche); color: var(--lk-text); }
+.auswahlknopf span { color: var(--lk-text-leise); font-size: 14px; }
+.auswahlknopf.an { border-color: var(--lk-haupt); background: color-mix(in srgb, var(--lk-haupt) 10%, var(--lk-flaeche)); }
+.stueckliste { display: grid; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.stueck { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto 90px auto; gap: 6px; align-items: center; }
+.stueck input { padding: 8px; text-align: right; }
+.rest { font-weight: 700; margin: 6px 0 0; }
+.rest.zuviel { color: var(--warn); }
+.ekvorschau.gross { max-height: 220px; max-width: 100%; object-fit: contain; align-self: flex-start; }
+.zusammenfassung { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.zusammenfassung dt { color: var(--lk-text-leise); }
+.zusammenfassung dd { margin: 0; font-weight: 700; }
+.zaehler { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.stueckelung { flex-direction: row !important; align-items: center; gap: 6px !important; font-weight: 700; }
+.stueckelung span { min-width: 44px; }
+.stueckelung input { width: 60px; padding: 8px; text-align: right; }
+.zaehlsumme { font-size: 22px; font-weight: 800; margin: 4px 0 0; }
+.ampel { padding: 12px 14px; border-radius: 12px; font-weight: 600; }
+.ampel.gut { background: color-mix(in srgb, var(--ok) 15%, var(--lk-flaeche)); color: var(--ok); }
+.ampel.knapp { background: color-mix(in srgb, var(--lk-akzent) 22%, var(--lk-flaeche)); }
+.ampel.schlecht { background: color-mix(in srgb, var(--warn) 12%, var(--lk-flaeche)); color: var(--warn); }
+.tabelle .gut { color: var(--ok); font-weight: 700; }
+.tabelle .schlecht { color: var(--warn); font-weight: 700; }
+.tabelle .knapp-text { color: #8a5a00; font-weight: 700; }
+
+/* ---------- sortierbare Tabellen ---------- */
+th.sortierbar { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortierbar::after { content: ' ⇅'; opacity: .35; font-size: 12px; }
+th.sortierbar[aria-sort=ascending]::after { content: ' ▲'; opacity: 1; }
+th.sortierbar[aria-sort=descending]::after { content: ' ▼'; opacity: 1; }
+th.sortierbar:hover { color: var(--lk-haupt); }
+
+/* ---------- Spitzenreiter ---------- */
+.spitzen { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.spitze { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.spitze b { font-size: 20px; }
+.spitze .rang { font-size: 12px; font-weight: 800; text-transform: none; color: #6b4a00; }
+.spitze.platz1 { box-shadow: inset 0 0 0 2px #d4a017; background: color-mix(in srgb, #d4a017 12%, var(--lk-flaeche)); }
+.spitze.platz2 { box-shadow: inset 0 0 0 2px #9aa4ad; }
+.spitze.platz3 { box-shadow: inset 0 0 0 2px #b87333; }
+.indikator { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.indikator .ib { height: 12px; border-radius: 6px; background: var(--ok); }
+.indikator .ib.neg { background: var(--warn); }
+.indikator .stern { font-size: 12px; font-weight: 800; color: #8a6200; white-space: nowrap; }
+
+/* ---------- Admin: Funktionen ---------- */
+.fnliste { display: grid; gap: 10px; max-height: 48vh; overflow-y: auto; }
+.fnstufe { margin: 0; }
+.fnstufe legend { font-weight: 800; }
+label.fn { flex-direction: row !important; align-items: flex-start; gap: 10px; font-weight: 400; padding: 6px 0; }
+label.fn input { margin-top: 4px; width: 20px; height: 20px; flex: none; }
+.fntext { display: flex; flex-direction: column; gap: 1px; }
+.fntext .braucht { font-size: 12px; color: var(--lk-haupt); }
+label.fn.geplant { opacity: .5; }
+.freigeschaltet { padding-left: 18px; }
+.freigeschaltet li { margin: 4px 0; }
+@media (max-width: 600px) { .stueck { grid-template-columns: minmax(0, 1fr) 60px 70px; } .stueck .leise { display: none; } }
+body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~="finanzen"], body.r-verkauf .startknopf[data-rolle~="verkauf"] { display: flex !important; }
+.as-inhalt .betragzeile { display: flex; align-items: center; gap: 8px; }
+.as-inhalt .betragzeile .einheit { margin: 0; }

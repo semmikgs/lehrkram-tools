@@ -11,6 +11,8 @@
 --  sf_gruppe      Produktgruppen (Name, Farbe der Kacheln)
 --  sf_einkauf     Einkäufe (Datum, Laden, Kassenzettel-Foto) mit sf_einkauf_position (Produkt, Menge, Einkaufspreis)
 --  sf_lagerbuchung Korrekturen am Bestand (Inventur, verdorben, Eigenverbrauch …)
+--  sf_tagesabschluss Bargeldzählung je Verkaufstag (Wechselgeld, Soll, gezählt, entnommen)
+--  sf_firma.funktionen: vom Seiten-Admin freigeschaltete Funktionen (nur Anzeige; gespeichert wird immer alles)
 --  Bestand = Einkäufe − Verkäufe (+ Stornos) ± Korrekturen; er wird nie gespeichert, sondern immer berechnet.
 --
 --  Verkäufer:innen melden sich an einem beliebigen Gerät mit ihrem Code an (Tool "schuelerfirma", Codes unter /konto/).
@@ -34,6 +36,10 @@ create table if not exists public.sf_lehrkraft (
   seit   timestamptz not null default now(),
   primary key (firma, nutzer)
 );
+alter table public.sf_firma add column if not exists funktionen text[] not null
+  default array['produkte', 'kasse', 'einkauf', 'uebersicht', 'aufgaben', 'assistent', 'team', 'rollen'];
+alter table public.sf_firma drop constraint if exists sf_firma_funktionen_check;
+alter table public.sf_firma add constraint sf_firma_funktionen_check check (cardinality(funktionen) <= 60);
 alter table public.sf_lehrkraft add column if not exists rollen text[] not null default '{}';
 alter table public.sf_lehrkraft drop constraint if exists sf_lehrkraft_rollen_check;
 alter table public.sf_lehrkraft add constraint sf_lehrkraft_rollen_check
@@ -100,6 +106,28 @@ create table if not exists public.sf_einkauf (
   von        uuid references auth.users on delete set null
 );
 create index if not exists sf_einkauf_firma_idx on public.sf_einkauf (firma, datum);
+-- Einfacher Einkauf (Stufe 1): nur Betrag; Positionen sind freiwillig. summe_cent = Betrag laut Beleg.
+alter table public.sf_einkauf add column if not exists betrag_cent integer check (betrag_cent is null or betrag_cent between 0 and 100000000);
+alter table public.sf_einkauf add column if not exists rechnungsnummer text not null default '' check (length(rechnungsnummer) <= 40);
+alter table public.sf_einkauf add column if not exists art text check (art is null or art in ('ware', 'material', 'ausstattung', 'gebuehr', 'sonstiges'));
+
+create table if not exists public.sf_tagesabschluss (
+  id             uuid primary key default gen_random_uuid(),
+  firma          uuid not null references public.sf_firma on delete cascade,
+  datum          date not null,
+  anfang_cent    integer not null default 0 check (anfang_cent >= 0),        -- Wechselgeld am Morgen
+  einnahmen_cent integer not null,                                           -- laut Kasse beim Abschluss
+  soll_cent      integer not null,                                           -- anfang + einnahmen
+  gezaehlt_cent  integer not null check (gezaehlt_cent >= 0),
+  entnommen_cent integer not null default 0 check (entnommen_cent >= 0),     -- z. B. in den Tresor
+  zaehlung       jsonb not null default '{}',                                -- Anzahl je Münze/Schein (Cent → Anzahl)
+  notiz          text not null default '' check (length(notiz) <= 300),
+  von            uuid references auth.users on delete set null,
+  erstellt       timestamptz not null default now(),
+  geaendert      timestamptz,
+  unique (firma, datum),
+  check (entnommen_cent <= gezaehlt_cent)
+);
 
 create table if not exists public.sf_einkauf_position (
   einkauf    uuid not null references public.sf_einkauf on delete cascade,
@@ -162,8 +190,9 @@ alter table public.sf_gruppe    enable row level security;
 alter table public.sf_einkauf   enable row level security;
 alter table public.sf_einkauf_position enable row level security;
 alter table public.sf_lagerbuchung enable row level security;
+alter table public.sf_tagesabschluss enable row level security;
 revoke all on public.sf_firma, public.sf_lehrkraft, public.sf_firma_gruppe, public.sf_produkt, public.sf_verkauf, public.sf_position,
-  public.sf_gruppe, public.sf_einkauf, public.sf_einkauf_position, public.sf_lagerbuchung
+  public.sf_gruppe, public.sf_einkauf, public.sf_einkauf_position, public.sf_lagerbuchung, public.sf_tagesabschluss
   from public, anon, authenticated;
 
 -- ------------------------------------------------------------
@@ -269,6 +298,7 @@ begin
   end if;
   return jsonb_build_object(
     'firma', (select jsonb_build_object('id', x.id, 'name', x.name) from public.sf_firma x where x.id = f),
+    'funktionen', (select to_jsonb(x.funktionen) from public.sf_firma x where x.id = f),
     'kasse', (select jsonb_build_object('id', auth.uid(), 'name', coalesce(nullif(trim(m.alias), ''), 'Team ' || m.position))
                 from kern.zugang z join kern.mitglied m on m.id = z.mitglied where z.id = auth.uid()),
     'produkte', (select coalesce(jsonb_agg(public.sf_produkt_json(p) order by p.seite, p.position, p.name), '[]')
@@ -417,7 +447,8 @@ begin
   return jsonb_build_object(
     'darf', true,
     'admin', kern.ist_admin(),
-    'firmen', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'rollen', to_jsonb(l.rollen))
+    'firmen', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'rollen', to_jsonb(l.rollen),
+                 'funktionen', to_jsonb(f.funktionen))
                  order by f.name), '[]')
                  from public.sf_firma f join public.sf_lehrkraft l on l.firma = f.id and l.nutzer = auth.uid()));
 end;
@@ -766,6 +797,8 @@ end;
 $$;
 
 -- Einkauf erfassen: { datum, laden, notiz, bild, positionen: [{ produkt, menge, preis_cent }] }
+-- Einkauf erfassen: { datum, laden, notiz, bild, betrag_cent, art, rechnungsnummer, positionen: [{ produkt, menge, preis_cent }] }
+-- Positionen sind freiwillig (einfacher Einkauf). Ohne betrag_cent gilt die Summe der Positionen.
 create or replace function public.sf_l_einkauf_speichern(p_firma uuid, p_daten jsonb) returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -774,16 +807,20 @@ declare
   nr integer := 0;
   pname text;
   summe integer := 0;
+  betrag integer := nullif(p_daten->>'betrag_cent', '')::integer;
 begin
   perform public.sf_pruefen(p_firma, array['finanzen', 'verkauf']);
-  if jsonb_typeof(p_daten->'positionen') <> 'array' or jsonb_array_length(p_daten->'positionen') not between 1 and 200 then
-    raise exception 'Der Einkauf braucht mindestens ein Produkt.';
+  if p_daten->'positionen' is not null and jsonb_typeof(p_daten->'positionen') <> 'array' then raise exception 'Ungültige Positionen.'; end if;
+  if jsonb_array_length(coalesce(p_daten->'positionen', '[]')) > 200 then raise exception 'Höchstens 200 Positionen.'; end if;
+  if coalesce(nullif(p_daten->>'datum', '')::date, current_date) > (now() at time zone 'Europe/Berlin')::date + 1 then
+    raise exception 'Das Datum liegt in der Zukunft.';
   end if;
-  insert into public.sf_einkauf (firma, datum, laden, notiz, bild, von)
+  insert into public.sf_einkauf (firma, datum, laden, notiz, bild, rechnungsnummer, art, von)
   values (p_firma, coalesce(nullif(p_daten->>'datum', '')::date, (now() at time zone 'Europe/Berlin')::date),
-          trim(coalesce(p_daten->>'laden', '')), trim(coalesce(p_daten->>'notiz', '')), nullif(p_daten->>'bild', ''), auth.uid())
+          trim(coalesce(p_daten->>'laden', '')), trim(coalesce(p_daten->>'notiz', '')), nullif(p_daten->>'bild', ''),
+          trim(coalesce(p_daten->>'rechnungsnummer', '')), nullif(p_daten->>'art', ''), auth.uid())
   returning id into eid;
-  for pos in select e from jsonb_array_elements(p_daten->'positionen') e loop
+  for pos in select e from jsonb_array_elements(coalesce(p_daten->'positionen', '[]')) e loop
     select name into pname from public.sf_produkt where id = (pos->>'produkt')::uuid and firma = p_firma;
     if pname is null then raise exception 'Produkt nicht gefunden.'; end if;
     nr := nr + 1;
@@ -791,11 +828,11 @@ begin
     values (eid, nr, (pos->>'produkt')::uuid, pname, (pos->>'menge')::integer, (pos->>'preis_cent')::integer);
     summe := summe + (pos->>'menge')::integer * (pos->>'preis_cent')::integer;
   end loop;
-  update public.sf_einkauf set summe_cent = summe where id = eid;
+  if coalesce(betrag, summe) <= 0 then raise exception 'Bitte den Betrag des Einkaufs angeben.'; end if;
+  update public.sf_einkauf set betrag_cent = coalesce(betrag, summe), summe_cent = coalesce(betrag, summe) where id = eid;
   return eid;
 end;
 $$;
-
 -- Einkäufe im Zeitraum (ohne Foto; hat_bild sagt, ob eins da ist)
 create or replace function public.sf_l_einkaeufe(p_firma uuid, p_von date, p_bis date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -803,7 +840,9 @@ begin
   perform public.sf_pruefen(p_firma);
   return (select coalesce(jsonb_agg(jsonb_build_object(
             'id', e.id, 'datum', e.datum, 'laden', e.laden, 'notiz', e.notiz, 'summe_cent', e.summe_cent,
+            'betrag_cent', coalesce(e.betrag_cent, e.summe_cent), 'art', e.art, 'rechnungsnummer', e.rechnungsnummer,
             'hat_bild', e.bild is not null, 'erstellt', e.erstellt,
+            'von_email', (select lower(u.email) from auth.users u where u.id = e.von),
             'positionen', (select coalesce(jsonb_agg(jsonb_build_object('produkt', ep.produkt, 'name', ep.name,
                              'menge', ep.menge, 'preis_cent', ep.preis_cent) order by ep.nr), '[]')
                              from public.sf_einkauf_position ep where ep.einkauf = e.id))
@@ -878,6 +917,71 @@ end;
 $$;
 
 -- ------------------------------------------------------------
+-- Tagesabschluss (Bargeld zählen)
+-- ------------------------------------------------------------
+
+-- Einnahmen des Tages laut Kasse, Wechselgeld (= was beim letzten Abschluss in der Kasse blieb),
+-- offene Verkaufstage der letzten 14 Tage ohne Abschluss
+create or replace function public.sf_l_tagesabschluss_vorschlag(p_firma uuid, p_datum date) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  heute date := (now() at time zone 'Europe/Berlin')::date;
+begin
+  perform public.sf_pruefen(p_firma);
+  return jsonb_build_object(
+    'datum', p_datum,
+    'einnahmen_cent', (select coalesce(sum(summe_cent), 0) from public.sf_verkauf
+                        where firma = p_firma and (zeit at time zone 'Europe/Berlin')::date = p_datum),
+    'anfang_cent', coalesce((select gezaehlt_cent - entnommen_cent from public.sf_tagesabschluss
+                              where firma = p_firma and datum < p_datum order by datum desc limit 1), 0),
+    'vorhanden', exists (select 1 from public.sf_tagesabschluss where firma = p_firma and datum = p_datum),
+    'offen', (select coalesce(jsonb_agg(t order by t desc), '[]') from (
+                select distinct (v.zeit at time zone 'Europe/Berlin')::date t from public.sf_verkauf v
+                 where v.firma = p_firma and (v.zeit at time zone 'Europe/Berlin')::date between heute - 14 and heute
+                   and not exists (select 1 from public.sf_tagesabschluss a where a.firma = p_firma
+                                    and a.datum = (v.zeit at time zone 'Europe/Berlin')::date)) x));
+end;
+$$;
+
+-- Speichern (ein Abschluss je Tag; erneutes Speichern ersetzt ihn und vermerkt „geaendert“)
+create or replace function public.sf_l_tagesabschluss_speichern(p_firma uuid, p_daten jsonb) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  d date := (p_daten->>'datum')::date;
+  ein integer;
+  anf integer := coalesce(nullif(p_daten->>'anfang_cent', '')::integer, 0);
+  aid uuid;
+begin
+  perform public.sf_pruefen(p_firma, array['finanzen', 'verkauf']);
+  if d is null or d > (now() at time zone 'Europe/Berlin')::date then raise exception 'Bitte einen gültigen Tag wählen.'; end if;
+  if nullif(p_daten->>'gezaehlt_cent', '') is null then raise exception 'Bitte das gezählte Geld angeben.'; end if;
+  select coalesce(sum(summe_cent), 0) into ein from public.sf_verkauf
+   where firma = p_firma and (zeit at time zone 'Europe/Berlin')::date = d;
+  insert into public.sf_tagesabschluss (firma, datum, anfang_cent, einnahmen_cent, soll_cent, gezaehlt_cent, entnommen_cent, zaehlung, notiz, von)
+  values (p_firma, d, anf, ein, anf + ein, (p_daten->>'gezaehlt_cent')::integer, coalesce(nullif(p_daten->>'entnommen_cent', '')::integer, 0),
+          coalesce(p_daten->'zaehlung', '{}'), trim(coalesce(p_daten->>'notiz', '')), auth.uid())
+  on conflict (firma, datum) do update set anfang_cent = excluded.anfang_cent, einnahmen_cent = excluded.einnahmen_cent,
+    soll_cent = excluded.soll_cent, gezaehlt_cent = excluded.gezaehlt_cent, entnommen_cent = excluded.entnommen_cent,
+    zaehlung = excluded.zaehlung, notiz = excluded.notiz, von = excluded.von, geaendert = now()
+  returning id into aid;
+  return aid;
+end;
+$$;
+
+create or replace function public.sf_l_tagesabschluesse(p_firma uuid, p_von date, p_bis date) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.sf_pruefen(p_firma);
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'datum', a.datum, 'anfang_cent', a.anfang_cent,
+            'einnahmen_cent', a.einnahmen_cent, 'soll_cent', a.soll_cent, 'gezaehlt_cent', a.gezaehlt_cent,
+            'entnommen_cent', a.entnommen_cent, 'zaehlung', a.zaehlung, 'notiz', a.notiz, 'erstellt', a.erstellt,
+            'geaendert', a.geaendert, 'von', (select lower(u.email) from auth.users u where u.id = a.von))
+            order by a.datum desc), '[]')
+            from public.sf_tagesabschluss a where a.firma = p_firma and a.datum between p_von and p_bis);
+end;
+$$;
+
+-- ------------------------------------------------------------
 -- Seiten-Admin: Firmen anlegen und Lehrkräfte zuordnen
 -- ------------------------------------------------------------
 
@@ -886,6 +990,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'erstellt', f.erstellt,
+            'funktionen', to_jsonb(f.funktionen),
             'lehrkraefte', (select coalesce(jsonb_agg(jsonb_build_object('email', lower(u.email), 'rollen', to_jsonb(l.rollen))
                               order by lower(u.email)), '[]')
                               from public.sf_lehrkraft l join auth.users u on u.id = l.nutzer where l.firma = f.id),
@@ -915,6 +1020,17 @@ begin
   if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
   if not exists (select 1 from public.sf_firma where id = p_firma) then raise exception 'Firma nicht gefunden.'; end if;
   perform public.sf_lehrkraft_setzen_intern(p_firma, p_email, p_rollen);
+end;
+$$;
+
+-- Freigeschaltete Funktionen setzen (Abhängigkeiten prüft die Oberfläche; hier nur gültige Namen)
+create or replace function public.sf_a_funktionen(p_firma uuid, p_funktionen text[]) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  if exists (select 1 from unnest(p_funktionen) x where x !~ '^[a-z_]{2,30}$') then raise exception 'Ungültiger Funktionsname.'; end if;
+  update public.sf_firma set funktionen = coalesce((select array_agg(distinct x) from unnest(p_funktionen) x), '{}') where id = p_firma;
+  if not found then raise exception 'Firma nicht gefunden.'; end if;
 end;
 $$;
 

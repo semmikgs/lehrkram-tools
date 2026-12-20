@@ -26,9 +26,14 @@ DEMO_CSS = """
 @media(max-width:700px){.demo-info{display:none}.demo-marke{font-size:15px}}
 """
 
+FUNKTIONEN = (h / 'verwaltung' / 'funktionen.js').read_text()
+
 def seite(html_datei, css_dateien, js_datei, titel, ersetzungen):
     quelle = html_datei.read_text()
     koerper = re.search(r'<body[^>]*>(.*?)<script src="/lib/lehrkram.js">', quelle, re.S).group(1)
+    # alle eigenen Skripte der Seite in ihrer Reihenfolge (ohne lehrkram.js und funktionen.js, die kommen vor die Demo)
+    eigene = [x for x in re.findall(r'<script src="([^"/][^"]*)"></script>', quelle) if not x.endswith('funktionen.js')]
+    js = '\n'.join((html_datei.parent / x).read_text() for x in eigene)
     body_tag = re.search(r'<body[^>]*>', quelle).group(0)
     koerper = re.sub(r'<p class="fuss">.*?</p>', '', koerper, flags=re.S)
     for alt, neu in ersetzungen:
@@ -49,10 +54,13 @@ def seite(html_datei, css_dateien, js_datei, titel, ersetzungen):
 {body_tag}
 {koerper}
 <script>
+{FUNKTIONEN}
+</script>
+<script>
 {mock}
 </script>
 <script>
-{js_datei.read_text()}
+{js}
 </script>
 </body>
 </html>

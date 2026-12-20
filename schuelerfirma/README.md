@@ -29,6 +29,21 @@ Die Firma hängt an keiner Lerngruppe und keinem Konto: Wird eine Gruppe gelösc
   Gespeichert wird, wer verkauft hat (Vorname/Alias aus der Lerngruppe). Keine Daten über Käufer:innen.
 - Gerät: zuletzt geladene Produkte, Warteschlange, Belege der letzten 14 Tage (für „Heute“ und Storno).
 
+## Freischaltungen (Seiten-Admin)
+Der Seiten-Admin legt je Firma fest, welche Funktionen die Lehrkräfte sehen (`verwaltung/funktionen.js`: Katalog mit
+Stufen 1 Einfach, 2 Ordentlich, 3 Ware, 4 Abschluss und Personal; Abhängigkeiten werden beim Ein-/Ausschalten mit Meldung
+mitgeschaltet). Gespeichert werden immer alle Daten – später Freigeschaltetes baut auf den vorhandenen Daten auf.
+
+## Hilfen und Assistenten
+- Jede Seite hat einen „?“-Knopf (`verwaltung/hilfe.js`): Was ist das? Warum? So geht’s, Beispiel.
+- Assistenten (`verwaltung/assistent.js`) für **Einkauf eintragen** (Datum → Laden → Betrag → je nach Freischaltung Art, Bon-Nr.,
+  Foto, Produkte → Zusammenfassung) und **Tagesabschluss** (Tag → Wechselgeld → Geld zählen nach Münzen/Scheinen → Soll/Ist mit
+  Ampel und Pflicht-Notiz bei Differenz → Entnahme).
+- Startseite mit großen Knöpfen, Kennzahlen des Monats und „Das ist noch zu tun“ (fehlende Tagesabschlüsse, Einkäufe ohne Foto/Art,
+  lange kein Einkauf, knappe Produkte).
+- Tabellen sortierbar per Klick auf die Spaltenüberschrift (`verwaltung/tabelle.js`); Verkaufszahlen mit **Spitzenreitern**
+  (Gewinn = (VK − EK Ø) × Stück, Plätze 1–3 und Balken).
+
 ## Verwaltung
 - **Produkte:** Foto, Preis, Seite, Mindestbestand, Umsatzsteuer; **Produktgruppen** mit Farbe (= Kachelfarbe ohne Foto),
   anlegen, umbenennen, sortieren, löschen (Produkte bleiben), Produkte zuordnen.
