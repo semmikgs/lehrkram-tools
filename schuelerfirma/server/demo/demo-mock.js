@@ -155,10 +155,11 @@
 
   // ---------- Ansicht (Rolle) für die Präsentation ----------
   const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf (nur Stufe 1)'],
-    personal: ['lk-5', 'Personal'], admin: ['lk-1', 'Seiten-Admin + Leitung'] };
+    personal: ['lk-5', 'Personal'], admin: ['admin', 'Seiten-Admin (alle Rechte)'] };
   const ansicht = lies('sf.demo.ansicht', 'leitung');
-  const ichLk = () => db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || db.lehrkraefte[0];
-  const rollenIch = () => (db.lehrkraefte.find((l) => l.id === ichLk().id) || { rollen: [] }).rollen;
+  const ADMIN = { id: 'admin', email: 'admin@beispiel.de', anzeigename: 'Seiten-Admin', rollen: ['leitung', 'finanzen', 'verkauf', 'personal'], funktionen: null };
+  const ichLk = () => ansicht === 'admin' ? ADMIN : db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || { id: '-', rollen: [], funktionen: null };
+  const rollenIch = () => ichLk().rollen;
   const NAMEN = { leitung: 'Leitung', finanzen: 'Finanzen', verkauf: 'Verkauf', personal: 'Personal' };
   function pruefen(rollen) {
     const r = rollenIch();
@@ -246,7 +247,14 @@
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen, alle_funktionen: ansicht === 'admin' }] : [] }),
+    sf_a_lehrkraft_entfernen: ({ p_firma, p_nutzer }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      if (p_firma !== db.firma.id) throw new Error('In der Demo nur für Willis Café.');
+      if (!db.lehrkraefte.some((l) => l.id === p_nutzer)) throw new Error('Diese Lehrkraft gehört nicht zur Firma.');
+      if (db.lehrkraefte.length <= 1) throw new Error('Die letzte Lehrkraft der Firma kann nicht entfernt werden.');
+      db.lehrkraefte = db.lehrkraefte.filter((l) => l.id !== p_nutzer); sichern();
+    },
     sf_a_lehrkraft_funktionen: ({ p_firma, p_nutzer, p_funktionen }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       const l = p_firma === db.firma.id ? db.lehrkraefte.find((x) => x.id === p_nutzer) : null;

@@ -213,11 +213,12 @@ language sql stable security definer set search_path = '' as $$
           and not exists (select 1 from kern.zugang z where z.id = n));
 $$;
 
--- Darf das aktuelle Konto die Firma f verwalten?
+-- Darf das aktuelle Konto die Firma f verwalten? (Seiten-Admin: jede Firma – Rechte fallen auf ihn zurück)
 create or replace function public.sf_meine_firma(f uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select auth.uid() is not null and public.sf_ist_kgs(auth.uid())
-     and exists (select 1 from public.sf_lehrkraft l where l.firma = f and l.nutzer = auth.uid());
+  select auth.uid() is not null
+     and ((public.sf_ist_kgs(auth.uid()) and exists (select 1 from public.sf_lehrkraft l where l.firma = f and l.nutzer = auth.uid()))
+          or (kern.ist_admin() and exists (select 1 from public.sf_firma x where x.id = f)));
 $$;
 
 -- Firma der angemeldeten Kasse (Code-Konto), sonst null
@@ -243,10 +244,13 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Rollen des aktuellen Kontos in Firma f (leer = nicht dabei)
+-- Seiten-Admin hat in jeder Firma alle Rechte (Leitung).
 create or replace function public.sf_rollen(f uuid) returns text[]
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select l.rollen from public.sf_lehrkraft l where l.firma = f and l.nutzer = auth.uid()
-                    and public.sf_ist_kgs(auth.uid())), '{}');
+  select case when kern.ist_admin() and exists (select 1 from public.sf_firma x where x.id = f)
+              then array['leitung', 'finanzen', 'verkauf', 'personal']
+              else coalesce((select l.rollen from public.sf_lehrkraft l where l.firma = f and l.nutzer = auth.uid()
+                    and public.sf_ist_kgs(auth.uid())), '{}') end;
 $$;
 
 -- Prüft Mitgliedschaft und (falls angegeben) eine der Rollen; leitung darf immer.
@@ -444,12 +448,20 @@ $$;
 create or replace function public.sf_l_start() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if auth.uid() is null or not public.sf_ist_kgs(auth.uid()) then
+  if auth.uid() is null or not (public.sf_ist_kgs(auth.uid()) or kern.ist_admin()) then
     return jsonb_build_object('darf', false);
+  end if;
+  if kern.ist_admin() then
+    -- Seiten-Admin: alle Firmen, alle Rollen und alle Funktionen
+    return jsonb_build_object('darf', true, 'admin', true,
+      'firmen', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name,
+                   'rollen', to_jsonb(array['leitung', 'finanzen', 'verkauf', 'personal']),
+                   'funktionen', to_jsonb(f.funktionen), 'alle_funktionen', true) order by f.name), '[]')
+                   from public.sf_firma f));
   end if;
   return jsonb_build_object(
     'darf', true,
-    'admin', kern.ist_admin(),
+    'admin', false,
     'firmen', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'rollen', to_jsonb(l.rollen),
                  'funktionen', to_jsonb(coalesce(l.funktionen, f.funktionen)), 'eigene_funktionen', l.funktionen is not null)
                  order by f.name), '[]')
@@ -1025,6 +1037,22 @@ begin
   if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
   if not exists (select 1 from public.sf_firma where id = p_firma) then raise exception 'Firma nicht gefunden.'; end if;
   perform public.sf_lehrkraft_setzen_intern(p_firma, p_email, p_rollen);
+end;
+$$;
+
+-- Lehrkraft aus der Firma entfernen; eine Lehrkraft bleibt immer (fehlende Rollen übernimmt der Seiten-Admin)
+create or replace function public.sf_a_lehrkraft_entfernen(p_firma uuid, p_nutzer uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  perform 1 from public.sf_firma where id = p_firma for update;
+  if not exists (select 1 from public.sf_lehrkraft where firma = p_firma and nutzer = p_nutzer) then
+    raise exception 'Diese Lehrkraft gehört nicht zur Firma.';
+  end if;
+  if (select count(*) from public.sf_lehrkraft where firma = p_firma) <= 1 then
+    raise exception 'Die letzte Lehrkraft der Firma kann nicht entfernt werden.';
+  end if;
+  delete from public.sf_lehrkraft where firma = p_firma and nutzer = p_nutzer;
 end;
 $$;
 

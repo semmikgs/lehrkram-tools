@@ -213,3 +213,10 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
 .symbolknopf { border: 2px solid transparent; border-radius: 10px; background: var(--lk-flaeche); cursor: pointer; min-height: 44px; font-size: 24px; padding: 2px; }
 .symbolknopf small { display: block; font-size: 10px; color: var(--lk-text-leise); }
 .symbolknopf[aria-pressed=true] { border-color: var(--lk-haupt); background: color-mix(in srgb, var(--lk-haupt) 10%, var(--lk-flaeche)); }
+
+/* Nutzer verwalten: Knöpfe nebeneinander, Entfernen rot */
+td.knoepfe { min-width: 110px; }
+td.knoepfe .knopf { margin: 2px 0; }
+td.knoepfe .knopf + .knopf { margin-left: 4px; }
+.knopf.gefahr { color: #b3261e; border-color: #e7b4ae; }
+.knopf.gefahr:disabled { color: #999; border-color: #ddd; }

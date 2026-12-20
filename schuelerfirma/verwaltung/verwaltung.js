@@ -18,7 +18,7 @@
   const darf = (...r) => !!firma && (firma.rollen.includes('leitung') || r.some((x) => firma.rollen.includes(x)));
   const rolle = (e, r) => { e.dataset.rolle = r; return e; };
   // Freischaltungen (Seiten-Admin): hat('lager') usw.; Elemente mit data-funktion="a b" sind sichtbar, wenn eine davon an ist
-  const hat = (f) => !!firma && (firma.funktionen || []).includes(f);
+  const hat = (f) => !!firma && (firma.alle_funktionen || (firma.funktionen || []).includes(f));
   function sichtbarkeit(wurzel) {
     (wurzel || document).querySelectorAll('[data-funktion]').forEach((e) => e.classList.toggle('aus-fn', !e.dataset.funktion.split(' ').some(hat)));
   }
@@ -145,7 +145,7 @@
     liste.forEach((f) => {
       const d = el('div', 'afirma');
       d.append(el('b', '', f.name), el('span', 'leise', ' · ' + f.belege + ' Belege · ' + f.gruppen + ' Team-Gruppe(n)'));
-      if (f.ohne_leitung) d.append(el('p', 'fehler', 'Diese Firma hat keine Leitung mehr (z. B. Konto gelöscht) – bitte unten eine Lehrkraft mit Rolle Leitung zuordnen.'));
+      if (f.ohne_leitung) d.append(el('p', 'leise', 'Keine Lehrkraft mit Rolle Leitung – die Leitung liegt beim Seiten-Admin.'));
       const ul = el('ul');
       f.lehrkraefte.forEach((l) => ul.append(el('li', '', l.email + ' – ' + (l.rollen.map((r) => (ROLLEN.find((x) => x[0] === r) || [r, r])[1]).join(', ') || 'keine Rolle'))));
       d.append(ul);
@@ -228,7 +228,14 @@
       if (l.funktionen) { c.append(el('span', 'marke', 'eigene: ' + l.funktionen.length + ' an')); c.dataset.wert = l.funktionen.length; }
       else { c.append(el('span', 'leise', 'Vorgabe der Firma (' + (f.funktionen || []).length + ')')); c.dataset.wert = -1; }
       const b = el('button', 'knopf klein', 'Funktionen'); b.type = 'button'; b.onclick = () => funktionenOeffnen(f, l);
-      r.insertCell().append(b);
+      const x = el('button', 'knopf klein gefahr', 'Entfernen'); x.type = 'button';
+      if (f.lehrkraefte.length <= 1) { x.disabled = true; x.title = 'Die letzte Lehrkraft der Firma bleibt.'; }
+      x.onclick = async () => {
+        if (!await fragen((l.anzeigename || l.email) + ' aus „' + f.name + '“ entfernen? Rollen, die dann niemand mehr hat, übernimmst du als Admin.')) return;
+        try { await rpc('sf_a_lehrkraft_entfernen', { p_firma: f.id, p_nutzer: l.nutzer }); melden('Entfernt.'); adminLaden(); laden(firma && firma.id); }
+        catch (e) { melden(e.message, true); }
+      };
+      const zelle = r.insertCell(); zelle.className = 'knoepfe'; zelle.append(b, x);
     }));
     if (!tb.rows.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Lehrkräfte.'; }
     else SfTabelle.sortierbar(t, { spalte: 1, richtung: 'auf' });
