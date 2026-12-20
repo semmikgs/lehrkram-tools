@@ -432,6 +432,8 @@
   setInterval(abgleichen, 20000);
   // zurück in die Kasse (z. B. aus der Verwaltung): Produkte neu holen
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { versionPruefen = true; abgleichen(); } });
+  // Safari stellt Seiten beim Zurückgehen aus dem Zwischenspeicher wieder her: dann ebenfalls prüfen
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { versionPruefen = true; abgleichen(); } });
 
   Lehrkram.layout.anwenden(TOOL);
   kopfZeichnen();

@@ -188,7 +188,8 @@
       gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position) }));
   }
   function kasseStand() {
-    if (!db.kasse) { db.kasse = { version: 1, daten: kassendatenLive(), gesendet: new Date().toISOString(), von: 'B. Wilke' }; sichern(); }
+    // Versionsnummer je Demo-Datensatz eindeutig (Zeit), damit Kassen nach „Demo zurücksetzen“ neu laden
+    if (!db.kasse) { db.kasse = { version: Math.floor(Date.now() / 1000), daten: kassendatenLive(), gesendet: new Date().toISOString(), von: 'B. Wilke' }; sichern(); }
     return db.kasse;
   }
   const sortP = (a, b) => a.seite - b.seite || a.position - b.position || a.name.localeCompare(b.name);
@@ -436,6 +437,8 @@
   const anfrage = (fn, args) => new Promise((ja, nein) => setTimeout(() => {
     if (!netz) return nein(new TypeError('Failed to fetch'));
     if (!API[fn]) return nein(new Error('Demo kennt ' + fn + ' nicht.'));
+    // Kasse und Verwaltung sind getrennte Seiten (evtl. in zwei Tabs): immer den neuesten Stand lesen
+    db = lies(DB, null) || db;
     try { ja(JSON.parse(JSON.stringify(API[fn](args || {}) ?? null))); } catch (e) { nein(e); }
   }, 120));
 
