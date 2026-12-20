@@ -207,3 +207,9 @@ label.fn.geplant { opacity: .5; }
 body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~="finanzen"], body.r-verkauf .startknopf[data-rolle~="verkauf"] { display: flex !important; }
 .as-inhalt .betragzeile { display: flex; align-items: center; gap: 8px; }
 .as-inhalt .betragzeile .einheit { margin: 0; }
+
+.symbolwahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; max-height: 170px; overflow-y: auto;
+  padding: 4px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.symbolknopf { border: 2px solid transparent; border-radius: 10px; background: var(--lk-flaeche); cursor: pointer; min-height: 44px; font-size: 24px; padding: 2px; }
+.symbolknopf small { display: block; font-size: 10px; color: var(--lk-text-leise); }
+.symbolknopf[aria-pressed=true] { border-color: var(--lk-haupt); background: color-mix(in srgb, var(--lk-haupt) 10%, var(--lk-flaeche)); }

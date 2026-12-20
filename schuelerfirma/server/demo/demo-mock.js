@@ -28,11 +28,11 @@
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  const DB = 'sf.demo.db.v4';
+  const DB = 'sf.demo.db.v5';
   const LEHRKRAEFTE = [
     { id: 'lk-1', email: 'b.wilke@beispiel.de', anzeigename: 'B. Wilke', rollen: ['leitung'] },
     { id: 'lk-2', email: 's.hansen@beispiel.de', anzeigename: 'S. Hansen', rollen: ['finanzen'] },
-    { id: 'lk-3', email: 't.krueger@beispiel.de', anzeigename: 'T. Krüger', rollen: ['verkauf'] },
+    { id: 'lk-3', email: 't.krueger@beispiel.de', anzeigename: 'T. Krüger', rollen: ['verkauf'], eigeneStufe: 1 },
     { id: 'lk-4', email: 'm.yilmaz@beispiel.de', anzeigename: 'M. Yilmaz', rollen: ['verkauf', 'personal'] },
     { id: 'lk-5', email: 'j.becker@beispiel.de', anzeigename: 'J. Becker', rollen: ['personal'] }];
   const TEAM = ['Mia', 'Ben', 'Lea', 'Noah', 'Emma', 'Finn', 'Sofia', 'Paul', 'Hanna', 'Elias', 'Kasse 1'];
@@ -54,15 +54,16 @@
     // Name, VK, Emoji, Verlauf, Gruppe, Seite, Mindest, EK, Beliebtheit
     const P = [
       ['Kaffee', 100, '☕', ['#f3e2d3', '#b7835c'], 0, 1, 20, 25, 8], ['Cappuccino', 150, '☕', ['#fff3e6', '#e3b98f'], 0, 1, 20, 35, 6],
-      ['Kakao', 120, '🍫', ['#f1d2bd', '#a86f4a'], 0, 1, 20, 30, 9], ['Tee', 80, null, null, 0, 1, 15, 10, 3],
+      ['Kakao', 120, '🍫', ['#f1d2bd', '#a86f4a'], 0, 1, 20, 30, 9], ['Tee', 80, null, '🍵', 0, 1, 15, 10, 3],
       ['Apfelschorle', 100, '🧃', ['#d8f3c4', '#8fd16a'], 1, 1, 24, 40, 7], ['Wasser', 60, '💧', ['#d3ecff', '#7fbef0'], 1, 1, 24, 20, 6],
       ['Orangensaft', 120, '🍊', ['#ffe7c2', '#f6a840'], 1, 1, 12, 50, 4],
       ['Brezel', 100, '🥨', ['#ffe0a8', '#f2b65a'], 2, 1, 20, 40, 10], ['Käsebrötchen', 180, '🥪', ['#fff1c7', '#e8c56a'], 2, 1, 15, 85, 7],
-      ['Croissant', 120, '🥐', ['#ffeccc', '#eab56a'], 2, 1, 12, 50, 5], ['Laugenstange', 100, null, null, 2, 1, 12, 40, 4],
-      ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 3, 2, 15, 18, 4], ['Obstbecher', 150, null, null, 3, 2, 8, 70, 3],
-      ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 4, 2, 10, 65, 6], ['Waffel', 100, null, null, 4, 2, 10, 35, 5],
+      ['Croissant', 120, '🥐', ['#ffeccc', '#eab56a'], 2, 1, 12, 50, 5], ['Laugenstange', 100, null, '🥖', 2, 1, 12, 40, 4],
+      ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 3, 2, 15, 18, 4], ['Obstbecher', 150, null, '🍇', 3, 2, 8, 70, 3],
+      ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 4, 2, 10, 65, 6], ['Waffel', 100, null, '🧇', 4, 2, 10, 35, 5],
       ['Schokocookie', 80, '🍪', ['#f1dcc4', '#c08a55'], 4, 2, 15, 30, 6]];
-    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null,
+    // Fotos (hier gezeichnet) für die meisten Produkte; einige nur mit eingebautem Symbol
+    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null, symbol: p[2] ? null : p[3],
       gruppe: G[p[4]].id, seite: p[5], position: i + 1, aktiv: true, mindestbestand: p[6], farbe: null, ek: p[7], beliebt: p[8] }));
     const gruppeTeam = { id: 'lg-team', name: 'Willis Café – Team', mitglieder: TEAM.map((n, i) => ({ id: 'm-' + i, alias: n, position: i + 1, zugang: 'z-' + i, code: CODES[i], aktiv: true })) };
     const gruppeKlasse = { id: 'lg-9b', name: 'Klasse 9b (WPK Wirtschaft)', mitglieder: ['Ali', 'Jana', 'Tom', 'Lina'].map((n, i) => ({ id: 'm9-' + i, alias: n, position: i + 1 })) };
@@ -145,14 +146,15 @@
     produkte.forEach((p) => { delete p.ek; delete p.beliebt; });
     return { firma: { id: 'demo-willi', name: 'Willis Café' }, lehrkraefte: LEHRKRAEFTE, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen,
       lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], abschluesse,
-      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
+      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [],
+      _lk: LEHRKRAEFTE.forEach((l) => { l.funktionen = l.eigeneStufe && window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(l.eigeneStufe) : null; delete l.eigeneStufe; }), andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
   }
   let db = lies(DB, null);
   if (!db) { db = startdaten(); schreib(DB, db); }
   const sichern = () => { schreib(DB, db); anzeigen(); };
 
   // ---------- Ansicht (Rolle) für die Präsentation ----------
-  const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf'],
+  const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf (nur Stufe 1)'],
     personal: ['lk-5', 'Personal'], admin: ['lk-1', 'Seiten-Admin + Leitung'] };
   const ansicht = lies('sf.demo.ansicht', 'leitung');
   const ichLk = () => db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || db.lehrkraefte[0];
@@ -244,7 +246,13 @@
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: db.funktionen }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen }] : [] }),
+    sf_a_lehrkraft_funktionen: ({ p_firma, p_nutzer, p_funktionen }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      const l = p_firma === db.firma.id ? db.lehrkraefte.find((x) => x.id === p_nutzer) : null;
+      if (!l) throw new Error('In der Demo nur für Willis Café.');
+      l.funktionen = p_funktionen ? p_funktionen.slice() : null; sichern();
+    },
     sf_a_funktionen: ({ p_firma, p_funktionen }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       if (p_firma === db.firma.id) db.funktionen = p_funktionen; else { const f = db.andereFirmen.find((x) => x.id === p_firma); if (f) f.funktionen = p_funktionen; }
@@ -275,7 +283,7 @@
     sf_l_produkt_speichern: ({ p_daten: d }) => {
       pruefen(['verkauf']);
       if (d.gruppe && !gruppe(d.gruppe)) throw new Error('Produktgruppe nicht gefunden.');
-      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, gruppe: d.gruppe || null,
+      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, symbol: d.symbol || null, gruppe: d.gruppe || null,
         mindestbestand: d.mindestbestand === '' || d.mindestbestand == null ? null : +d.mindestbestand, farbe: d.farbe || null };
       if (!d.id) {
         const p = Object.assign({ id: uuid(), seite: d.seite || 1, aktiv: true, position: Math.max(0, ...db.produkte.map((x) => x.position)) + 1 }, werte);
@@ -375,7 +383,7 @@
     // ----- Seiten-Admin -----
     sf_a_firmen: () => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
+      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, funktionen: l.funktionen || null })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {

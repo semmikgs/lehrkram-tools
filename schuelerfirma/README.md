@@ -16,6 +16,9 @@ Die Firma hängt an keiner Lerngruppe und keinem Konto: Wird eine Gruppe gelösc
 ## Kasse
 - Große Bildkacheln, bis zu 3 Seiten, Bon rechts mit −, „Neu“ setzt alles zurück.
 - Bezahlen mit Geldknöpfen und Rückgeldanzeige, Storno des letzten Verkaufs, Tagesübersicht des Geräts.
+- Jedes Produkt hat immer ein Bild: Foto oder eingebautes Symbol (`symbole.js`, Vorschlag passend zum Namen).
+- Bezahlen: Geld antippen → Rückgeld wird angezeigt → Knopf „x € Rückgeld gegeben“ bestätigen → „Verkauft!“
+  (ohne Rückgeld direkt „Verkauft!“). „Letzter Verkauf“ zeigt den letzten Beleg des Geräts; von dort aus stornieren.
 - Anmelden mit eigenem Code, „Abmelden“ unten rechts (Schichtende). Belege tragen, wer verkauft hat.
 - **Offline zuerst:** Jeder Verkauf landet sofort im Gerät (localStorage, je Gerät) und wird alle 20 s bzw. bei Netz hochgeladen.
   Wechselt die Person am Gerät, lädt die nächste Anmeldung die wartenden Belege mit hoch – mit dem Namen der ursprünglichen Verkäuferin.
@@ -33,6 +36,7 @@ Die Firma hängt an keiner Lerngruppe und keinem Konto: Wird eine Gruppe gelösc
 Der Seiten-Admin legt je Firma fest, welche Funktionen die Lehrkräfte sehen (`verwaltung/funktionen.js`: Katalog mit
 Stufen 1 Einfach, 2 Ordentlich, 3 Ware, 4 Abschluss und Personal; Abhängigkeiten werden beim Ein-/Ausschalten mit Meldung
 mitgeschaltet). Gespeichert werden immer alle Daten – später Freigeschaltetes baut auf den vorhandenen Daten auf.
+Unter „Nutzer verwalten“ bekommt jede Lehrkraft bei Bedarf eigene Freischaltungen (sonst gilt die Vorgabe der Firma).
 
 ## Hilfen und Assistenten
 - Jede Seite hat einen „?“-Knopf (`verwaltung/hilfe.js`): Was ist das? Warum? So geht’s, Beispiel.

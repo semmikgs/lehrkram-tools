@@ -57,7 +57,7 @@
   <span class="platz"></span>
   <span id="werText" class="wer"></span>
   <button id="abmeldenKnopf" class="knopf klein" type="button">Abmelden</button>
-  <button id="stornoKnopf" class="knopf klein" type="button">Letzten Verkauf stornieren</button>
+  <button id="stornoKnopf" class="knopf klein" type="button">Letzter Verkauf</button>
   <button id="heuteKnopf" class="knopf klein" type="button">Heute</button>
 </footer>
 
@@ -71,17 +71,18 @@
   <div class="dialog-knoepfe">
     <button class="knopf grau" type="button" id="dAbbrechen">Zurück</button>
     <button class="knopf grau" type="button" id="dKorrektur">Gegeben löschen</button>
-    <button class="knopf haupt gross" type="button" id="dBuchen">Verkauf buchen</button>
+    <button class="knopf haupt gross" type="button" id="dBuchen">Verkauft!</button>
   </div>
 </dialog>
 
-<!-- Storno -->
+<!-- Letzter Verkauf (ansehen, ggf. stornieren) -->
 <dialog id="stornoDialog" class="dialog">
-  <h2>Letzten Verkauf stornieren?</h2>
+  <h2>Letzter Verkauf</h2>
   <div id="stornoInhalt"></div>
   <div class="dialog-knoepfe">
-    <button class="knopf grau" type="button" id="sAbbrechen">Nein</button>
-    <button class="knopf warn gross" type="button" id="sOk">Ja, stornieren</button>
+    <button class="knopf warn" type="button" id="sOk">Stornieren</button>
+    <span class="platz"></span>
+    <button class="knopf haupt gross" type="button" id="sAbbrechen">Schließen</button>
   </div>
 </dialog>
 
@@ -107,6 +108,7 @@
 <p class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
 
 <script src="/lib/lehrkram.js"></script>
+<script src="symbole.js"></script>
 <script src="kasse.js"></script>
 </body>
 </html>

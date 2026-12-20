@@ -9,5 +9,5 @@
   ],
   "codes": true,
   "sichtbarkeit": "nur-kgs",
-  "hinweis": "Neu: Freischaltungen je Firma (sf_firma.funktionen, sf_a_funktionen), einfacher Einkauf nur mit Betrag plus Art, Bon-Nr. (neue Spalten in sf_einkauf) und Tagesabschluss mit Bargeldzählung (Tabelle sf_tagesabschluss, sf_l_tagesabschluss_*); dazu der Umbau zur Firma mit Rollen, braucht Plattform-SQL 011."
+  "hinweis": "Neu: Freischaltungen je Firma und je Lehrkraft (sf_firma.funktionen, sf_lehrkraft.funktionen, sf_a_funktionen, sf_a_lehrkraft_funktionen), Produkt-Symbol (sf_produkt.symbol), einfacher Einkauf mit Betrag/Art/Bon-Nr. und Tagesabschluss (sf_tagesabschluss); dazu der Umbau zur Firma mit Rollen, braucht Plattform-SQL 011."
 }

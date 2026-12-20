@@ -49,6 +49,7 @@
   let bon = [];            // [{ produkt, menge }]
   let seite = 1;
   let gegeben = 0;
+  let rueckBestaetigt = false;   // Rückgeld muss erst als „gegeben“ bestätigt werden
 
   // ---------- Meldungen ----------
   let mTimer;
@@ -99,9 +100,11 @@
   function kachel(p, opt) {
     const b = document.createElement(opt && opt.tag || 'button');
     if (b.tagName === 'BUTTON') b.type = 'button';
-    b.className = 'kachel ' + (p.bild ? 'mit-bild' : 'ohne-bild');
+    // immer ein Bild: Foto oder Symbol (SfSymbole) auf der Farbe der Produktgruppe
+    b.className = 'kachel mit-bild' + (p.bild ? '' : ' mit-symbol');
     if (p.farbe) b.style.setProperty('--kachel', p.farbe);
     if (p.bild) { const i = document.createElement('img'); i.alt = ''; i.src = p.bild; i.draggable = false; b.append(i); }
+    else { const sy = document.createElement('span'); sy.className = 'symbol'; sy.setAttribute('aria-hidden', 'true'); sy.textContent = SfSymbole.symbol(p); b.append(sy); }
     const t = document.createElement('span'); t.className = 'text';
     const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name || 'Neues Produkt';
     const pr = document.createElement('span'); pr.className = 'preis'; pr.textContent = euro(p.preis_cent || 0);
@@ -161,16 +164,16 @@
   const SCHEINE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
   function bezahlenOeffnen() {
     if (!bon.length) return;
-    gegeben = 0;
+    gegeben = 0; rueckBestaetigt = false;
     const g = $('geldKnoepfe'); g.textContent = '';
     const passend = document.createElement('button');
     passend.type = 'button'; passend.className = 'knopf haupt'; passend.textContent = 'Passend';
-    passend.onclick = () => { gegeben = summe(); bezahlenZeichnen(); };
+    passend.onclick = () => { gegeben = summe(); rueckBestaetigt = false; bezahlenZeichnen(); };
     g.append(passend);
     SCHEINE.filter((c) => c >= 50 || summe() < 500).slice(0, 7).forEach((c) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'knopf';
       b.textContent = c < 100 ? c + ' ct' : (c / 100) + ' €';
-      b.onclick = () => { gegeben += c; bezahlenZeichnen(); };
+      b.onclick = () => { gegeben += c; rueckBestaetigt = false; bezahlenZeichnen(); };
       g.append(b);
     });
     bezahlenZeichnen();
@@ -184,7 +187,17 @@
     if (!gegeben) { $('dRueckText').textContent = 'Rückgeld'; $('dRueck').textContent = '–'; r.classList.remove('fehlt'); }
     else if (gegeben < s) { $('dRueckText').textContent = 'Es fehlen'; $('dRueck').textContent = euro(s - gegeben); r.classList.add('fehlt'); }
     else { $('dRueckText').textContent = 'Rückgeld'; $('dRueck').textContent = euro(gegeben - s); r.classList.remove('fehlt'); }
-    $('dBuchen').disabled = !!gegeben && gegeben < s;
+    // Knopf: erst „Rückgeld gegeben“ bestätigen (falls Rückgeld), dann „Verkauft!“
+    const k = $('dBuchen'); const rueck = gegeben > s ? gegeben - s : 0;
+    k.disabled = !!gegeben && gegeben < s;
+    k.classList.toggle('rueck', rueck > 0 && !rueckBestaetigt);
+    k.textContent = gegeben && gegeben < s ? 'Es fehlt noch Geld' : rueck > 0 && !rueckBestaetigt ? euro(rueck) + ' Rückgeld gegeben' : 'Verkauft!';
+    $('dRueck').parentElement.classList.toggle('erledigt', rueck > 0 && rueckBestaetigt);
+  }
+  function bezahlKnopf() {
+    const s = summe(); const rueck = gegeben > s ? gegeben - s : 0;
+    if (rueck > 0 && !rueckBestaetigt) { rueckBestaetigt = true; bezahlenZeichnen(); return; }
+    buchen();
   }
 
   function belegSichern(beleg) {
@@ -198,6 +211,7 @@
   function buchen() {
     const s = summe();
     if (!bon.length || (gegeben && gegeben < s)) return;
+    if (gegeben > s && !rueckBestaetigt) return;
     const beleg = {
       id: neueId(), art: 'verkauf', zeit: new Date().toISOString(), summe_cent: s, gegeben_cent: gegeben || null,
       verkaeufer: ich(), verkaeufer_name: meinName(),
@@ -206,31 +220,37 @@
     if (!belegSichern(beleg)) { melden('Speicher voll – bitte Lehrkraft holen!'); return; }
     $('bezahlDialog').close();
     zuruecksetzen();
-    melden('✓ Verkauf gebucht ' + euro(s));
+    melden('✓ Verkauft! ' + euro(s));
     abgleichen();
   }
 
   // ---------- Storno (letzter Verkauf dieses Geräts) ----------
-  function letzterVerkauf() {
+  // Letzten Verkauf dieses Geräts nochmal ansehen (bei Problemen), von dort aus stornieren
+  function letzterBeleg() {
     const belege = lies(K.belege(), []);
-    const storniert = new Set(belege.filter((b) => b.art === 'storno').map((b) => b.bezug));
-    for (let i = belege.length - 1; i >= 0; i--) {
-      const b = belege[i];
-      if (b.art === 'verkauf' && !storniert.has(b.id)) return b;
-    }
+    for (let i = belege.length - 1; i >= 0; i--) if (belege[i].art === 'verkauf') return belege[i];
     return null;
   }
   function stornoOeffnen() {
-    const b = letzterVerkauf();
+    const b = letzterBeleg();
     const inh = $('stornoInhalt'); inh.textContent = '';
-    if (!b) { melden('Kein Verkauf zum Stornieren'); return; }
+    if (!b) { melden('Noch kein Verkauf an diesem Gerät'); return; }
+    const belege = lies(K.belege(), []);
+    const storniert = belege.some((x) => x.art === 'storno' && x.bezug === b.id);
+    const wartet = lies(K.warte(), []).some((x) => x.id === b.id);
     const p = document.createElement('p');
-    p.textContent = new Date(b.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr · ' + euro(b.summe_cent)
-      + (b.verkaeufer_name ? ' · verkauft von ' + b.verkaeufer_name : '');
-    const ul = document.createElement('ul');
-    b.positionen.forEach((x) => { const li = document.createElement('li'); li.textContent = x.menge + '× ' + x.name; ul.append(li); });
-    inh.append(p, ul);
-    $('sOk').onclick = () => {
+    p.textContent = new Date(b.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'
+      + (b.verkaeufer_name ? ' · verkauft von ' + b.verkaeufer_name : '') + (wartet ? ' · noch nicht hochgeladen' : ' · hochgeladen');
+    const t = document.createElement('table'); t.className = 'tabelle';
+    const zeile = (a1, a2, a3, fett) => { const tr = t.insertRow(); [a1, a2, a3].forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (i) td.className = 'z'; if (fett) td.style.fontWeight = '800'; }); };
+    b.positionen.forEach((x) => zeile(x.menge + '× ' + x.name, euro(x.preis_cent), euro(x.menge * x.preis_cent)));
+    zeile('Summe', '', euro(b.summe_cent), true);
+    if (b.gegeben_cent) { zeile('Gegeben', '', euro(b.gegeben_cent)); zeile('Rückgeld', '', euro(Math.max(0, b.gegeben_cent - b.summe_cent)), true); }
+    inh.append(p, t);
+    if (storniert) { const s2 = document.createElement('p'); s2.className = 'fehler'; s2.textContent = 'Dieser Verkauf wurde storniert.'; inh.append(s2); }
+    const ok = $('sOk'); ok.hidden = storniert; ok.textContent = 'Stornieren'; delete ok.dataset.sicher;
+    ok.onclick = () => {
+      if (!ok.dataset.sicher) { ok.dataset.sicher = '1'; ok.textContent = 'Wirklich stornieren? Geld zurückgeben!'; return; }
       const st = { id: neueId(), art: 'storno', bezug: b.id, zeit: new Date().toISOString(), summe_cent: -b.summe_cent, gegeben_cent: null,
                    verkaeufer: ich(), verkaeufer_name: meinName(),
                    positionen: b.positionen.map((x) => Object.assign({}, x, { menge: -x.menge })) };
@@ -389,8 +409,8 @@
   $('zuruecksetzen').onclick = zuruecksetzen;
   $('bezahlen').onclick = bezahlenOeffnen;
   $('dAbbrechen').onclick = () => $('bezahlDialog').close();
-  $('dKorrektur').onclick = () => { gegeben = 0; bezahlenZeichnen(); };
-  $('dBuchen').onclick = buchen;
+  $('dKorrektur').onclick = () => { gegeben = 0; rueckBestaetigt = false; bezahlenZeichnen(); };
+  $('dBuchen').onclick = bezahlKnopf;
   $('sAbbrechen').onclick = () => $('stornoDialog').close();
   $('stornoKnopf').onclick = stornoOeffnen;
   $('heuteKnopf').onclick = heuteOeffnen;

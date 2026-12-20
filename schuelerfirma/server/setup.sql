@@ -41,6 +41,8 @@ alter table public.sf_firma add column if not exists funktionen text[] not null
 alter table public.sf_firma drop constraint if exists sf_firma_funktionen_check;
 alter table public.sf_firma add constraint sf_firma_funktionen_check check (cardinality(funktionen) <= 60);
 alter table public.sf_lehrkraft add column if not exists rollen text[] not null default '{}';
+-- eigene Freischaltungen einer Lehrkraft (null = wie die Firma), setzt nur der Seiten-Admin
+alter table public.sf_lehrkraft add column if not exists funktionen text[];
 alter table public.sf_lehrkraft drop constraint if exists sf_lehrkraft_rollen_check;
 alter table public.sf_lehrkraft add constraint sf_lehrkraft_rollen_check
   check (rollen <@ array['leitung', 'finanzen', 'verkauf', 'personal']::text[]);
@@ -92,6 +94,7 @@ create table if not exists public.sf_gruppe (
 create index if not exists sf_gruppe_firma_idx on public.sf_gruppe (firma, position);
 
 alter table public.sf_produkt add column if not exists gruppe uuid references public.sf_gruppe on delete set null;
+alter table public.sf_produkt add column if not exists symbol text check (symbol is null or length(symbol) <= 16);
 alter table public.sf_produkt add column if not exists mindestbestand integer check (mindestbestand is null or mindestbestand between 0 and 100000);
 
 create table if not exists public.sf_einkauf (
@@ -277,7 +280,7 @@ $$;
 create or replace function public.sf_produkt_json(p public.sf_produkt) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', p.id, 'name', p.name, 'preis_cent', p.preis_cent, 'ust', p.ust,
-    'bild', p.bild, 'gruppe', p.gruppe,
+    'bild', p.bild, 'symbol', p.symbol, 'gruppe', p.gruppe,
     'farbe', coalesce((select g.farbe from public.sf_gruppe g where g.id = p.gruppe), p.farbe),
     'seite', p.seite, 'position', p.position, 'aktiv', p.aktiv, 'mindestbestand', p.mindestbestand,
     'bestand', public.sf_bestand(p.id), 'geaendert', p.geaendert);
@@ -448,7 +451,7 @@ begin
     'darf', true,
     'admin', kern.ist_admin(),
     'firmen', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'rollen', to_jsonb(l.rollen),
-                 'funktionen', to_jsonb(f.funktionen))
+                 'funktionen', to_jsonb(coalesce(l.funktionen, f.funktionen)), 'eigene_funktionen', l.funktionen is not null)
                  order by f.name), '[]')
                  from public.sf_firma f join public.sf_lehrkraft l on l.firma = f.id and l.nutzer = auth.uid()));
 end;
@@ -533,9 +536,9 @@ begin
        and not exists (select 1 from public.sf_gruppe where id = (p_daten->>'gruppe')::uuid and firma = p_firma) then
       raise exception 'Produktgruppe nicht gefunden.';
     end if;
-    insert into public.sf_produkt (firma, name, preis_cent, ust, bild, farbe, gruppe, mindestbestand, seite, position, aktiv)
+    insert into public.sf_produkt (firma, name, preis_cent, ust, bild, symbol, farbe, gruppe, mindestbestand, seite, position, aktiv)
     values (p_firma, trim(p_daten->>'name'), (p_daten->>'preis_cent')::integer,
-            coalesce((p_daten->>'ust')::smallint, 0), nullif(p_daten->>'bild', ''), nullif(p_daten->>'farbe', ''),
+            coalesce((p_daten->>'ust')::smallint, 0), nullif(p_daten->>'bild', ''), nullif(p_daten->>'symbol', ''), nullif(p_daten->>'farbe', ''),
             nullif(p_daten->>'gruppe', '')::uuid, nullif(p_daten->>'mindestbestand', '')::integer,
             coalesce((p_daten->>'seite')::smallint, 1),
             coalesce((p_daten->>'position')::integer,
@@ -550,7 +553,7 @@ begin
     update public.sf_produkt set
       gruppe = nullif(p_daten->>'gruppe', '')::uuid, mindestbestand = nullif(p_daten->>'mindestbestand', '')::integer,
       name = trim(p_daten->>'name'), preis_cent = (p_daten->>'preis_cent')::integer,
-      ust = coalesce((p_daten->>'ust')::smallint, 0), bild = nullif(p_daten->>'bild', ''),
+      ust = coalesce((p_daten->>'ust')::smallint, 0), bild = nullif(p_daten->>'bild', ''), symbol = nullif(p_daten->>'symbol', ''),
       farbe = nullif(p_daten->>'farbe', ''), seite = coalesce((p_daten->>'seite')::smallint, seite),
       position = coalesce((p_daten->>'position')::integer, position),
       aktiv = coalesce((p_daten->>'aktiv')::boolean, aktiv), geaendert = now()
@@ -991,7 +994,9 @@ begin
   if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'erstellt', f.erstellt,
             'funktionen', to_jsonb(f.funktionen),
-            'lehrkraefte', (select coalesce(jsonb_agg(jsonb_build_object('email', lower(u.email), 'rollen', to_jsonb(l.rollen))
+            'lehrkraefte', (select coalesce(jsonb_agg(jsonb_build_object('nutzer', l.nutzer, 'email', lower(u.email), 'rollen', to_jsonb(l.rollen),
+                              'anzeigename', (select lk.anzeigename from kern.lehrkraft lk where lk.id = l.nutzer),
+                              'funktionen', to_jsonb(l.funktionen))
                               order by lower(u.email)), '[]')
                               from public.sf_lehrkraft l join auth.users u on u.id = l.nutzer where l.firma = f.id),
             'gruppen', (select count(*) from public.sf_firma_gruppe where firma = f.id),
@@ -1031,6 +1036,19 @@ begin
   if exists (select 1 from unnest(p_funktionen) x where x !~ '^[a-z_]{2,30}$') then raise exception 'Ungültiger Funktionsname.'; end if;
   update public.sf_firma set funktionen = coalesce((select array_agg(distinct x) from unnest(p_funktionen) x), '{}') where id = p_firma;
   if not found then raise exception 'Firma nicht gefunden.'; end if;
+end;
+$$;
+
+-- Freischaltungen einer einzelnen Lehrkraft (null = Firmenvorgabe)
+create or replace function public.sf_a_lehrkraft_funktionen(p_firma uuid, p_nutzer uuid, p_funktionen text[]) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  if exists (select 1 from unnest(coalesce(p_funktionen, '{}')) x where x !~ '^[a-z_]{2,30}$') then raise exception 'Ungültiger Funktionsname.'; end if;
+  update public.sf_lehrkraft set funktionen = case when p_funktionen is null then null
+         else coalesce((select array_agg(distinct x) from unnest(p_funktionen) x), '{}') end
+   where firma = p_firma and nutzer = p_nutzer;
+  if not found then raise exception 'Diese Lehrkraft gehört nicht zur Firma.'; end if;
 end;
 $$;
 

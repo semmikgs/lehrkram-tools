@@ -19,6 +19,10 @@
   <!-- Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen -->
   <section id="admin" class="karte breit admin" hidden>
     <h2 class="mit-hilfe" data-hilfe="funktionen">Schülerfirmen (Seiten-Admin)</h2>
+    <h3>Nutzer verwalten</h3>
+    <p class="leise">Alle Lehrkräfte aller Schülerfirmen. Mit „Funktionen“ schaltest du einzelnen Lehrkräften Stufen und Unterpunkte an oder ab – sonst gilt die Vorgabe der Firma.</p>
+    <div id="adminNutzer" class="scroll"></div>
+    <h3>Firmen</h3>
     <div id="adminListe"></div>
     <form id="adminNeu" class="reihe">
       <label class="flex">Neue Firma <input id="adminName" maxlength="60" required placeholder="z. B. Willis Café"></label>
@@ -219,6 +223,8 @@
         <label>Produktgruppe <select id="pGruppe"></select></label>
         <label>Foto <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
         <button class="knopf klein" type="button" id="pBildWeg">Foto entfernen</button>
+        <p class="feldtitel">Bild, wenn kein Foto da ist <span class="leise" id="pSymbolInfo"></span></p>
+        <div id="pSymbole" class="symbolwahl"></div>
         <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
         <label data-funktion="einkaufsliste">Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
         <label data-funktion="ust">Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
@@ -289,6 +295,7 @@
     <button type="button" class="knopf klein" data-stufe="3">bis Stufe 3</button>
     <button type="button" class="knopf klein" data-stufe="4">alles</button>
   </div>
+  <label class="wahl" id="fnVorgabeZeile" hidden><input type="checkbox" id="fnVorgabe"> Vorgabe der Firma verwenden (Änderungen an der Firma gelten dann automatisch)</label>
   <p id="fnMeldung" class="hinweis" hidden role="status"></p>
   <div id="fnListe" class="fnliste"></div>
   <p id="fnFehler" class="fehler"></p>
@@ -310,6 +317,7 @@
 <p class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></p>
 
 <script src="/lib/lehrkram.js"></script>
+<script src="../symbole.js"></script>
 <script src="funktionen.js"></script>
 <script src="hilfe.js"></script>
 <script src="tabelle.js"></script>

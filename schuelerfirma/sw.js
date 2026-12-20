@@ -1,8 +1,8 @@
 /* Service Worker der Kasse: Seite und Dateien auch ohne Netz öffnen.
  * Netz zuerst (damit Änderungen sofort ankommen), sonst die gespeicherte Kopie.
  * Schnittstellen (/rest, /auth, /functions) werden nie zwischengespeichert. */
-const VERSION = 'sf-kasse-2';
-const DATEIEN = ['./', 'index.html', 'kasse.css', 'kasse.js', 'manifest.webmanifest', 'bilder/kasse-icon.png', '/lib/lehrkram.js'];
+const VERSION = 'sf-kasse-3';
+const DATEIEN = ['./', 'index.html', 'kasse.css', 'kasse.js', 'symbole.js', 'manifest.webmanifest', 'bilder/kasse-icon.png', '/lib/lehrkram.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));

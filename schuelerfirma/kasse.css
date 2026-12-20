@@ -113,7 +113,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen unter „Heute“ */
 
 /* ---------- Dialoge ---------- */
-.dialog { border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
+.dialog { max-height: 94vh; overflow-y: auto; border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
   color: var(--lk-text); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 .dialog::backdrop { background: rgba(0,0,0,.45); }
 .dialog h2 { margin: 0 0 12px; }
@@ -147,3 +147,12 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
 .leiste .wer { font-size: 14px; color: var(--lk-text-leise); white-space: nowrap; }
 .hinweis { background: color-mix(in srgb, var(--lk-akzent) 22%, var(--lk-flaeche)); border-radius: 10px; padding: 10px 12px; }
 @media (max-width: 700px) { .leiste .wer { display: none; } }
+
+#dBuchen.rueck { background: var(--lk-akzent); color: #1f2933; }
+.zeile.rueck.erledigt b::after { content: ' ✓'; }
+
+/* Symbol statt Foto: großes Bild auf Gruppenfarbe, Schrift unten wie beim Foto */
+.kachel.mit-symbol { background: linear-gradient(160deg, color-mix(in srgb, var(--kachel, var(--lk-akzent)) 55%, #fff), var(--kachel, var(--lk-akzent))); }
+.kachel .symbol { position: absolute; left: 0; right: 0; top: 6%; height: 66%; display: grid; place-items: center;
+  font-size: clamp(44px, 48%, 96px); font-size: min(9vw, 86px); line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+.pliste .kachel .symbol, .pvorschau .kachel .symbol { font-size: 58px; }

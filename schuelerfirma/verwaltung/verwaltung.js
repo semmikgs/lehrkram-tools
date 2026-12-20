@@ -37,6 +37,7 @@
   let lager = null;        // Ergebnis von sf_l_lager
   let bearbeitet = null;   // Produkt im Dialog
   let bildNeu;             // undefined = unverändert, '' = entfernen, sonst Daten-URL
+  let symbolNeu = '';      // '' = automatisch passend zum Namen
 
   Lehrkram.layout.anwenden(TOOL);
   Lehrkram.kopf($('kopf'), { tool: TOOL, titel: 'Schülerfirma', untertitel: 'Verwaltung', welt: 'schule' });
@@ -71,11 +72,12 @@
       img.src = url;
     });
   }
-  // Kachel wie an der Kasse: Foto mit Schrift im unteren Viertel, sonst Gruppenfarbe mit Schrift in der Mitte
+  // Kachel wie an der Kasse: immer ein Bild (Foto oder Symbol), Schrift im unteren Viertel
   function kachel(p) {
-    const k = el('div', 'kachel ' + (p.bild ? 'mit-bild' : 'ohne-bild'));
+    const k = el('div', 'kachel mit-bild' + (p.bild ? '' : ' mit-symbol'));
     k.style.setProperty('--kachel', p.farbe || STANDARDFARBE);
     if (p.bild) { const i = el('img'); i.alt = ''; i.src = p.bild; k.append(i); }
+    else { const sy = el('span', 'symbol', SfSymbole.symbol(p)); sy.setAttribute('aria-hidden', 'true'); k.append(sy); }
     const t = el('span', 'text');
     t.append(el('span', 'name', p.name || 'Neues Produkt'), el('span', 'preis', euro(p.preis_cent || 0)));
     k.append(t);
@@ -139,6 +141,7 @@
     try { liste = await rpc('sf_a_firmen'); } catch (e) { box.textContent = e.message; return; }
     box.textContent = '';
     if (!liste.length) box.append(el('p', 'leise', 'Noch keine Schülerfirma.'));
+    nutzerZeichnen(liste);
     liste.forEach((f) => {
       const d = el('div', 'afirma');
       d.append(el('b', '', f.name), el('span', 'leise', ' · ' + f.belege + ' Belege · ' + f.gruppen + ' Team-Gruppe(n)'));
@@ -166,14 +169,19 @@
     });
   }
   // ---------- Seiten-Admin: Funktionen freischalten ----------
-  let fnFirma = null; let fnListe = [];
-  function funktionenOeffnen(f) {
-    fnFirma = f; fnListe = (f.funktionen || []).slice();
-    $('fnTitel').textContent = 'Funktionen für „' + f.name + '“';
+  let fnFirma = null; let fnListe = []; let fnNutzer = null; let fnVorgabe = false;
+  // f = Firma; l = Lehrkraft (optional: dann eigene Freischaltungen dieser Lehrkraft)
+  function funktionenOeffnen(f, l) {
+    fnFirma = f; fnNutzer = l || null;
+    fnVorgabe = !!l && !l.funktionen;
+    fnListe = ((l && l.funktionen) || f.funktionen || []).slice();
+    $('fnTitel').textContent = l ? 'Funktionen für ' + (l.anzeigename || l.email) + ' (' + f.name + ')' : 'Funktionen für „' + f.name + '“ (Vorgabe für alle)';
+    $('fnVorgabeZeile').hidden = !l; $('fnVorgabe').checked = fnVorgabe;
     $('fnMeldung').hidden = true; $('fnFehler').textContent = '';
     funktionenZeichnen();
     $('funktionenDialog').showModal();
   }
+  $('fnVorgabe').onchange = () => { fnVorgabe = $('fnVorgabe').checked; if (fnVorgabe) fnListe = (fnFirma.funktionen || []).slice(); funktionenZeichnen(); };
   function fnMelden(t) { $('fnMeldung').textContent = t; $('fnMeldung').hidden = !t; }
   function funktionenZeichnen() {
     const box = $('fnListe'); box.textContent = '';
@@ -182,7 +190,7 @@
       const teil = el('fieldset', 'fnstufe'); teil.append(el('legend', '', K.STUFEN[s]));
       K.liste.filter((f) => String(f.stufe) === s).forEach((f) => {
         const lab = el('label', 'fn' + (f.geplant ? ' geplant' : ''));
-        const c = el('input'); c.type = 'checkbox'; c.checked = fnListe.includes(f.id); c.disabled = !!f.geplant;
+        const c = el('input'); c.type = 'checkbox'; c.checked = fnListe.includes(f.id); c.disabled = !!f.geplant || fnVorgabe;
         c.onchange = () => {
           const r = c.checked ? K.einschalten(fnListe, f.id) : K.ausschalten(fnListe, f.id);
           fnListe = r.liste; fnMelden(r.meldung); funktionenZeichnen();
@@ -195,15 +203,37 @@
     });
   }
   document.querySelectorAll('#funktionenDialog [data-stufe]').forEach((b) => {
-    b.onclick = () => { fnListe = SF_FUNKTIONEN.stufe(+b.dataset.stufe); fnMelden('Vorgabe ' + b.textContent + ' gewählt – einzelne Häkchen kannst du danach noch ändern.'); funktionenZeichnen(); };
+    b.onclick = () => { fnVorgabe = false; $('fnVorgabe').checked = false; fnListe = SF_FUNKTIONEN.stufe(+b.dataset.stufe); fnMelden('Vorgabe ' + b.textContent + ' gewählt – einzelne Häkchen kannst du danach noch ändern.'); funktionenZeichnen(); };
   });
   $('fnAbbrechen').onclick = () => $('funktionenDialog').close();
   $('fnSpeichern').onclick = async () => {
     try {
-      await rpc('sf_a_funktionen', { p_firma: fnFirma.id, p_funktionen: fnListe });
+      if (fnNutzer) await rpc('sf_a_lehrkraft_funktionen', { p_firma: fnFirma.id, p_nutzer: fnNutzer.nutzer, p_funktionen: fnVorgabe ? null : fnListe });
+      else await rpc('sf_a_funktionen', { p_firma: fnFirma.id, p_funktionen: fnListe });
       $('funktionenDialog').close(); laden(firma && firma.id);
     } catch (e) { $('fnFehler').textContent = e.message; }
   };
+  function nutzerZeichnen(firmen) {
+    const box = $('adminNutzer'); box.textContent = '';
+    const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
+    ['Lehrkraft', 'Firma', 'Rollen', 'Freischaltungen', ''].forEach((x) => k.append(el('th', '', x)));
+    k.lastChild.dataset.nichtSortieren = '';
+    const tb = t.createTBody();
+    firmen.forEach((f) => (f.lehrkraefte || []).forEach((l) => {
+      const r = tb.insertRow();
+      r.insertCell().textContent = (l.anzeigename ? l.anzeigename + ' · ' : '') + l.email;
+      r.insertCell().textContent = f.name;
+      r.insertCell().textContent = l.rollen.map((x) => (ROLLEN.find((y) => y[0] === x) || [x, x])[1]).join(', ') || '–';
+      const c = r.insertCell();
+      if (l.funktionen) { c.append(el('span', 'marke', 'eigene: ' + l.funktionen.length + ' an')); c.dataset.wert = l.funktionen.length; }
+      else { c.append(el('span', 'leise', 'Vorgabe der Firma (' + (f.funktionen || []).length + ')')); c.dataset.wert = -1; }
+      const b = el('button', 'knopf klein', 'Funktionen'); b.type = 'button'; b.onclick = () => funktionenOeffnen(f, l);
+      r.insertCell().append(b);
+    }));
+    if (!tb.rows.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Lehrkräfte.'; }
+    else SfTabelle.sortierbar(t, { spalte: 1, richtung: 'auf' });
+    box.append(t);
+  }
   $('adminNeu').onsubmit = async (e) => {
     e.preventDefault(); $('adminFehler').textContent = '';
     try {
@@ -357,11 +387,15 @@
   function vorschau() {
     const g = gruppeVon($('pGruppe').value);
     const p = { name: $('pName').value, preis_cent: centAus($('pPreis').value) || 0, farbe: g ? g.farbe : STANDARDFARBE,
-                bild: bildNeu === undefined ? (bearbeitet && bearbeitet.bild) : bildNeu };
+                bild: bildNeu === undefined ? (bearbeitet && bearbeitet.bild) : bildNeu, symbol: symbolNeu };
+    $('pSymbolInfo').textContent = p.bild ? '(gilt, wenn das Foto entfernt wird)' : '';
+    $('pSymbole').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.symbol === symbolNeu)));
+    const auto = $('pSymbole').querySelector('[data-symbol=""] .sy'); if (auto) auto.textContent = SfSymbole.vorschlag(p.name);
     const box = $('pVorschauBox'); box.textContent = ''; box.append(kachel(p));
   }
   function bearbeiten(p) {
-    bearbeitet = p || null; bildNeu = undefined;
+    bearbeitet = p || null; bildNeu = undefined; symbolNeu = (p && p.symbol) || '';
+    symboleZeichnen();
     $('pTitel').textContent = p ? 'Produkt bearbeiten' : 'Neues Produkt';
     $('pName').value = p ? p.name : '';
     $('pPreis').value = p ? centText(p.preis_cent) : '';
@@ -377,6 +411,16 @@
     $('pFehler').textContent = '';
     vorschau();
     $('produktDialog').showModal();
+  }
+  function symboleZeichnen() {
+    const box = $('pSymbole'); box.textContent = '';
+    const knopf = (sym, titel, inhalt) => {
+      const b = el('button', 'symbolknopf'); b.type = 'button'; b.dataset.symbol = sym; b.title = titel; b.setAttribute('aria-label', titel);
+      b.append(inhalt); b.onclick = () => { symbolNeu = sym; vorschau(); }; return b;
+    };
+    const auto = el('span'); auto.append(el('span', 'sy', '🛍️'), el('small', '', 'passend'));
+    box.append(knopf('', 'Automatisch passend zum Namen', auto));
+    SfSymbole.GRUPPEN.forEach(([n, liste]) => liste.forEach((sym) => box.append(knopf(sym, n + ' ' + sym, el('span', 'sy', sym)))));
   }
   $('produktNeu').onclick = () => bearbeiten(null);
   $('pAbbrechen').onclick = () => $('produktDialog').close();
@@ -395,7 +439,8 @@
       id: bearbeitet ? bearbeitet.id : null, name: $('pName').value.trim(), preis_cent: preis,
       ust: +$('pUst').value, farbe: '', gruppe: $('pGruppe').value, seite: +$('pSeite').value,
       mindestbestand: $('pMindest').value === '' ? '' : +$('pMindest').value,
-      bild: bildNeu === undefined ? ((bearbeitet && bearbeitet.bild) || '') : bildNeu
+      bild: bildNeu === undefined ? ((bearbeitet && bearbeitet.bild) || '') : bildNeu,
+      symbol: symbolNeu
     };
     if (bearbeitet && d.seite !== bearbeitet.seite) d.position = 999;
     try {
