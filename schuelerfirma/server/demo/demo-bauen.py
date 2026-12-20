@@ -10,7 +10,7 @@ import re, sys, pathlib
 h = pathlib.Path(__file__).resolve().parent.parent.parent
 ziel = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else h / 'server' / 'demo' / 'ausgabe')
 ziel.mkdir(parents=True, exist_ok=True)
-mock = (h / 'server' / 'demo' / 'demo-mock.js').read_text()
+mock = (h / 'server' / 'demo' / 'demo-bilder.js').read_text() + '\n' + (h / 'server' / 'demo' / 'demo-mock.js').read_text()
 
 DEMO_CSS = """
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}

@@ -20,6 +20,8 @@
 
   // ---------- Beispieldaten „Willis Café“ ----------
   function bild(zeichen, grund) {
+    // fertige Bilder bevorzugen: Safari auf dem iPad zeichnet große Emoji nicht in ein Canvas
+    if (window.SF_DEMO_BILDER && window.SF_DEMO_BILDER[zeichen + grund[0]]) return window.SF_DEMO_BILDER[zeichen + grund[0]];
     const c = document.createElement('canvas'); c.width = c.height = 300;
     const g = c.getContext('2d');
     const v = g.createLinearGradient(0, 0, 0, 300); v.addColorStop(0, grund[0]); v.addColorStop(1, grund[1]);
@@ -28,7 +30,7 @@
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  const DB = 'sf.demo.db.v5';
+  const DB = 'sf.demo.db.v6';
   const LEHRKRAEFTE = [
     { id: 'lk-1', email: 'b.wilke@beispiel.de', anzeigename: 'B. Wilke', rollen: ['leitung'] },
     { id: 'lk-2', email: 's.hansen@beispiel.de', anzeigename: 'S. Hansen', rollen: ['finanzen'] },
