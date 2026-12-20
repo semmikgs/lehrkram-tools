@@ -1,5 +1,5 @@
 -- ============================================================
---  MTV-Teamseite (/handball/mtv/) – öffentliche Seite mit den nuLiga-Daten der MTV-Mannschaften
+--  MTV-Teamseite (/handball/teams/) – öffentliche Seite mit den nuLiga-Daten der MTV-Mannschaften
 --  Baut auf trainerwerk auf: Staffeln und Daten stehen in public.tw_nuliga_staffel (Abruf: trainerwerk/server/nuliga/abruf.py).
 --  Voraussetzung: trainerwerk/server/setup.sql ist eingespielt (Spalten pausiert/dauerhaft).
 --

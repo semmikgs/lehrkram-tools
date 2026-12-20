@@ -1,6 +1,6 @@
 {
   "name": "MTV-Teams",
-  "adresse": "/handball/mtv/",
+  "adresse": "/handball/teams/",
   "welten": ["handball"],
   "sql": ["server/setup.sql"],
   "hinweis": "Neu: MTV-Teamseite – Tabelle mtvteam_eintrag und Funktionen mtvteam_* (öffentlich nur mtvteam_liste/mtvteam_team mit öffentlichen nuLiga-Daten, Pflege nur Seiten-Admin). Erst nach dem SQL von trainerwerk einspielen (braucht Spalte dauerhaft)."
