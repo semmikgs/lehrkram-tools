@@ -140,7 +140,7 @@ begin
   if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object(
       'id', e.id, 'name', e.name, 'liga', e.liga, 'team', e.team, 'reihenfolge', e.reihenfolge,
-      'link', s.link, 'stand', s.stand, 'abgerufen', s.abgerufen, 'fehler', s.fehler, 'pausiert', s.pausiert,
+      'staffel', e.staffel, 'link', s.link, 'stand', s.stand, 'abgerufen', s.abgerufen, 'fehler', s.fehler, 'pausiert', s.pausiert,
       'kurz', public.mtvteam_kurz(e, s)) order by e.reihenfolge, e.name)
     from public.mtvteam_eintrag e join public.tw_nuliga_staffel s on s.id = e.staffel), '[]'::jsonb);
 end $$;
