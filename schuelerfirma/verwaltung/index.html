@@ -309,6 +309,26 @@
   </div>
 </dialog>
 
+<!-- Seiten-Admin: Firma löschen -->
+<dialog id="loeschDialog" class="dialog">
+  <h2 id="lzTitel">Firma löschen</h2>
+  <p>Gelöscht werden <b>alle Daten</b> der Firma: Produkte, Verkäufe, Einkäufe mit Belegfotos, Tagesabschlüsse, Lager und Zuordnungen der Lehrkräfte.
+     Lerngruppen und Codes der Lehrkräfte bleiben bestehen. <b>Das lässt sich nicht rückgängig machen.</b></p>
+  <p class="leise">Verkäufe und Einkäufe sind Buchhaltungsdaten – bitte vorher sichern:</p>
+  <div class="knopfreihe">
+    <button class="knopf" type="button" id="lzCsv">Buchungsliste (CSV)</button>
+    <button class="knopf" type="button" id="lzJson">Komplette Sicherung (JSON)</button>
+  </div>
+  <p id="lzGesichert" class="leise" role="status"></p>
+  <label>Zur Bestätigung den Namen der Firma eintippen: <b id="lzName"></b>
+    <input id="lzEingabe" autocomplete="off" spellcheck="false"></label>
+  <p id="lzFehler" class="fehler" role="alert"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="lzAbbrechen">Abbrechen</button>
+    <button class="knopf warn" type="button" id="lzLoeschen" disabled>Endgültig löschen</button>
+  </div>
+</dialog>
+
 <!-- Rückfrage (statt confirm) -->
 <dialog id="frageDialog" class="dialog">
   <p id="frageText"></p>

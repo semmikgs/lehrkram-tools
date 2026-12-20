@@ -1139,6 +1139,46 @@ begin
 end;
 $$;
 
+-- Alle Daten einer Firma als Sicherung (vor dem Löschen; Belegfotos inklusive)
+create or replace function public.sf_a_firma_export(p_firma uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  if not exists (select 1 from public.sf_firma where id = p_firma) then raise exception 'Firma nicht gefunden.'; end if;
+  return jsonb_build_object(
+    'export', now(),
+    'firma', (select to_jsonb(f) - 'kasse_daten' from public.sf_firma f where f.id = p_firma),
+    'lehrkraefte', (select coalesce(jsonb_agg(jsonb_build_object('email', lower(u.email), 'rollen', to_jsonb(l.rollen))), '[]')
+                      from public.sf_lehrkraft l left join auth.users u on u.id = l.nutzer where l.firma = p_firma),
+    'gruppen', (select coalesce(jsonb_agg(to_jsonb(g) order by g.position), '[]') from public.sf_gruppe g where g.firma = p_firma),
+    'produkte', (select coalesce(jsonb_agg(to_jsonb(p) order by p.seite, p.position), '[]') from public.sf_produkt p where p.firma = p_firma),
+    'verkaeufe', (select coalesce(jsonb_agg(to_jsonb(v) || jsonb_build_object('positionen',
+                     (select coalesce(jsonb_agg(to_jsonb(x) - 'verkauf' order by x.nr), '[]') from public.sf_position x where x.verkauf = v.id))
+                     order by v.zeit), '[]') from public.sf_verkauf v where v.firma = p_firma),
+    'einkaeufe', (select coalesce(jsonb_agg(to_jsonb(e) || jsonb_build_object('positionen',
+                     (select coalesce(jsonb_agg(to_jsonb(x) - 'einkauf' order by x.nr), '[]') from public.sf_einkauf_position x where x.einkauf = e.id))
+                     order by e.datum), '[]') from public.sf_einkauf e where e.firma = p_firma),
+    'lagerbuchungen', (select coalesce(jsonb_agg(to_jsonb(b) order by b.zeit), '[]') from public.sf_lagerbuchung b where b.firma = p_firma),
+    'tagesabschluesse', (select coalesce(jsonb_agg(to_jsonb(t) order by t.datum), '[]') from public.sf_tagesabschluss t where t.firma = p_firma));
+end;
+$$;
+
+-- Firma komplett löschen (nur Seiten-Admin, Name zur Bestätigung). Lerngruppen und Codes bleiben.
+create or replace function public.sf_a_firma_loeschen(p_firma uuid, p_name text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  n text;
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Seiten-Admins.' using errcode = '42501'; end if;
+  select name into n from public.sf_firma where id = p_firma for update;
+  if n is null then raise exception 'Firma nicht gefunden.'; end if;
+  if trim(coalesce(p_name, '')) <> n then raise exception 'Der Name stimmt nicht – zur Sicherheit genau „%“ eintippen.', n; end if;
+  -- Stornos zuerst (verweisen auf den stornierten Beleg), dann alles Übrige über die Firma
+  delete from public.sf_verkauf where firma = p_firma and bezug is not null;
+  delete from public.sf_firma where id = p_firma;
+end;
+$$;
+
 create or replace function public.sf_a_firma_umbenennen(p_firma uuid, p_name text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin

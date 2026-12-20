@@ -9,6 +9,6 @@
   ],
   "codes": true,
   "sichtbarkeit": "nur-kgs",
-  "hinweis": "Umzug nach /intern/schuelerfirma/williscafe/ (Startseite, Kasse unter kasse/, Verwaltung unter verwaltung/; braucht Plattform-SQL 012 und die /intern/-Sperre); dazu „An Kassen senden“ (sf_firma.kasse_version/kasse_daten), Admin-Rechte, Freischaltungen, Produkt-Symbol, Einkauf, Tagesabschluss; braucht Plattform-SQL 011.",
+  "hinweis": "Neu: Seiten-Admin kann eine Firma komplett löschen (sf_a_firma_loeschen, nur mit eingetipptem Namen; Lerngruppen und Codes bleiben) und vorher alle Daten sichern (sf_a_firma_export).",
   "intern": true
 }

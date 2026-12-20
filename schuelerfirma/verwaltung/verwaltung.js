@@ -164,10 +164,64 @@
         } catch (err) { f2.textContent = err.message; }
       };
       const fk = el('button', 'knopf', 'Funktionen freischalten (' + (f.funktionen || []).length + ' an)'); fk.type = 'button'; fk.onclick = () => funktionenOeffnen(f);
-      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2, fk);
+      const lz = el('button', 'knopf klein gefahr', 'Firma löschen …'); lz.type = 'button'; lz.onclick = () => loeschenOeffnen(f);
+      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2, fk, lz);
       box.append(d);
     });
   }
+  // ---------- Seiten-Admin: Firma löschen (vorher sichern) ----------
+  let lzFirma = null; let lzDaten = null;
+  function loeschenOeffnen(f) {
+    lzFirma = f; lzDaten = null;
+    $('lzTitel').textContent = '„' + f.name + '“ löschen';
+    $('lzName').textContent = f.name; $('lzEingabe').value = ''; $('lzFehler').textContent = ''; $('lzGesichert').textContent = '';
+    $('lzLoeschen').disabled = true;
+    $('loeschDialog').showModal();
+  }
+  async function lzExport() {
+    if (!lzDaten) lzDaten = await rpc('sf_a_firma_export', { p_firma: lzFirma.id });
+    return lzDaten;
+  }
+  const lzDatei = (endung) => 'schuelerfirma-' + lzFirma.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.' + endung;
+  $('lzEingabe').oninput = () => { $('lzLoeschen').disabled = $('lzEingabe').value.trim() !== lzFirma.name; };
+  $('lzAbbrechen').onclick = () => $('loeschDialog').close();
+  $('lzJson').onclick = async () => {
+    try {
+      const d = await lzExport();
+      const blob = new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = lzDatei('json');
+      document.body.append(a); a.click(); a.remove();
+      $('lzGesichert').textContent = '✓ Komplette Sicherung heruntergeladen.';
+    } catch (e) { $('lzFehler').textContent = e.message; }
+  };
+  // Buchungsliste: jede Geldbewegung eine Zeile (Verkauf/Storno je Position, Einkauf, Tagesabschluss)
+  $('lzCsv').onclick = async () => {
+    try {
+      const d = await lzExport(); const z = [];
+      const c = (x) => x == null ? '' : (x / 100).toFixed(2).replace('.', ',');
+      d.verkaeufe.forEach((v) => (v.positionen.length ? v.positionen : [{}]).forEach((p) =>
+        z.push([String(v.zeit).slice(0, 10), String(v.zeit).slice(11, 19), v.art === 'storno' ? 'Storno' : 'Verkauf', p.name || '', p.menge || '',
+                c(p.preis_cent), c(p.preis_cent != null ? p.preis_cent * p.menge : v.summe_cent)  /* Storno: Menge ist negativ */,
+                v.verkaeufer_name || v.kasse_name || '', v.id])));
+      d.einkaeufe.forEach((e) => z.push([e.datum, '', 'Einkauf' + (e.art ? ' (' + e.art + ')' : ''), [e.laden, e.rechnungsnummer, e.notiz].filter(Boolean).join(' · '), '',
+                                          '', c(-(e.betrag_cent != null ? e.betrag_cent : e.summe_cent)), '', e.id]));
+      d.tagesabschluesse.forEach((t) => z.push([t.datum, '', 'Tagesabschluss', 'Soll ' + c(t.soll_cent) + ' · gezählt ' + c(t.gezaehlt_cent) +
+                                          ' · Differenz ' + c(t.gezaehlt_cent - t.soll_cent) + ' · entnommen ' + c(t.entnommen_cent) + (t.notiz ? ' · ' + t.notiz : ''), '', '', '', '', t.id]));
+      z.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+      csvLaden(lzDatei('csv'), ['Datum', 'Uhrzeit', 'Art', 'Beschreibung', 'Menge', 'Einzelpreis €', 'Betrag €', 'Person', 'Beleg-ID'], z);
+      $('lzGesichert').textContent = '✓ Buchungsliste heruntergeladen.';
+    } catch (e) { $('lzFehler').textContent = e.message; }
+  };
+  $('lzLoeschen').onclick = async () => {
+    $('lzLoeschen').disabled = true; $('lzFehler').textContent = '';
+    try {
+      await rpc('sf_a_firma_loeschen', { p_firma: lzFirma.id, p_name: $('lzEingabe').value.trim() });
+      $('loeschDialog').close(); melden('„' + lzFirma.name + '“ wurde gelöscht.');
+      const war = firma && firma.id === lzFirma.id;
+      adminLaden(); if (war) laden(); else laden(firma && firma.id);
+    } catch (e) { $('lzFehler').textContent = e.message; $('lzLoeschen').disabled = false; }
+  };
+
   // ---------- Seiten-Admin: Funktionen freischalten ----------
   let fnFirma = null; let fnListe = []; let fnNutzer = null; let fnVorgabe = false;
   // f = Firma; l = Lehrkraft (optional: dann eigene Freischaltungen dieser Lehrkraft)

@@ -417,6 +417,20 @@
       return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, funktionen: l.funktionen || null })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
+    sf_a_firma_export: ({ p_firma }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      if (p_firma !== db.firma.id) return { firma: db.andereFirmen.find((f) => f.id === p_firma) || null, verkaeufe: [], einkaeufe: [], tagesabschluesse: [], produkte: [], lagerbuchungen: [] };
+      return JSON.parse(JSON.stringify({ export: new Date().toISOString(), firma: db.firma, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })),
+        gruppen: db.gruppen, produkte: db.produkte, verkaeufe: db.belege, einkaeufe: db.einkaeufe, lagerbuchungen: db.lagerbuchungen, tagesabschluesse: db.abschluesse }));
+    },
+    sf_a_firma_loeschen: ({ p_firma, p_name }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      const f = p_firma === db.firma.id ? db.firma : db.andereFirmen.find((x) => x.id === p_firma);
+      if (!f) throw new Error('Firma nicht gefunden.');
+      if ((p_name || '').trim() !== f.name) throw new Error('Der Name stimmt nicht – zur Sicherheit genau „' + f.name + '“ eintippen.');
+      if (f === db.firma) throw new Error('Willis Café ist die Demo-Firma und bleibt stehen – in der Demo lassen sich nur neu angelegte Firmen löschen.');
+      db.andereFirmen = db.andereFirmen.filter((x) => x !== f); sichern();
+    },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       db.andereFirmen.push({ id: uuid(), name: p_name.trim(), lehrkraefte: [{ email: p_leitung.trim().toLowerCase(), rollen: ['leitung'] }], gruppen: 0, belege: 0, funktionen: window.SF_FUNKTIONEN.stufe(1) });

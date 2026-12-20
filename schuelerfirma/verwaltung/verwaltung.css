@@ -226,3 +226,9 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
   border-radius: 12px; background: #e8f3ea; color: #1d5b2c; }
 .kassestatus span { flex: 1; min-width: 200px; }
 .kassestatus.offen { background: #fff3d6; color: #7a5200; }
+
+/* Firma löschen */
+#loeschDialog { max-width: 560px; }
+#loeschDialog label { display: grid; gap: 6px; margin-top: 10px; }
+#loeschDialog input { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--lk-linie); }
+.knopfreihe { display: flex; gap: 8px; flex-wrap: wrap; }

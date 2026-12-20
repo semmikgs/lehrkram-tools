@@ -37,6 +37,7 @@ Der Seiten-Admin legt je Firma fest, welche Funktionen die Lehrkräfte sehen (`v
 Stufen 1 Einfach, 2 Ordentlich, 3 Ware, 4 Abschluss und Personal; Abhängigkeiten werden beim Ein-/Ausschalten mit Meldung
 mitgeschaltet). Gespeichert werden immer alle Daten – später Freigeschaltetes baut auf den vorhandenen Daten auf.
 Unter „Nutzer verwalten“ bekommt jede Lehrkraft bei Bedarf eigene Freischaltungen (sonst gilt die Vorgabe der Firma).
+Im Admin-Bereich lässt sich eine Firma komplett löschen (Name eintippen; vorher Buchungsliste als CSV oder komplette Sicherung als JSON herunterladen). Lerngruppen und Codes bleiben.
 Dort kann der Admin Lehrkräfte auch entfernen, bis nur noch eine in der Firma ist. Der Seiten-Admin hat in jeder Firma
 immer alle Rollen und Funktionen – Rollen, die keine Lehrkraft mehr hat, liegen damit bei ihm.
 
