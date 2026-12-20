@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<title>MTV Schwarmstedt – Teams</title>
+<script src="/lib/lehrkram.js"></script>
+<style>
+  :root { --sieg: #1f8a4c; --sieg-hell: #e4f5ea; --remis: #b7791f; --remis-hell: #fbf1de; --radius: 14px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--lk-hintergrund, #f4f4f6);
+         color: var(--lk-text, #1b1c20); font-size: 16px; line-height: 1.4; -webkit-text-size-adjust: 100%; }
+  main { max-width: 640px; margin: 12px auto 0; padding: 0 12px calc(30px + env(safe-area-inset-bottom)); }
+  .karte { background: var(--lk-flaeche, #fff); border-radius: var(--radius); box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 14px; overflow: hidden; }
+  .karte > h2 { margin: 0; padding: 12px 16px 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--lk-haupt, #c8102e); font-weight: 800; }
+  .leise { color: var(--lk-text-leise, #6b6e78); }
+  .status { font-size: 13px; color: var(--lk-text-leise, #6b6e78); text-align: center; margin: 4px 0 12px; }
+  .status.warn { color: var(--lk-haupt, #c8102e); font-weight: 600; }
+  .leer { padding: 14px 16px 18px; color: var(--lk-text-leise, #6b6e78); font-size: 14px; }
+
+  /* Team-Auswahl */
+  .auswahl { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .auswahl::-webkit-scrollbar { display: none; }
+  .wahl { flex: none; font: inherit; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+          border: 2px solid var(--lk-haupt, #c8102e); background: var(--lk-flaeche, #fff); color: var(--lk-haupt, #c8102e); }
+  .wahl.an { background: var(--lk-haupt, #c8102e); color: var(--lk-auf-haupt, #fff); }
+  .teamkopf { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
+  .teamkopf .t { flex: 1; min-width: 0; }
+  .teamkopf h1 { margin: 0; font-size: 19px; line-height: 1.2; }
+  .teamkopf .sub { font-size: 13px; color: var(--lk-text-leise, #6b6e78); }
+  .stern { flex: none; font: inherit; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 7px 12px; cursor: pointer;
+           border: 2px solid var(--lk-haupt, #c8102e); background: var(--lk-flaeche, #fff); color: var(--lk-haupt, #c8102e); white-space: nowrap; }
+  .stern.an { background: var(--lk-haupt, #c8102e); color: var(--lk-auf-haupt, #fff); }
+
+  /* Nächstes Spiel */
+  .naechstes { border-top: 5px solid var(--lk-haupt, #c8102e); }
+  .naechstes .inhalt { padding: 4px 16px 16px; }
+  .wann { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; flex-wrap: wrap; }
+  .wann .tag { font-size: 19px; font-weight: 800; }
+  .wann .zeit { font-size: 19px; font-weight: 800; color: var(--lk-haupt, #c8102e); }
+  .countdown { font-size: 13px; color: var(--lk-text-leise, #6b6e78); margin-top: 2px; }
+  .paarung { margin: 12px 0; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px;
+           background: var(--lk-akzent, #fdecef); color: var(--lk-haupt, #c8102e); }
+  .badge.aus { background: var(--lk-linie, #e3e4e8); color: var(--lk-text, #1b1c20); }
+  .ort { display: flex; gap: 10px; align-items: center; background: var(--lk-hintergrund, #f4f4f6); border-radius: 10px; padding: 8px 12px; text-decoration: none; color: inherit; }
+  .ort .pin { font-size: 18px; line-height: 1; }
+  .ort > div:last-child { min-width: 0; }
+  .ort .name, .ort .adr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ort .name { font-weight: 700; font-size: 15px; }
+  .ort .adr { font-size: 13px; color: var(--lk-text-leise, #6b6e78); }
+  .knoepfe { display: flex; gap: 8px; margin-top: 12px; }
+  .knopf { flex: 1; text-align: center; text-decoration: none; font-weight: 700; font-size: 15px; padding: 11px 10px; border-radius: 10px;
+           background: var(--lk-haupt, #c8102e); color: var(--lk-auf-haupt, #fff); border: none; font-family: inherit; cursor: pointer; }
+  .knopf.hell { background: var(--lk-flaeche, #fff); color: var(--lk-haupt, #c8102e); border: 2px solid var(--lk-haupt, #c8102e); }
+
+  /* Heim/Gast */
+  .hg { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-items: baseline; }
+  .hg .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--lk-text-leise, #6b6e78); }
+  .wir { font-weight: 800; color: var(--lk-haupt, #c8102e); }
+  .letztes { display: flex; align-items: center; gap: 12px; padding: 4px 16px 14px; }
+  .letztes .text { flex: 1; font-size: 14px; }
+  .letztes .datum2 { font-size: 13px; color: var(--lk-text-leise, #6b6e78); margin-top: 3px; }
+
+  /* Tabelle */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { font-size: 11px; text-transform: uppercase; color: var(--lk-text-leise, #6b6e78); font-weight: 700; padding: 6px 4px; text-align: center; }
+  td { padding: 9px 4px; border-top: 1px solid var(--lk-linie, #e3e4e8); text-align: center; font-variant-numeric: tabular-nums; }
+  th, td { white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 14px; width: 30px; }
+  th:last-child, td:last-child { padding-right: 14px; }
+  td.mann, th.mann { text-align: left; }
+  td.mann { font-weight: 600; white-space: normal; font-size: 13px; line-height: 1.25; }
+  td.pkt { font-weight: 800; }
+  tr.wir td { background: var(--lk-akzent, #fdecef); color: var(--lk-haupt, #c8102e); }
+  th.k, td.k { width: 22px; padding-left: 2px; padding-right: 2px; }
+  td.k.s { color: var(--sieg); font-weight: 700; } td.k.n { color: var(--lk-haupt, #c8102e); font-weight: 700; } td.k.u { color: var(--remis); font-weight: 700; }
+  @media (max-width: 380px) { td, th { padding-left: 2px; padding-right: 2px; } td.mann { font-size: 12px; } }
+
+  /* Spiele */
+  .reiter { display: flex; gap: 6px; padding: 0 12px 10px; flex-wrap: wrap; }
+  .reiter button { font: inherit; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 7px 14px; cursor: pointer;
+                   border: 2px solid var(--lk-haupt, #c8102e); background: var(--lk-flaeche, #fff); color: var(--lk-haupt, #c8102e); }
+  .reiter button.an { background: var(--lk-haupt, #c8102e); color: var(--lk-auf-haupt, #fff); }
+  .reiter .rechts { margin-left: auto; }
+  .spiel { border-top: 1px solid var(--lk-linie, #e3e4e8); padding: 11px 16px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .spiel .datum { font-size: 13px; color: var(--lk-text-leise, #6b6e78); }
+  .spiel .datum b { color: var(--lk-text, #1b1c20); }
+  .spiel .teams { font-size: 15px; grid-column: 1; }
+  .spiel .halle { font-size: 13px; color: var(--lk-text-leise, #6b6e78); grid-column: 1; }
+  .spiel .halle a { color: inherit; }
+  .spiel .rechts { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .kal { font: inherit; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--lk-haupt, #c8102e); cursor: pointer;
+         border: 1.5px solid var(--lk-haupt, #c8102e); border-radius: 8px; padding: 4px 7px; background: var(--lk-flaeche, #fff); }
+  .kal svg { width: 15px; height: 15px; }
+  .abo { display: block; width: 100%; text-align: center; padding: 12px 16px 16px; border: 0; border-top: 1px solid var(--lk-linie, #e3e4e8);
+         background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--lk-haupt, #c8102e); cursor: pointer; }
+  .erg { display: inline-block; min-width: 58px; text-align: center; font-weight: 800; font-size: 16px; border-radius: 8px; padding: 5px 8px;
+         background: var(--lk-linie, #e3e4e8); font-variant-numeric: tabular-nums; }
+  .erg.s { background: var(--sieg-hell); color: var(--sieg); } .erg.n { background: var(--lk-akzent, #fdecef); color: var(--lk-haupt, #c8102e); }
+  .erg.u { background: var(--remis-hell); color: var(--remis); }
+
+  /* alle Teams kurz */
+  .kurz { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 11px 16px; border-top: 1px solid var(--lk-linie, #e3e4e8);
+          cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; text-align: left; font: inherit; color: inherit; }
+  .kurz:first-of-type { border-top: 0; }
+  .kurz .n { font-weight: 700; }
+  .kurz .l { font-size: 12px; color: var(--lk-text-leise, #6b6e78); }
+  .kurz .platz { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; }
+  .kurz .platz b { font-size: 20px; color: var(--lk-haupt, #c8102e); }
+  .kurz .platz span { display: block; font-size: 11px; color: var(--lk-text-leise, #6b6e78); }
+  .kurz .ns { grid-column: 1 / -1; font-size: 13px; }
+
+  footer { text-align: center; font-size: 13px; color: var(--lk-text-leise, #6b6e78); padding: 6px 16px 20px; }
+  footer a { color: var(--lk-haupt, #c8102e); }
+  .lade { padding: 30px 16px; text-align: center; color: var(--lk-text-leise, #6b6e78); }
+  .lade .kreis { width: 30px; height: 30px; margin: 0 auto 10px; border-radius: 50%; border: 4px solid var(--lk-akzent, #fdecef);
+                 border-top-color: var(--lk-haupt, #c8102e); animation: dreh .9s linear infinite; }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="kopf"></div>
+<main>
+  <div class="auswahl" id="auswahl" role="tablist" aria-label="Team wählen"></div>
+  <div id="app"><div class="karte lade"><div class="kreis"></div>Lade Teams …</div></div>
+  <section class="karte" id="alle" hidden><h2>Alle MTV-Teams</h2><div id="alleListe"></div></section>
+</main>
+<footer>
+  <span id="quelle"></span>
+  <a href="https://lehrkram.de/impressum/">Impressum</a> · <a href="https://lehrkram.de/datenschutz/">Datenschutz</a>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const L = window.Lehrkram;
+  const MTV = { haupt: '#c8102e', akzent: '#fdecef', text: '#1b1c20', hintergrund: '#f4f4f6' };
+  if (L && L.layout) L.layout.anwenden('mtv-teams', { neutral: true, ersatz: MTV });
+  if (L && L.kopf) L.kopf(document.getElementById('kopf'), { tool: 'mtv-teams', titel: 'MTV Schwarmstedt', untertitel: 'Handball · Teams', welt: 'handball', logo: 'logo.jpg', ohneAnmelden: true });
+
+  const API = (L && L.CONFIG) ? L.CONFIG : { api: location.origin, key: 'sb_publishable_2IKhZPx5TxakrvJ4HjC0sT_l_j3Mfn2' };
+  const FAV = 'mtv-teams:favorit', CACHE = 'mtv-teams:stand';
+  const $ = (id) => document.getElementById(id);
+  const lies = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const schreib = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privat */ } };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+  async function rpc(fn, args) {
+    const r = await fetch(API.api + '/rest/v1/rpc/' + fn, {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: API.key, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(args || {})
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  // ---------- Zustand ----------
+  let liste = [], gewaehlt = null, team = null, ansicht = { reiter: 'kommend', alle: false }, hinweis = '';
+  const cache = lies(CACHE) || { liste: null, teams: {} };
+
+  function zeitpunkt(s) {
+    const d = String(s.datum || '').split('.').map(Number), z = String(s.zeit || '').split(':').map(Number);
+    return d.length === 3 ? new Date(d[2], d[1] - 1, d[0], z[0] || 0, z[1] || 0).getTime() : 0;
+  }
+  // gleich wie in SQL: gibt es den Namen genau so, zählt nur Gleichheit, sonst „enthält“
+  const istWir = (name) => {
+    if (!team || !name) return false;
+    const a = name.trim().toLowerCase(), t = team.team.trim().toLowerCase();
+    return team.exakt ? a === t : a.includes(t);
+  };
+  const teamHtml = (n) => istWir(n) ? '<span class="wir">' + esc(n) + '</span>' : esc(n);
+  const heimGast = (s) => '<div class="hg"><span class="lbl">Heim</span><span>' + teamHtml(s.heim) + '</span><span class="lbl">Gast</span><span>' + teamHtml(s.gast) + '</span></div>';
+  function wertung(s) {
+    if (!s.erg) return '';
+    const [a, b] = s.erg.split(':').map(Number), wir = istWir(s.heim) ? a : b, die = istWir(s.heim) ? b : a;
+    return wir > die ? 's' : wir < die ? 'n' : 'u';
+  }
+  function halle(s) {
+    const h = ((team.daten && team.daten.hallen) || {})[s.location];
+    const name = (h && h.name) || s.hallenTitel || ('Halle ' + (s.hallenNr || ''));
+    const adresse = h ? (h.adresse || '') : '';
+    return { name, adresse, maps: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(adresse ? name + ', ' + adresse : name) };
+  }
+  const kurzHalle = (n) => (n.includes(',') ? n.split(',').slice(1).join(',').trim() : n).replace(/\bSH\b/, 'Sporthalle') || n;
+  function tageBis(ts) {
+    const a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(ts); b.setHours(0, 0, 0, 0);
+    const n = Math.round((b - a) / 86400000);
+    return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'vorbei' : 'in ' + n + ' Tagen';
+  }
+
+  // ---------- Kalender (.ics wird im Gerät erzeugt) ----------
+  const KAL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
+  function icsTermin(s) {
+    const pad = (n) => String(n).padStart(2, '0');
+    const f = (d) => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+    const tx = (t) => String(t).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\r?\n/g, ' ');
+    const a = new Date(s.zeitpunkt), e = new Date(s.zeitpunkt + 90 * 60000), h = halle(s);
+    return ['BEGIN:VEVENT', 'UID:mtv-' + team.id + '-' + tx(s.nr || s.zeitpunkt) + '@lehrkram.de', 'DTSTAMP:' + f(new Date()),
+      'DTSTART;TZID=Europe/Berlin:' + f(a), 'DTEND;TZID=Europe/Berlin:' + f(e),
+      'SUMMARY:' + tx('Handball ' + team.name + ': ' + s.heim + ' – ' + s.gast),
+      'LOCATION:' + tx(h.name + (h.adresse ? ', ' + h.adresse : '')), 'END:VEVENT'];
+  }
+  function icsLaden(spiele, datei) {
+    const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//lehrkram.de//MTV-Teams//DE', 'CALSCALE:GREGORIAN']
+      .concat(...spiele.map(icsTermin), ['END:VCALENDAR']).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+    a.download = datei; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- Anzeige ----------
+  function auswahlZeichnen() {
+    const fav = lies(FAV);
+    $('auswahl').innerHTML = liste.map((t) => `<button class="wahl ${t.id === gewaehlt ? 'an' : ''}" role="tab" aria-selected="${t.id === gewaehlt}" data-id="${esc(t.id)}">${t.id === fav ? '★ ' : ''}${esc(t.name)}</button>`).join('');
+    const an = $('auswahl').querySelector('.an'); if (an && an.scrollIntoView) an.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function alleZeichnen() {
+    const andere = liste.filter((t) => t.id !== gewaehlt);
+    $('alle').hidden = !andere.length;
+    $('alleListe').innerHTML = andere.map((t) => {
+      const n = t.naechstes;
+      const ns = n ? `${WT[new Date(zeitpunkt(n)).getDay()]}, ${esc(n.datum.slice(0, 6))} · ${esc(n.zeit)} Uhr · <span class="badge ${n.heim ? '' : 'aus'}">${n.heim ? 'Heim' : 'Auswärts'}</span> ${n.heim ? 'gegen' : 'bei'} <b>${esc(n.gegner)}</b>`
+                   : '<span class="leise">kein Spiel angesetzt</span>';
+      return `<button class="kurz" data-id="${esc(t.id)}"><span class="n">${esc(t.name)}</span>
+        <span class="platz">${t.platz ? `<b>${esc(t.platz)}.</b><span>von ${esc(t.teams)} · ${esc(t.punkte || '')}</span>` : '<span>noch keine Tabelle</span>'}</span>
+        <span class="l">${esc(t.liga || t.team)}</span><span class="ns">Nächstes Spiel: ${ns}</span></button>`;
+    }).join('');
+  }
+
+  function teamZeichnen() {
+    const app = $('app');
+    if (!team) { app.innerHTML = '<section class="karte"><div class="leer">Team nicht gefunden.</div></section>'; return; }
+    const fav = lies(FAV) === team.id;
+    let html = `<section class="karte"><div class="teamkopf"><div class="t"><h1>${esc(team.name)}</h1><div class="sub">${esc(team.liga || team.team)}</div></div>
+      <button class="stern ${fav ? 'an' : ''}" id="stern" aria-pressed="${fav}">${fav ? '★ Mein Team' : '☆ Als mein Team merken'}</button></div></section>`;
+    if (hinweis) html += '<div class="status warn">' + esc(hinweis) + '</div>';
+    const d = team.daten;
+    if (!d) { app.innerHTML = html + '<section class="karte"><div class="leer">Die Daten werden gerade zum ersten Mal von nuLiga geholt. Bitte in ein paar Minuten neu laden.</div></section>'; return; }
+    const spiele = (d.spiele || []).map((s) => Object.assign({ zeitpunkt: zeitpunkt(s) }, s));
+    const jetzt = Date.now();
+    const unsere = spiele.filter((s) => istWir(s.heim) || istWir(s.gast)).sort((a, b) => a.zeitpunkt - b.zeitpunkt);
+    const naechstes = unsere.find((s) => !s.erg && s.zeitpunkt > jetzt - 2 * 3600000);
+    const letztes = [...unsere].reverse().find((s) => s.erg);
+
+    if (naechstes) {
+      const dt = new Date(naechstes.zeitpunkt), heim = istWir(naechstes.heim), h = halle(naechstes);
+      html += `<section class="karte naechstes"><h2>Nächstes Spiel</h2><div class="inhalt">
+        <div class="wann"><span class="tag">${WT[dt.getDay()]}, ${esc(naechstes.datum.slice(0, 6))}</span><span class="zeit">Anpfiff ${esc(naechstes.zeit)} Uhr</span></div>
+        <div class="countdown">${tageBis(naechstes.zeitpunkt)} · <span class="badge ${heim ? '' : 'aus'}">${heim ? 'Heimspiel' : 'Auswärts'}</span></div>
+        <div class="paarung">${heimGast(naechstes)}</div>
+        <a class="ort" href="${esc(h.maps)}" target="_blank" rel="noopener"><div class="pin">📍</div><div><div class="name">${esc(kurzHalle(h.name))}</div>${h.adresse ? `<div class="adr">${esc(h.adresse)}</div>` : ''}</div></a>
+        <div class="knoepfe"><a class="knopf" href="${esc(h.maps)}" target="_blank" rel="noopener">Route</a><button class="knopf hell" data-kal="${esc(naechstes.nr)}">In Kalender</button></div>
+      </div></section>`;
+    } else {
+      html += '<section class="karte"><h2>Nächstes Spiel</h2><div class="leer">Aktuell kein weiteres Spiel angesetzt.</div></section>';
+    }
+    if (letztes) {
+      html += `<section class="karte"><h2>Letztes Ergebnis</h2><div class="letztes"><div class="text">${heimGast(letztes)}
+        <div class="datum2">${WT[new Date(letztes.zeitpunkt).getDay()]}, ${esc(letztes.datum)}</div></div><span class="erg ${wertung(letztes)}">${esc(letztes.erg)}</span></div></section>`;
+    }
+    html += '<section class="karte"><h2>Tabelle</h2>';
+    if ((d.tabelle || []).length) {
+      html += '<table><thead><tr><th>#</th><th class="mann">Mannschaft</th><th>Sp</th><th class="k">S</th><th class="k">U</th><th class="k">N</th><th>Tore</th><th>+/-</th><th>Pkt</th></tr></thead><tbody>'
+        + d.tabelle.map((z) => `<tr class="${istWir(z.team) ? 'wir' : ''}"><td>${esc(z.rang)}</td><td class="mann">${esc(z.team)}</td><td>${esc(z.spiele)}</td>
+          <td class="k ${+z.s ? 's' : ''}">${esc(z.s)}</td><td class="k ${+z.u ? 'u' : ''}">${esc(z.u)}</td><td class="k ${+z.n ? 'n' : ''}">${esc(z.n)}</td>
+          <td>${esc(z.tore)}</td><td>${esc(z.diff)}</td><td class="pkt">${esc(z.punkte)}</td></tr>`).join('') + '</tbody></table>';
+    } else html += '<div class="leer">Noch keine Tabelle.</div>';
+    html += '</section>';
+
+    const quelle = ansicht.alle ? [...spiele].sort((a, b) => a.zeitpunkt - b.zeitpunkt) : unsere;
+    const l = ansicht.reiter === 'kommend' ? quelle.filter((s) => !s.erg) : quelle.filter((s) => s.erg).reverse();
+    html += `<section class="karte"><h2>Spiele</h2><div class="reiter">
+      <button data-r="kommend" class="${ansicht.reiter === 'kommend' ? 'an' : ''}">Kommend</button>
+      <button data-r="ergebnisse" class="${ansicht.reiter === 'ergebnisse' ? 'an' : ''}">Ergebnisse</button>
+      <button data-alle class="rechts ${ansicht.alle ? 'an' : ''}">${ansicht.alle ? 'Alle Spiele' : 'Nur MTV'}</button></div>`;
+    html += !l.length ? `<div class="leer">${ansicht.reiter === 'kommend' ? 'Keine offenen Spiele.' : 'Noch keine Ergebnisse.'}</div>`
+      : l.map((s) => {
+          const dt = new Date(s.zeitpunkt), h = halle(s), unser = istWir(s.heim) || istWir(s.gast);
+          const rechts = s.erg ? `<span class="erg ${unser ? wertung(s) : ''}">${esc(s.erg)}</span>`
+                       : unser ? `<span class="badge ${istWir(s.heim) ? '' : 'aus'}">${istWir(s.heim) ? 'Heim' : 'Auswärts'}</span>` : '';
+          return `<div class="spiel"><div class="datum"><b>${WT[dt.getDay()]}, ${esc(s.datum)}</b> · Anpfiff ${esc(s.zeit)} Uhr</div>
+            <div class="rechts">${rechts}${unser && !s.erg ? `<button class="kal" data-kal="${esc(s.nr)}" aria-label="In Kalender eintragen">${KAL_SVG}Kalender</button>` : ''}</div>
+            <div class="teams">${heimGast(s)}</div><div class="halle">📍 <a href="${esc(h.maps)}" target="_blank" rel="noopener">${esc(h.name)}</a></div></div>`;
+        }).join('');
+    if (unsere.some((s) => !s.erg)) html += '<button class="abo" id="alleKal">📅 Alle offenen Spiele in den Kalender</button>';
+    html += '</section>';
+    html += `<div class="status">Stand nuLiga: ${team.stand ? new Date(team.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr' : '–'}<br>wird mittags, abends und rund um die Spiele automatisch abgeglichen</div>`;
+    app.innerHTML = html;
+    $('quelle').innerHTML = team.link && /^https:\/\/[a-z0-9.-]+\.liga\.nu\//i.test(team.link) ? `Daten: <a href="${esc(team.link)}" target="_blank" rel="noopener">nuLiga (offizielle Seite)</a><br>` : '';
+
+    app.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { ansicht.reiter = b.dataset.r; teamZeichnen(); });
+    const al = app.querySelector('[data-alle]'); if (al) al.onclick = () => { ansicht.alle = !ansicht.alle; teamZeichnen(); };
+    app.querySelectorAll('[data-kal]').forEach((b) => b.onclick = () => {
+      const s = unsere.find((x) => String(x.nr) === b.dataset.kal); if (s) icsLaden([s], 'MTV-' + (s.nr || 'Spiel') + '.ics');
+    });
+    const ak = $('alleKal'); if (ak) ak.onclick = () => icsLaden(unsere.filter((s) => !s.erg), 'MTV-' + team.name.replace(/[^\wäöüÄÖÜß-]+/g, '-') + '.ics');
+    $('stern').onclick = () => { schreib(FAV, lies(FAV) === team.id ? null : team.id); teamZeichnen(); auswahlZeichnen(); };
+  }
+
+  // ---------- Laden ----------
+  async function teamLaden(id) {
+    gewaehlt = id; ansicht = { reiter: 'kommend', alle: false };
+    auswahlZeichnen(); alleZeichnen();
+    team = cache.teams[id] || null; hinweis = '';
+    if (team) teamZeichnen(); else $('app').innerHTML = '<div class="karte lade"><div class="kreis"></div>Lade Team …</div>';
+    try {
+      const t = await rpc('mtvteam_team', { p_id: id });
+      if (gewaehlt !== id) return;
+      team = t;
+      const alt = cache.teams || {}, f = lies(FAV);          // offline gemerkt: aktuelles Team und Favorit
+      cache.teams = { [id]: t }; if (f && f !== id && alt[f]) cache.teams[f] = alt[f];
+      schreib(CACHE, cache);
+    } catch (e) {
+      if (gewaehlt !== id) return;
+      hinweis = team ? 'Gerade keine Verbindung – angezeigt wird der zuletzt geladene Stand.' : '';
+      if (!team) { $('app').innerHTML = '<section class="karte"><div class="leer">Die Daten konnten gerade nicht geladen werden. Bitte später noch einmal versuchen.</div></section>'; return; }
+    }
+    teamZeichnen();
+  }
+
+  function startTeam() {
+    const p = new URLSearchParams(location.search).get('team'), fav = lies(FAV);
+    if (p) {
+      const q = p.toLowerCase();
+      const t = liste.find((x) => x.id === p) || liste.find((x) => x.name.toLowerCase() === q) || liste.find((x) => (x.name + ' ' + (x.liga || '')).toLowerCase().includes(q));
+      if (t) return t.id;
+    }
+    if (fav && liste.some((x) => x.id === fav)) return fav;
+    return liste.length ? liste[0].id : null;
+  }
+
+  async function start() {
+    try {
+      const r = await rpc('mtvteam_liste');
+      liste = r.teams || []; cache.liste = liste; schreib(CACHE, cache);
+    } catch (e) {
+      liste = cache.liste || [];
+      if (!liste.length) { $('app').innerHTML = '<section class="karte"><div class="leer">Die Teams konnten gerade nicht geladen werden. Bitte später noch einmal versuchen.</div></section>'; return; }
+      hinweis = 'Gerade keine Verbindung – angezeigt wird der zuletzt geladene Stand.';
+    }
+    if (!liste.length) { $('app').innerHTML = '<section class="karte"><div class="leer">Es sind noch keine Teams eingetragen.</div></section>'; return; }
+    const id = startTeam();
+    const h = hinweis; await teamLaden(id); if (h && !hinweis) { hinweis = h; teamZeichnen(); }
+  }
+
+  $('auswahl').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b && b.dataset.id !== gewaehlt) teamLaden(b.dataset.id); });
+  $('alleListe').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { teamLaden(b.dataset.id); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  start();
+})();
+</script>
+</body>
+</html>

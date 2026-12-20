@@ -41,6 +41,10 @@ create table if not exists public.tw_nuliga_staffel (
 
 alter table public.tw_nuliga_staffel add column if not exists teams text[] not null default '{}';
 alter table public.tw_nuliga_staffel add column if not exists jetzt_abrufen boolean not null default false;
+-- pausiert: Admin hat den Abruf angehalten (Skript überspringt die Staffel, Daten bleiben lesbar)
+-- dauerhaft: von einer öffentlichen Teamseite genutzt (MTV-Teams) – wird auch ohne Trainer-Nutzung weiter abgerufen
+alter table public.tw_nuliga_staffel add column if not exists pausiert boolean not null default false;
+alter table public.tw_nuliga_staffel add column if not exists dauerhaft boolean not null default false;
 
 create table if not exists public.tw_nuliga_refresh (
   nutzer  uuid not null references auth.users on delete cascade,
@@ -163,6 +167,9 @@ declare n int;
 begin
   if not public.tw_nuliga_darf() then raise exception 'Konto ist (noch) nicht freigeschaltet.' using errcode = '42501'; end if;
   if not exists (select 1 from public.tw_nuliga_staffel where id = p_id) then raise exception 'Staffel unbekannt.' using errcode = '22023'; end if;
+  if exists (select 1 from public.tw_nuliga_staffel where id = p_id and pausiert) then
+    raise exception 'Der Abruf dieser Staffel ist vom Admin angehalten.' using errcode = '54000';
+  end if;
   if not kern.ist_admin() then
     insert into public.tw_nuliga_refresh (nutzer, staffel) values (auth.uid(), p_id) on conflict do nothing;
     get diagnostics n = row_count;
@@ -181,7 +188,7 @@ begin
   if not public.tw_nuliga_darf() then raise exception 'Konto ist (noch) nicht freigeschaltet.' using errcode = '42501'; end if;
   update public.tw_nuliga_staffel set angefragt = now() where id = p_id returning * into r;
   if r.id is null then return null; end if;
-  return jsonb_build_object('daten', r.daten, 'stand', r.stand, 'abgerufen', r.abgerufen, 'fehler', r.fehler, 'wartet', r.jetzt_abrufen,
+  return jsonb_build_object('daten', r.daten, 'stand', r.stand, 'abgerufen', r.abgerufen, 'fehler', r.fehler, 'wartet', r.jetzt_abrufen and not r.pausiert, 'pausiert', r.pausiert,
     'selbst_heute', exists (select 1 from public.tw_nuliga_refresh x where x.nutzer = auth.uid() and x.staffel = r.id
                             and x.tag = (now() at time zone 'Europe/Berlin')::date));
 end $$;
@@ -231,7 +238,7 @@ begin
     raise exception 'Regel unvollständig (urls, tabelle, spielplan fehlen).' using errcode = '22023';
   end if;
   update public.tw_nuliga_regel set vorher = regel, regel = p_regel, geaendert = t, von = auth.uid() where id = 1;
-  update public.tw_nuliga_staffel set jetzt_abrufen = true;   -- mit neuer Regel gleich neu abrufen
+  update public.tw_nuliga_staffel set jetzt_abrufen = true where not pausiert;   -- mit neuer Regel gleich neu abrufen
   return t;
 end $$;
 
@@ -242,6 +249,7 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object(
       'id', s.id, 'link', s.link, 'gruppe', s.gruppe, 'championship', s.championship, 'fehler', s.fehler, 'teams', s.teams,
       'stand', s.stand, 'abgerufen', s.abgerufen, 'angefragt', s.angefragt,
+      'pausiert', s.pausiert, 'dauerhaft', s.dauerhaft, 'angelegt', s.angelegt,
       'tabelle', coalesce(jsonb_array_length(s.daten -> 'tabelle'), 0),
       'spiele', coalesce(jsonb_array_length(s.daten -> 'spiele'), 0)) order by s.angefragt desc)
     from public.tw_nuliga_staffel s), '[]'::jsonb);
@@ -251,15 +259,50 @@ create or replace function public.tw_nuliga_neu_abrufen(p_id text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
-  update public.tw_nuliga_staffel set jetzt_abrufen = true, angefragt = now() where p_id is null or id = p_id;
+  update public.tw_nuliga_staffel set jetzt_abrufen = true, angefragt = now() where not pausiert and (p_id is null or id = p_id);
+end $$;
+
+-- Abruf einer Staffel anhalten bzw. fortsetzen (Daten bleiben für Trainer lesbar)
+create or replace function public.tw_nuliga_pausieren(p_id text, p_pausiert boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  update public.tw_nuliga_staffel
+     set pausiert = coalesce(p_pausiert, true),
+         jetzt_abrufen = case when coalesce(p_pausiert, true) then false else jetzt_abrufen end
+   where id = p_id;
+  if not found then raise exception 'Staffel unbekannt.' using errcode = '22023'; end if;
+end $$;
+
+-- Staffel ganz löschen (Daten, Aktualisieren-Zähler; Einträge einer Teamseite fallen mit weg).
+-- Trägt ein Trainer den Link später wieder ein, wird sie neu angelegt.
+create or replace function public.tw_nuliga_loeschen(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  delete from public.tw_nuliga_staffel where id = p_id;
+  if not found then raise exception 'Staffel unbekannt.' using errcode = '22023'; end if;
+end $$;
+
+-- offene Prüfaufträge, die hängen geblieben sind, abbrechen (Admin)
+create or replace function public.tw_nuliga_tests_abbrechen() returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
+  update public.tw_nuliga_test set fertig = now(), fehler = 'Vom Admin abgebrochen.' where fertig is null;
+  get diagnostics n = row_count;
+  return n;
 end $$;
 
 revoke all on function public.tw_nuliga_link(text), public.tw_nuliga_darf() from public, anon, authenticated;
 revoke all on function public.tw_nuliga_anmelden(text, text), public.tw_nuliga_aktualisieren(text), public.tw_nuliga_daten(text),
   public.tw_nuliga_test_anfordern(text, text, jsonb), public.tw_nuliga_test_ergebnis(uuid),
   public.tw_nuliga_regel_lesen(), public.tw_nuliga_regel_speichern(jsonb), public.tw_nuliga_uebersicht(),
-  public.tw_nuliga_neu_abrufen(text) from public, anon;
+  public.tw_nuliga_neu_abrufen(text), public.tw_nuliga_pausieren(text, boolean), public.tw_nuliga_loeschen(text),
+  public.tw_nuliga_tests_abbrechen() from public, anon;
 grant execute on function public.tw_nuliga_anmelden(text, text), public.tw_nuliga_aktualisieren(text), public.tw_nuliga_daten(text),
   public.tw_nuliga_test_anfordern(text, text, jsonb), public.tw_nuliga_test_ergebnis(uuid),
   public.tw_nuliga_regel_lesen(), public.tw_nuliga_regel_speichern(jsonb), public.tw_nuliga_uebersicht(),
-  public.tw_nuliga_neu_abrufen(text) to authenticated;
+  public.tw_nuliga_neu_abrufen(text), public.tw_nuliga_pausieren(text, boolean), public.tw_nuliga_loeschen(text),
+  public.tw_nuliga_tests_abbrechen() to authenticated;

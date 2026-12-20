@@ -365,8 +365,17 @@ def durchlauf(con, max_tests=5, max_staffeln=10):
 
     # 2. fällige Staffeln (nur eingetragene und zuletzt genutzte)
     a = regel.get("abruf", {})
-    cur.execute("""select id, link, daten, teams, abgerufen, jetzt_abrufen from public.tw_nuliga_staffel
-                   where angefragt > now() - make_interval(days => %s) or jetzt_abrufen""", (a.get("aktiv_tage", 14),))
+    # pausiert/dauerhaft gibt es erst nach dem Einspielen von setup.sql – vorher ohne sie weiterlaufen
+    cur.execute("""select count(*) from information_schema.columns where table_schema = 'public'
+                   and table_name = 'tw_nuliga_staffel' and column_name in ('pausiert', 'dauerhaft')""")
+    neu = cur.fetchone()[0] == 2
+    if neu:   # pausierte nie; Staffeln einer Teamseite (dauerhaft) auch ohne Trainer-Nutzung
+        cur.execute("""select id, link, daten, teams, abgerufen, jetzt_abrufen from public.tw_nuliga_staffel
+                       where not pausiert and (dauerhaft or angefragt > now() - make_interval(days => %s) or jetzt_abrufen)""",
+                    (a.get("aktiv_tage", 14),))
+    else:
+        cur.execute("""select id, link, daten, teams, abgerufen, jetzt_abrufen from public.tw_nuliga_staffel
+                       where angefragt > now() - make_interval(days => %s) or jetzt_abrufen""", (a.get("aktiv_tage", 14),))
     faellig = []
     for sid, link, alt, teams, abgerufen, selbst in cur.fetchall():
         t = letzter_termin(regel, alt, teams)
