@@ -7,5 +7,5 @@
   "sql": [
     "server/setup.sql"
   ],
-  "hinweis": "nuLiga nur noch bei Bedarf: dauerhaft entfällt (einmalig für alle Staffeln ausgeschaltet), der Aufruf einer Teamseite setzt nur angefragt (höchstens alle 10 min) und nichts anderes."
+  "hinweis": "nuLiga nur noch bei Bedarf: dauerhaft entfällt (einmalig für alle Staffeln ausgeschaltet), der Aufruf einer Teamseite setzt nur angefragt (höchstens alle 10 min); neu mtvteam_gruppe (öffentlich, wie mtvteam_team, für die MJD-Seite /handball/mtv/)."
 }

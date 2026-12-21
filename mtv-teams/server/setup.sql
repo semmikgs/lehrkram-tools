@@ -106,6 +106,17 @@ begin
    where e.id = p_id);
 end $$;
 
+-- Wie mtvteam_team, aber über die nuLiga-Gruppe (für ältere Einzelseiten wie /handball/mtv/ „Schwarmstedt - MJD“)
+create or replace function public.mtvteam_gruppe(p_gruppe text, p_team text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid;
+begin
+  select e.id into i from public.mtvteam_eintrag e join public.tw_nuliga_staffel s on s.id = e.staffel
+   where s.gruppe = p_gruppe and lower(e.team) = lower(trim(coalesce(p_team, ''))) order by e.reihenfolge limit 1;
+  if i is null then return null; end if;
+  return public.mtvteam_team(i);
+end $$;
+
 -- Spiele aller Teams in den nächsten p_tage Tagen (für „Heim“ / „Auswärts“), sortiert nach Anpfiff
 create or replace function public.mtvteam_termine(p_tage int default 14) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -196,8 +207,8 @@ end $$;
 -- ---------- Rechte ----------
 revoke all on function public.mtvteam_anpfiff(jsonb), public.mtvteam_exakt(jsonb, text), public.mtvteam_passt(text, text, boolean),
   public.mtvteam_kurz(public.mtvteam_eintrag, public.tw_nuliga_staffel), public.mtvteam_dauerhaft(text),
-  public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_termine(int), public.mtvteam_layout(), public.mtvteam_admin_liste(),
+  public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_gruppe(text, text), public.mtvteam_termine(int), public.mtvteam_layout(), public.mtvteam_admin_liste(),
   public.mtvteam_speichern(uuid, text, text, text, text, int), public.mtvteam_entfernen(uuid) from public, anon, authenticated;
-grant execute on function public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_termine(int), public.mtvteam_layout() to anon, authenticated;
+grant execute on function public.mtvteam_liste(), public.mtvteam_team(uuid), public.mtvteam_gruppe(text, text), public.mtvteam_termine(int), public.mtvteam_layout() to anon, authenticated;
 grant execute on function public.mtvteam_admin_liste(), public.mtvteam_speichern(uuid, text, text, text, text, int),
   public.mtvteam_entfernen(uuid) to authenticated;
