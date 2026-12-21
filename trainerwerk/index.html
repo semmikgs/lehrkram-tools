@@ -214,7 +214,28 @@ async function training(){
         <div class="zahlen"><span class="j">✓ ${ja} dabei</span> <span class="n">✗ ${nein} abgesagt</span>${auto?'':` <span class="o">? ${offen} offen</span>`} <span class="muted">von ${sp.length}</span></div></div>`;
       if(dd<=2)NOTES.train.push({p:dd,ic:'📋',t:`${ART[t.art]||'Termin'} ${inDays(dd)}${t.beginn?' '+t.beginn:''}: ${ja} dabei`,s:`${g.name}${nein?' · '+nein+' abgesagt':''}${!auto&&offen?' · '+offen+' offen':''}`,href:Verein.url(v.anwesenheit)});
     }
+    // nuLiga meldet Verlegungen/abgesetzte Spiele (Anwesenheit liest nur die vorhandenen Abrufdaten, kein eigener Abruf)
+    const ml=await rpc('anw_t_nuliga_meldungen').catch(()=>[]);
+    if(ml&&ml.length){
+      const anwUrl=Verein.url(v.anwesenheit)||'/handball/anwesenheit/';
+      const de=x=>x?String(x).slice(0,10).split('-').reverse().join('.'):'';
+      h+=`<div class="train" style="border-left:4px solid #b45309;padding-left:10px"><div class="lbl" style="color:#b45309">⚠ nuLiga meldet Änderungen</div>`+ml.map(m=>{
+        const was=m.status==='fehlt'?'nicht mehr in nuLiga (abgesetzt?)':`nuLiga: ${Kal.wd(m.datum)} ${de(m.datum)} ${esc(m.zeit||'')}${m.ort?' · '+esc(m.ort):''}`;
+        const alt=m.alt?`bisher ${Kal.wd(m.alt.datum)} ${de(m.alt.datum)} ${esc(m.alt.zeit||'')}`:`${Kal.wd(m.datum)} ${de(m.datum)} ${esc(m.zeit||'')}`;
+        NOTES.train.push({p:-1,ic:'⚠️',t:esc(`Spiel gegen ${m.gegner||'?'}: ${m.status==='fehlt'?'abgesetzt?':'verlegt?'}`),s:esc(m.gruppe_name),href:anwUrl+'trainer.html',cls:'red'});
+        return `<div style="margin:6px 0"><b>${esc(m.gruppe_name)} · ${m.heim?'vs.':'@'} ${esc(m.gegner||'?')}</b><div class="muted">${alt} → ${was}</div>
+          <div class="links">${/^https:\/\/[a-z0-9.-]+\.liga\.nu\//.test(m.link||'')?`<a href="${esc(m.link)}" target="_blank" rel="noopener">auf nuLiga prüfen ↗</a>`:''}
+          ${m.status==='geaendert'?`<a href="#" data-nl-ok="${esc(m.gruppe)}|${esc(m.schluessel)}">Übernehmen</a>`:''}<a href="#" data-nl-ign="${esc(m.termin)}">${m.status==='fehlt'?'Verknüpfung lösen':'Ignorieren'}</a></div></div>`;}).join('')+`</div>`;
+    }
     $('#train').innerHTML=h;
+    $('#train').querySelectorAll('[data-nl-ok],[data-nl-ign]').forEach(a=>a.onclick=async e=>{
+      e.preventDefault();a.style.pointerEvents='none';
+      try{
+        if(a.dataset.nlOk){const [gid,schl]=a.dataset.nlOk.split('|');await rpc('anw_t_nuliga_uebernehmen',{p_gruppe:gid,p_schluessel:[schl]});}
+        else await rpc('anw_t_nuliga_ignorieren',{p_termin:a.dataset.nlIgn});
+        training();
+      }catch(x){alert(x.message);a.style.pointerEvents='';}
+    });
   }catch(e){
     $('#train').innerHTML=`<span class="muted">${/Freigabe/i.test(e.message)?'Für die Anwesenheit fehlt die Handball-Freigabe.':'Anwesenheit gerade nicht erreichbar.'}</span>`;
   }
