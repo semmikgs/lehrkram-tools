@@ -13,6 +13,7 @@
 (function () {
   'use strict';
   const BASIS = new URL('../', document.currentScript.src).href;   // Ordner von trainerwerk
+  const BASIS_PFAD = new URL(BASIS).pathname;                         // /handball/trainerwerk/
   const url = (p) => (!p ? '' : /^(data:|blob:|https?:|\/)/.test(p) ? p : BASIS + p);
 
   /* Verein aus dem lehrkram-Konto (sql/008, Lehrkram.verein()): liefert bei Mitgliedern Name, Kurzname,
@@ -198,7 +199,9 @@
       kopfPlatz = document.querySelector('[data-lk-kopf-platz]');
       if (!kopfPlatz) { kopfPlatz = document.createElement('div'); document.body.insertBefore(kopfPlatz, document.body.firstChild); }
     }
+    // heim: Unterseiten zeigen „‹ trainerwerk“, Logo führt zur trainerwerk-Startseite, „Meine Tools“ merkt sich trainerwerk
     Lehrkram.kopf(kopfPlatz, { tool: TOOL, titel: TITEL[TOOL] || 'trainerwerk', untertitel: zeile(cfg), welt: 'handball',
+      heim: { url: BASIS_PFAD, titel: 'trainerwerk' },
       abmelden: () => { try { if (window.Cloud && Cloud.logout) Cloud.logout(); } catch (e) {} } });
     // Hell/Dunkel steckt angemeldet im Kontomenü; ohne Anmeldung bleibt der kleine Umschalter auf der Seite
     if (Lehrkram.angemeldet()) document.querySelectorAll('[data-lk-schalter]').forEach((e) => { e.hidden = true; });

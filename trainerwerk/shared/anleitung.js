@@ -20,6 +20,7 @@
     kader: {
       titel: 'Kader & Bewertung',
       teile: [
+        ['Mannschaft', 'Angemeldet wählst du oben unter „Mannschaft“ eine Gruppe aus Konto › Gruppen &amp; Teams. Dieselbe Gruppe nutzt auch die Anwesenheit: Spieler und Namen sind überall gleich. Neue Spieler, die du hier anlegst, landen beim Speichern ebenfalls in dieser Gruppe.'],
         ['Kader', 'Spieler anlegen mit Name (oder Spitzname), Trikotnummer und Positionen. Daten zu Kindern sparsam halten – ein Vorname oder Spitzname reicht.'],
         ['Aufstellung', 'Spieler per Ziehen auf die Positionen setzen (Angriff und Abwehr). „Letzte übernehmen“ holt die vorige Aufstellung. Unter „Stärke dieser Aufstellung“ siehst du, wie gut die Spieler nach deiner Bewertung auf ihre Positionen passen.'],
         ['Wechselplan', 'Plant die Einsatzzeiten für ein Spiel. Die Farben zeigen, wer im Verhältnis zum Soll (gleichmäßige Verteilung) genug spielt: grün ab 80 %, orange 50–79 %, rot darunter.'],

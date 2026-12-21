@@ -113,7 +113,7 @@
   /* Mannschaft = Lerngruppe (handball) */
   const GRUPPEN = () => 'trainerwerk:gruppen:' + (user() || {}).id;
   async function gruppen() {
-    try { const g = await L().lerngruppen({ bereiche: ['handball'] }); ls.set(GRUPPEN(), g); return g; }
+    try { const g = await L().lerngruppen({ bereiche: ['handball', 'schule'] }); ls.set(GRUPPEN(), g); return g; }
     catch (e) { return ls.get(GRUPPEN()) || []; }
   }
   function kaderMitNamen(d, gs) {
@@ -481,8 +481,31 @@
     }
   };
 
+  /* Mannschaft wählen: Gruppen aus Konto › Gruppen & Teams (gleiche Gruppen wie Anwesenheit und andere Tools) */
+  async function mannschaften() { return angemeldet() ? gruppen() : []; }
+  // Kader auf eine Gruppe umstellen: Spieler der Gruppe übernehmen (ohne doppelte), Spieler anderer Gruppen entfernen,
+  // eigene Spieler ohne Gruppe bleiben und werden beim Speichern in die Gruppe eingetragen. → { neu, weg }
+  async function mannschaftWaehlen(d, gruppeId) {
+    const g = (await gruppen()).find((x) => x.id === gruppeId);
+    if (!g || !d) throw new Error('Gruppe nicht gefunden');
+    const mids = new Set((g.mitglieder || []).map((m) => m.id));
+    const vorher = (d.kader || []).length;
+    d.kader = (d.kader || []).filter((p) => !p.mid || mids.has(p.mid));
+    const weg = vorher - d.kader.length, da = new Set(d.kader.map((p) => p.mid).filter(Boolean));
+    let neu = 0;
+    [...(g.mitglieder || [])].sort((a, b) => a.position - b.position).forEach((m) => {
+      if (da.has(m.id)) return;
+      d.kader.push({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: m.alias || '?', nr: '', pos: [], mid: m.id });
+      neu++;
+    });
+    d.gruppe = g.id;
+    return { neu, weg, name: g.name };
+  }
+  const gruppenUrl = () => '/konto/?zurueck=' + encodeURIComponent(location.pathname) + '#gruppen';
+
   window.Cloud = {
     load, save, flush, logout, zurAnmeldung, requireLogin, user, lokal, speicher,
+    mannschaften, mannschaftWaehlen, gruppenUrl,
     on: (f) => listeners.add(f),
     beispiel: {
       DOKS: B_DOKS, NAMEN: B_NAMEN,

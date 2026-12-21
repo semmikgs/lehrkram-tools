@@ -87,7 +87,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 <footer class="fuss"><a href="/">lehrkram.de</a> · <a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></footer>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js?v=3"></script>
+<script src="/lib/lehrkram.js?v=20261221b"></script>
 <script src="../shared/nuliga.js?v=1"></script>
 <script>
 (function () {
@@ -200,7 +200,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 2
 <script>if(window.Lehrkram&&Lehrkram.layout){Lehrkram.layout.anwenden('trainerwerk-nuliga');
   document.querySelectorAll('[data-kopf-ersetzt]').forEach(e=>e.remove());
   const k=document.createElement('div');document.body.insertBefore(k,document.body.firstChild);
-  Lehrkram.kopf(k,{tool:'trainerwerk-nuliga',titel:'nuLiga-Konfigurator',untertitel:'trainerwerk · Admin',welt:'handball'});
+  Lehrkram.kopf(k,{tool:'trainerwerk-nuliga',titel:'nuLiga-Konfigurator',untertitel:'trainerwerk · Admin',welt:'handball',heim:{url:'/handball/trainerwerk/',titel:'trainerwerk'}});
   if(!Lehrkram.angemeldet())document.querySelectorAll('[data-lk-schalter]').forEach(e=>Lehrkram.layout.modusSchalter(e,'trainerwerk-nuliga'));}</script>
 </body>
 </html>

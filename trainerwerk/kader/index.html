@@ -157,6 +157,11 @@ tr[data-gsel]{cursor:pointer}
 <main>
 <!-- KADER -->
 <section id="t-kader">
+  <div class="card" id="mannschaft" hidden>
+    <h2>Mannschaft</h2>
+    <p class="muted" id="m-info"></p>
+    <div class="row"><select id="m-wahl" aria-label="Mannschaft aus Gruppen &amp; Teams"></select><a class="btn sm" id="m-verwalten">Gruppen &amp; Teams verwalten ›</a></div>
+  </div>
   <div class="card">
     <h2 id="k-title">Spieler hinzufügen</h2>
     <div class="row">
@@ -325,11 +330,11 @@ tr[data-gsel]{cursor:pointer}
 <div id="ghost"></div>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js?v=3"></script>
+<script src="/lib/lehrkram.js?v=20261221b"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214e"></script>
-<script src="../shared/anleitung.js?v=20261214"></script>
+<script src="../shared/speicher.js?v=20261221a"></script>
+<script src="../shared/verein.js?v=20261221a"></script>
+<script src="../shared/anleitung.js?v=20261221"></script>
 <script>
 /* Farbe einer CSS-Variable als rgb() zur Zeichenzeit (SVG-Diagramme, hell/dunkel) */
 const CV=(()=>{let pr=null;return n=>{if(!pr){pr=document.createElement('i');pr.style.display='none';document.body.appendChild(pr);}pr.style.color='var('+n+')';return getComputedStyle(pr).color;};})();
@@ -1183,6 +1188,27 @@ async function boot(){
   await loadWurf();await loadTech();
   renderKPos();
   setTab(S.kader.length?(tab||'auf'):'kader');
+  mannschaftZeigen();
+}
+/* Mannschaft aus Konto › Gruppen & Teams wählen (dieselbe wie in der Anwesenheit) */
+async function mannschaftZeigen(){
+  const box=$('#mannschaft');if(!box||!Cloud.mannschaften)return;
+  const gs=await Cloud.mannschaften().catch(()=>[]);
+  if(!Cloud.user()||Cloud.user().lokal){box.hidden=true;return;}
+  box.hidden=false;$('#m-verwalten').href=Cloud.gruppenUrl();
+  const akt=gs.find(g=>g.id===S.gruppe);
+  $('#m-info').innerHTML=akt?'Spieler und Namen kommen aus <b>'+akt.name.replace(/</g,'&lt;')+'</b> (Konto › Gruppen &amp; Teams) und gelten auch in der Anwesenheit.'
+    :(gs.length?'Wähle deine Mannschaft aus Gruppen &amp; Teams – dann nutzen Kader und Anwesenheit dieselben Spieler.':'Noch keine Gruppe im Konto. Beim Speichern legt der Kader eine Gruppe „'+((window.Verein&&Verein.get().mannschaft)||'Mannschaft')+'“ an – oder lege sie unter Gruppen &amp; Teams an.');
+  const sel=$('#m-wahl');
+  sel.innerHTML=(akt?'':'<option value="">– Mannschaft wählen –</option>')+gs.map(g=>`<option value="${g.id}"${g.id===S.gruppe?' selected':''}>${g.name.replace(/</g,'&lt;')} (${g.mitglieder.length})${g.bereich==='schule'?' · Schule':''}</option>`).join('');
+  sel.hidden=!gs.length;
+  sel.onchange=async()=>{
+    const id=sel.value;if(!id||id===S.gruppe)return;
+    const g=gs.find(x=>x.id===id),andere=S.kader.filter(p=>p.mid&&!g.mitglieder.some(m=>m.id===p.mid)).length;
+    if(andere&&!confirm(`Kader auf „${g.name}“ umstellen? ${andere} Spieler der bisherigen Mannschaft werden aus dem Kader genommen (Bewertungen bleiben gespeichert).`)){sel.value=S.gruppe||'';return;}
+    const r=await Cloud.mannschaftWaehlen(S,id);save();render();mannschaftZeigen();
+    toast(`„${r.name}“: ${r.neu} Spieler übernommen`+(r.weg?`, ${r.weg} entfernt`:''));
+  };
 }
 let booted=false;
 Anleitung.knopf(document.getElementById('hilfe'),'kader','btn sm');

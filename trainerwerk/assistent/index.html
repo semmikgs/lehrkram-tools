@@ -100,7 +100,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     <!-- mit Verein aus dem Konto -->
     <div id="vMit" hidden>
       <div class="vkarte"><img id="vLogo" alt=""><div><b id="vName"></b><div class="muted" id="vRolle"></div></div></div>
-      <p class="muted">Name, Farben und Logos kommen aus deinem Konto (<a href="/konto/#verein">Konto › Mein Verein</a>) und gelten in allen Tools.</p>
+      <p class="muted">Name, Farben und Logos kommen aus deinem Konto (<a href="/konto/?zurueck=%2Fhandball%2Ftrainerwerk%2Fassistent%2F#verein">Konto › Mein Verein</a>) und gelten in allen Tools.</p>
     </div>
 
     <!-- angemeldet, noch kein Verein: drei Wege -->
@@ -108,7 +108,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
       <div class="wege">
         <label class="weg"><input type="radio" name="vweg" value="konto"><span><b>Verein im Konto einrichten</b><small>Layout-Code eingeben oder neuen Verein anlegen – beides an einer Stelle: Konto › Mein Verein. Danach geht es hier weiter.</small></span></label>
         <div class="wegfeld" data-weg="konto" hidden>
-          <a class="ib pri" href="/konto/#verein" target="_blank" rel="noopener">Konto › Mein Verein öffnen ↗</a>
+          <a class="ib pri" href="/konto/?zurueck=%2Fhandball%2Ftrainerwerk%2Fassistent%2F#verein">Konto › Mein Verein öffnen ›</a>
           <button class="ib" type="button" id="vUebernehmen">Fertig – Verein übernehmen</button> <span class="muted" id="vKontoStatus"></span>
         </div>
         <label class="weg"><input type="radio" name="vweg" value="lokal"><span><b>Ohne Verein weiter</b><small>Name, Farbe und Logo stellst du nur hier im trainerwerk ein. Einem Verein kannst du später beitreten.</small></span></label>
@@ -183,10 +183,10 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
 <div class="leiste" id="leiste" hidden><button class="ib" id="zurueck" type="button">← Zurück</button><button class="ib pri" id="weiter" type="button">Weiter →</button></div>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js?v=3"></script>
+<script src="/lib/lehrkram.js?v=20261221b"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261214c"></script>
-<script src="../shared/verein.js?v=20261214e"></script>
+<script src="../shared/speicher.js?v=20261221a"></script>
+<script src="../shared/verein.js?v=20261221a"></script>
 <script src="../shared/nuliga.js?v=1"></script>
 <script>
 (function () {
@@ -391,7 +391,7 @@ footer.fuss{text-align:center;font-size:12px;color:var(--muted);padding:14px 0}f
     $('fInfo').hidden = !kv; $('fLokal').hidden = !!kv;
     if (!kv) return;
     $('fInfoText').innerHTML = kv.vertreter
-      ? 'Farben und Logos eures Vereins stellst du als <b>Vereins-Admin</b> unter <a href="/konto/#verein" target="_blank" rel="noopener">Konto › Mein Verein</a> ein. Sie gelten in allen Tools. Hier musst du nichts tun.'
+      ? 'Farben und Logos eures Vereins stellst du als <b>Vereins-Admin</b> unter <a href="/konto/?zurueck=%2Fhandball%2Ftrainerwerk%2Fassistent%2F#verein">Konto › Mein Verein</a> ein. Sie gelten in allen Tools. Hier musst du nichts tun.'
       : 'Farben und Logos legt der Vereins-Admin eures Vereins im Konto fest. Hier musst du nichts tun.';
     vorschauZeichnen($('fVorschauInfo'), kv.farben);
   }
