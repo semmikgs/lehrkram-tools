@@ -113,7 +113,7 @@
   /* Mannschaft = Lerngruppe (handball) */
   const GRUPPEN = () => 'trainerwerk:gruppen:' + (user() || {}).id;
   async function gruppen() {
-    try { const g = await L().lerngruppen({ bereiche: ['handball', 'schule'] }); ls.set(GRUPPEN(), g); return g; }
+    try { const g = await L().lerngruppen({ bereiche: ['handball'] }); ls.set(GRUPPEN(), g); return g; }   // nur Handball-Gruppen
     catch (e) { return ls.get(GRUPPEN()) || []; }
   }
   function kaderMitNamen(d, gs) {

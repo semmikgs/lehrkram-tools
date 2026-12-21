@@ -330,9 +330,9 @@ tr[data-gsel]{cursor:pointer}
 <div id="ghost"></div>
 <div id="toast"></div>
 
-<script src="/lib/lehrkram.js?v=20261221b"></script>
+<script src="/lib/lehrkram.js?v=20261221c"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261221a"></script>
+<script src="../shared/speicher.js?v=20261221b"></script>
 <script src="../shared/verein.js?v=20261221a"></script>
 <script src="../shared/anleitung.js?v=20261221"></script>
 <script>
@@ -1197,10 +1197,10 @@ async function mannschaftZeigen(){
   if(!Cloud.user()||Cloud.user().lokal){box.hidden=true;return;}
   box.hidden=false;$('#m-verwalten').href=Cloud.gruppenUrl();
   const akt=gs.find(g=>g.id===S.gruppe);
-  $('#m-info').innerHTML=akt?'Spieler und Namen kommen aus <b>'+akt.name.replace(/</g,'&lt;')+'</b> (Konto › Gruppen &amp; Teams) und gelten auch in der Anwesenheit.'
-    :(gs.length?'Wähle deine Mannschaft aus Gruppen &amp; Teams – dann nutzen Kader und Anwesenheit dieselben Spieler.':'Noch keine Gruppe im Konto. Beim Speichern legt der Kader eine Gruppe „'+((window.Verein&&Verein.get().mannschaft)||'Mannschaft')+'“ an – oder lege sie unter Gruppen &amp; Teams an.');
+  $('#m-info').innerHTML=akt?'Spieler und Namen kommen aus <b>'+esc(akt.name)+'</b> (Konto › Gruppen &amp; Teams) und gelten auch in der Anwesenheit.'
+    :(gs.length?'Wähle deine Mannschaft aus Gruppen &amp; Teams – dann nutzen Kader und Anwesenheit dieselben Spieler.':'Noch keine Handball-Gruppe im Konto. Beim Speichern legt der Kader eine Gruppe „'+esc((window.Verein&&Verein.get().mannschaft)||'Mannschaft')+'“ an – oder lege sie unter Gruppen &amp; Teams an.');
   const sel=$('#m-wahl');
-  sel.innerHTML=(akt?'':'<option value="">– Mannschaft wählen –</option>')+gs.map(g=>`<option value="${g.id}"${g.id===S.gruppe?' selected':''}>${g.name.replace(/</g,'&lt;')} (${g.mitglieder.length})${g.bereich==='schule'?' · Schule':''}</option>`).join('');
+  sel.innerHTML=(akt?'':'<option value="">– Mannschaft wählen –</option>')+gs.map(g=>`<option value="${g.id}"${g.id===S.gruppe?' selected':''}>${esc(g.name)} (${g.mitglieder.length})</option>`).join('');
   sel.hidden=!gs.length;
   sel.onchange=async()=>{
     const id=sel.value;if(!id||id===S.gruppe)return;
