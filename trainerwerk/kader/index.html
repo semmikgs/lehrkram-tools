@@ -332,7 +332,7 @@ tr[data-gsel]{cursor:pointer}
 
 <script src="/lib/lehrkram.js?v=20261221c"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261221c"></script>
+<script src="../shared/speicher.js?v=20261221d"></script>
 <script src="../shared/verein.js?v=20261221a"></script>
 <script src="../shared/anleitung.js?v=20261221"></script>
 <script>
@@ -545,7 +545,7 @@ $('#k-save').addEventListener('click',()=>{
 function renderKader(){
   const list=byNr();
   $('#k-count').textContent='('+list.length+')';
-  $('#k-list').innerHTML=list.length?list.map(p=>`<div class="item"><div class="nrb">${esc(p.nr)}</div><div class="grow"><b>${esc(p.name)}</b>${(p.pos||[]).map(k=>favOf(p.pos,p.fav)===k&&p.pos.length>1?`<span class="tag fav">${k}★</span>`:`<span class="tag">${k}</span>`).join('')||'<span class="muted">keine Position</span>'}${S.cfg.defPos&&(p.dpos||[]).length?' <span class="muted" style="font-size:11px">Abw.</span>'+p.dpos.map(k=>favOf(p.dpos,p.dfav)===k&&p.dpos.length>1?`<span class="tag fav">${k}★</span>`:`<span class="tag">${k}</span>`).join(''):''}${p.lh?'<span class="tag" style="background:var(--silver);color:#0d0e11">Linkshänder</span>':''}${(t=>t.length?`<span class="tag" data-wv="${p.id}" title="Verlauf anzeigen" style="cursor:pointer">🤾 ${t.map(w=>kmh(w.v)).join(' · ')} km/h ›</span>`:'')(top3(p.id))}${techTag(p.id)}</div><button class="btn sm" data-edit="${p.id}">Bearbeiten</button><button class="btn sm del" data-del="${p.id}">✕</button></div>`).join(''):'<div class="muted">Noch keine Spieler angelegt.</div>';
+  $('#k-list').innerHTML=list.length?list.map(p=>`<div class="item"><div class="nrb">${esc(p.nr)}</div><div class="grow"><b>${esc(p.name)}</b>${(p.pos||[]).map(k=>favOf(p.pos,p.fav)===k&&p.pos.length>1?`<span class="tag fav">${k}★</span>`:`<span class="tag">${k}</span>`).join('')||'<span class="muted">keine Position</span>'}${S.cfg.defPos&&(p.dpos||[]).length?' <span class="muted" style="font-size:11px">Abw.</span>'+p.dpos.map(k=>favOf(p.dpos,p.dfav)===k&&p.dpos.length>1?`<span class="tag fav">${k}★</span>`:`<span class="tag">${k}</span>`).join(''):''}${p.lh?'<span class="tag" style="background:var(--silver);color:#0d0e11">Linkshänder</span>':''}${(t=>t.length?`<span class="tag" data-wv="${p.id}" title="Verlauf anzeigen" style="cursor:pointer">🤾 ${t.map(w=>kmh(w.v)).join(' · ')} km/h ›</span>`:'')(top3(p.id))}${techTag(p.id)}${p.weg?'<div class="muted" style="color:#b45309;font-size:12px">⚠ nicht mehr in Gruppen &amp; Teams – mit ✕ aus dem Kader entfernen</div>':''}</div><button class="btn sm" data-edit="${p.id}">Bearbeiten</button><button class="btn sm del" data-del="${p.id}">✕</button></div>`).join(''):'<div class="muted">Noch keine Spieler angelegt.</div>';
 }
 $('#k-list').addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');

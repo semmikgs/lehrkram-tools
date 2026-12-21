@@ -120,14 +120,17 @@
     if (!d || !Array.isArray(d.kader)) return d;
     const g = gs.find((x) => x.id === d.gruppe), alias = {};
     ((g && g.mitglieder) || []).forEach((m) => { alias[m.id] = m.alias; });
-    d.kader.forEach((p) => { if (p.mid && alias[p.mid] != null) p.name = alias[p.mid]; else if (!p.name) p.name = p.nr ? '#' + p.nr : '?'; });
+    d.kader.forEach((p) => { if (p.mid && alias[p.mid] != null) { p.name = alias[p.mid]; delete p.weg; } else if (!p.name) p.name = p.nr ? '#' + p.nr : '?'; });
     return d;
   }
   let kaderKette = Promise.resolve();
-  // Spieler ohne Mitglied anlegen, Umbenennungen übertragen; schreibt mid/gruppe in das Objekt des Kadertools zurück
+  // Beim Speichern: Spieler OHNE Mitglied anlegen, Umbenennungen übertragen; schreibt mid/gruppe zurück.
+  // Nur mit frischer Liste vom Server (sonst später). Spieler, deren Mitglied unter Gruppen & Teams entfernt wurde,
+  // werden NICHT neu angelegt, sondern als „weg“ markiert – der Trainer entfernt sie im Kader selbst.
   async function mannschaftAbgleichen(d) {
     if (!d || !Array.isArray(d.kader)) return;
-    const gs = await gruppen();
+    let gs;
+    try { gs = await L().lerngruppen({ bereiche: ['handball'] }); ls.set(GRUPPEN(), gs); } catch (e) { return; }
     let g = d.gruppe && gs.find((x) => x.id === d.gruppe);
     if (!g && navigator.onLine !== false) {
       const v = (await sp.laden('verein', STD)) || {};
@@ -142,7 +145,8 @@
     }
     if (!g) return;
     const alias = {}; (g.mitglieder || []).forEach((m) => { alias[m.id] = m; });
-    const neu = d.kader.filter((p) => !p.mid || !alias[p.mid]);
+    d.kader.forEach((p) => { if (p.mid && !alias[p.mid]) p.weg = true; else delete p.weg; });
+    const neu = d.kader.filter((p) => !p.mid);
     if (neu.length) {
       const m = await L().mitgliederHinzufuegen(g.id, neu.map((p) => ({ alias: String(p.name || '').trim() || '?' })));
       [...m].sort((a, b) => a.position - b.position).forEach((x, i) => { if (neu[i]) { neu[i].mid = x.id; (g.mitglieder = g.mitglieder || []).push(x); } });
@@ -155,7 +159,7 @@
   }
   function kaderOhneNamen(d) {
     const x = JSON.parse(JSON.stringify(d));
-    (x.kader || []).forEach((p) => { if (p.mid) delete p.name; });
+    (x.kader || []).forEach((p) => { if (p.mid && !p.weg) delete p.name; });   // Name bleibt nur bei „weg“ (sonst ginge er verloren)
     return x;
   }
   const wurfOhneNamen = (d) => {
@@ -510,6 +514,8 @@
     const g = gs.find((x) => x.id === gruppeId);
     if (!g) return null;
     d.kader = d.kader || [];
+    const mids = new Set((g.mitglieder || []).map((m) => m.id));
+    d.kader.forEach((p) => { if (p.mid && !mids.has(p.mid)) p.weg = true; else delete p.weg; });   // nur markieren
     const da = new Set(d.kader.map((p) => p.mid).filter(Boolean));
     let neu = 0;
     [...(g.mitglieder || [])].sort((a, b) => a.position - b.position).forEach((m) => {
