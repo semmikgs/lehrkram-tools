@@ -332,7 +332,7 @@ tr[data-gsel]{cursor:pointer}
 
 <script src="/lib/lehrkram.js?v=20261221c"></script>
 <script src="../shared/beispiel.js?v=1"></script>
-<script src="../shared/speicher.js?v=20261221b"></script>
+<script src="../shared/speicher.js?v=20261221c"></script>
 <script src="../shared/verein.js?v=20261221a"></script>
 <script src="../shared/anleitung.js?v=20261221"></script>
 <script>
@@ -1197,12 +1197,13 @@ async function mannschaftZeigen(){
   if(!Cloud.user()||Cloud.user().lokal){box.hidden=true;return;}
   box.hidden=false;$('#m-verwalten').href=Cloud.gruppenUrl();
   const akt=gs.find(g=>g.id===S.gruppe);
-  // Bei jedem Öffnen mit der Gruppe abgleichen: neue Mitglieder aus Gruppen & Teams kommen in den Kader,
-  // dort entfernte verschwinden (vorher kamen Spieler nur beim Umschalten der Mannschaft herein)
+  // Bei jedem Öffnen ergänzen: neue Mitglieder aus Gruppen & Teams kommen in den Kader (nur mit frischer Liste vom
+  // Server, nie entfernen). Danach normal weiterzeichnen.
   if(akt&&!mannschaftZeigen.laeuft){
     mannschaftZeigen.laeuft=true;
-    try{const r=await Cloud.mannschaftWaehlen(S,akt.id);
-      if(r.neu||r.weg){save();render();toast(`„${r.name}“: `+(r.neu?`${r.neu} Spieler übernommen`:'')+(r.neu&&r.weg?', ':'')+(r.weg?`${r.weg} entfernt`:''));return;}}
+    try{const r=await Cloud.mannschaftErgaenzen(S,akt.id);
+      if(r&&r.neu){save();render();toast(`„${r.name}“: ${r.neu} Spieler übernommen`);}}
+    catch(e){}
     finally{mannschaftZeigen.laeuft=false;}
   }
   $('#m-info').innerHTML=akt?'Spieler und Namen kommen aus <b>'+esc(akt.name)+'</b> (Konto › Gruppen &amp; Teams) und gelten auch in der Anwesenheit.'

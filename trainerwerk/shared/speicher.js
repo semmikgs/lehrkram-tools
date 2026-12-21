@@ -501,11 +501,29 @@
     d.gruppe = g.id;
     return { neu, weg, name: g.name };
   }
+  // Automatischer Abgleich beim Öffnen: nur mit einer FRISCHEN Liste vom Server (kein Rückgriff auf den Cache)
+  // und nur ergänzen, nie entfernen – sonst gingen bei veralteter Liste Spieler samt Bewertungen verloren. → { neu, name } | null
+  async function mannschaftErgaenzen(d, gruppeId) {
+    if (!d || !gruppeId || !angemeldet()) return null;
+    let gs;
+    try { gs = await L().lerngruppen({ bereiche: ['handball'] }); ls.set(GRUPPEN(), gs); } catch (e) { return null; }
+    const g = gs.find((x) => x.id === gruppeId);
+    if (!g) return null;
+    d.kader = d.kader || [];
+    const da = new Set(d.kader.map((p) => p.mid).filter(Boolean));
+    let neu = 0;
+    [...(g.mitglieder || [])].sort((a, b) => a.position - b.position).forEach((m) => {
+      if (da.has(m.id)) return;
+      d.kader.push({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: m.alias || '?', nr: '', pos: [], mid: m.id });
+      neu++;
+    });
+    return { neu, name: g.name };
+  }
   const gruppenUrl = () => '/konto/?zurueck=' + encodeURIComponent(location.pathname) + '#gruppen';
 
   window.Cloud = {
     load, save, flush, logout, zurAnmeldung, requireLogin, user, lokal, speicher,
-    mannschaften, mannschaftWaehlen, gruppenUrl,
+    mannschaften, mannschaftWaehlen, mannschaftErgaenzen, gruppenUrl,
     on: (f) => listeners.add(f),
     beispiel: {
       DOKS: B_DOKS, NAMEN: B_NAMEN,
