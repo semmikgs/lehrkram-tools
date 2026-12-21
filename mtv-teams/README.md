@@ -10,7 +10,7 @@ darunter alle anderen MTV-Teams kurz (Tabellenplatz, nächstes Spiel mit Gegner,
 
 ## Abhängigkeit
 Baut auf **trainerwerk** auf: Staffeln und Daten stehen in `tw_nuliga_staffel`, abgerufen von `trainerwerk/server/nuliga/abruf.py`.
-Teamseiten-Staffeln sind `dauerhaft` (werden auch ohne Trainer-Nutzung abgerufen). Pausieren/Löschen einer Staffel im nuLiga-Konfigurator.
+nuLiga wird nur bei Bedarf abgerufen: Der Aufruf einer Teamseite (`mtvteam_team`) setzt `angefragt`; ohne Aufrufe wird nichts geholt (kein `dauerhaft` mehr). Pausieren/Löschen einer Staffel im nuLiga-Konfigurator.
 **Reihenfolge beim Einspielen:** erst SQL von trainerwerk, dann dieses.
 
 ## Gespeicherte Daten

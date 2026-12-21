@@ -7,5 +7,5 @@
   "sql": [
     "server/setup.sql"
   ],
-  "hinweis": "Speichern eines Teams übernimmt ein frisches Ergebnis von „Link prüfen“ (kein zweiter Abruf; braucht vorher das SQL von trainerwerk); mtvteam_admin_liste nennt die Staffel, damit der nuLiga-Konfigurator die Teamnamen zeigt."
+  "hinweis": "nuLiga nur noch bei Bedarf: dauerhaft entfällt (einmalig für alle Staffeln ausgeschaltet), der Aufruf einer Teamseite setzt nur angefragt (höchstens alle 10 min) und nichts anderes."
 }

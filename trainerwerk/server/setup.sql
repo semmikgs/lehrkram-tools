@@ -108,6 +108,20 @@ update public.tw_nuliga_regel
        geaendert = now()
  where id = 1 and not coalesce(regel -> 'abruf' ? 'modus', false);
 
+-- Einmalig (21.12.2026 abends, Entscheidung Ole): nuLiga NUR NOCH AUF BEDARF – kein Zeitplan mehr.
+-- Abgerufen wird eine Staffel nur, wenn jemand ihre Daten aktiv aufruft (trainerwerk, Anwesenheit, Teamseite; Kalender-Abos
+-- zählen nicht) und dann nur, wenn nötig: Stand älter als zufällig 12–36 h, am Tag vor einem eigenen Spiel, oder nach
+-- Ende eines eigenen Spiels (+10–12 min). Ausgeführt 3–15 min nach dem Aufruf, nur 08–23 Uhr (sonst am Morgen).
+-- Der Admin kann die Werte danach im Konfigurator ändern; die übrigen Teile der Regel bleiben unverändert.
+alter table public.tw_nuliga_staffel add column if not exists geplant timestamptz;   -- vom Skript gesetzt: Abruf um …
+update public.tw_nuliga_regel
+   set vorher = regel,
+       regel = jsonb_set(regel, '{abruf}', coalesce(regel -> 'abruf', '{}'::jsonb)
+         || '{"modus": "bedarf", "bedarf_seit": "2026-12-21", "alter_std": [12, 36], "verzoegerung_min": [3, 15],
+              "fenster": ["08:00", "23:00"], "nach_spiel_min": [10, 12], "spieldauer_min": 60}'::jsonb),
+       geaendert = now()
+ where id = 1 and not coalesce(regel -> 'abruf' ? 'bedarf_seit', false);
+
 -- ---------- Hilfsfunktionen ----------
 
 -- Link zerlegen; Fehler mit verständlicher Meldung

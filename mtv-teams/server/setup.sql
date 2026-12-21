@@ -76,12 +76,13 @@ begin
       'gegner', case when heim then n ->> 'gast' else n ->> 'heim' end) end);
 end $$;
 
--- „dauerhaft“ der Staffeln an die Einträge anpassen (Teamseiten-Staffeln werden auch ohne Trainer abgerufen)
+-- „dauerhaft“ entfällt (Entscheidung 21.12.2026): eine Teamseite hält ihre Staffel nur durch Aufrufe im Abruf
+-- (mtvteam_team setzt angefragt). Funktion bleibt für ältere Aufrufer erhalten und schaltet dauerhaft nur aus.
 create or replace function public.mtvteam_dauerhaft(p_staffel text) returns void
 language sql security definer set search_path = '' as $$
-  update public.tw_nuliga_staffel s set dauerhaft = exists (select 1 from public.mtvteam_eintrag e where e.staffel = s.id)
-   where s.id = p_staffel;
+  update public.tw_nuliga_staffel s set dauerhaft = false where s.id = p_staffel and s.dauerhaft;
 $$;
+update public.tw_nuliga_staffel set dauerhaft = false where dauerhaft;
 
 -- ---------- Öffentlich ----------
 
@@ -91,14 +92,19 @@ language sql stable security definer set search_path = '' as $$
     from public.mtvteam_eintrag e join public.tw_nuliga_staffel s on s.id = e.staffel
 $$;
 
+-- Aufruf einer Teamseite = aktiver Zugriff: setzt nur angefragt (höchstens alle 10 min), sonst nichts
 create or replace function public.mtvteam_team(p_id uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', e.id, 'name', e.name, 'liga', e.liga, 'team', e.team,
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.tw_nuliga_staffel s set angefragt = now()
+    from public.mtvteam_eintrag e
+   where e.id = p_id and s.id = e.staffel and s.angefragt < now() - interval '10 minutes';
+  return (select jsonb_build_object('id', e.id, 'name', e.name, 'liga', e.liga, 'team', e.team,
            'exakt', public.mtvteam_exakt(s.daten, e.team),
            'link', s.link, 'stand', s.stand, 'daten', s.daten)
     from public.mtvteam_eintrag e join public.tw_nuliga_staffel s on s.id = e.staffel
-   where e.id = p_id
-$$;
+   where e.id = p_id);
+end $$;
 
 -- Spiele aller Teams in den nächsten p_tage Tagen (für „Heim“ / „Auswärts“), sortiert nach Anpfiff
 create or replace function public.mtvteam_termine(p_tage int default 14) returns jsonb
@@ -145,7 +151,7 @@ begin
     from public.mtvteam_eintrag e join public.tw_nuliga_staffel s on s.id = e.staffel), '[]'::jsonb);
 end $$;
 
--- Anlegen (p_id null) oder ändern; legt die Staffel bei Bedarf an (wie trainerwerk) und hält sie dauerhaft aktiv
+-- Anlegen (p_id null) oder ändern; legt die Staffel bei Bedarf an (wie trainerwerk)
 create or replace function public.mtvteam_speichern(p_id uuid, p_link text, p_team text, p_name text,
                                                     p_liga text default null, p_reihenfolge int default 0) returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -158,9 +164,9 @@ begin
   if n = '' or length(n) > 60 then raise exception 'Bitte einen Anzeigenamen angeben (max. 60 Zeichen).' using errcode = '22023'; end if;
   if length(g) > 80 then raise exception 'Liga zu lang (max. 80 Zeichen).' using errcode = '22023'; end if;
   select * into l from public.tw_nuliga_link(p_link);
-  insert into public.tw_nuliga_staffel (id, link, host, basis, championship, gruppe, verband, angelegt_von, teams, dauerhaft, jetzt_abrufen)
-  values (l.id, l.link, l.host, l.basis, l.championship, l.gruppe, l.verband, auth.uid(), array[t], true, true)
-  on conflict (id) do update set angefragt = now(), dauerhaft = true,
+  insert into public.tw_nuliga_staffel (id, link, host, basis, championship, gruppe, verband, angelegt_von, teams, jetzt_abrufen)
+  values (l.id, l.link, l.host, l.basis, l.championship, l.gruppe, l.verband, auth.uid(), array[t], true)
+  on conflict (id) do update set angefragt = now(),
     teams = case when t = any (public.tw_nuliga_staffel.teams) then public.tw_nuliga_staffel.teams
                  else public.tw_nuliga_staffel.teams || t end,
     jetzt_abrufen = public.tw_nuliga_staffel.jetzt_abrufen or public.tw_nuliga_staffel.daten is null;
@@ -173,7 +179,6 @@ begin
     if alt is null then raise exception 'Eintrag unbekannt.' using errcode = '22023'; end if;
     update public.mtvteam_eintrag set staffel = l.id, team = t, name = n, liga = g, reihenfolge = coalesce(p_reihenfolge, 0)
      where id = p_id returning id into i;
-    if alt <> l.id then perform public.mtvteam_dauerhaft(alt); end if;
   end if;
   return i;
 end $$;
@@ -185,7 +190,7 @@ begin
   if not kern.ist_admin() then raise exception 'Nur für Admins.' using errcode = '42501'; end if;
   delete from public.mtvteam_eintrag where id = p_id returning staffel into alt;
   if alt is null then raise exception 'Eintrag unbekannt.' using errcode = '22023'; end if;
-  perform public.mtvteam_dauerhaft(alt);   -- Staffel bleibt (für Trainer), läuft aber nicht mehr dauerhaft
+  -- Staffel bleibt (für Trainer); abgerufen wird sie nur noch bei Bedarf
 end $$;
 
 -- ---------- Rechte ----------

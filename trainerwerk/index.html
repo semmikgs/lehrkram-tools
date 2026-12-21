@@ -212,7 +212,7 @@ async function training(){
       h+=`<div class="train"><div class="lbl">${esc(g.name)} · ${ART[t.art]||'Termin'} ${inDays(dd)}</div>
         <div><b>${Kal.wd(t.datum)} ${t.datum.split('-').reverse().join('.')}${zeit}</b>${t.ort?'<br><span class="muted">'+esc(t.ort)+'</span>':''}</div>
         <div class="zahlen"><span class="j">✓ ${ja} dabei</span> <span class="n">✗ ${nein} abgesagt</span>${auto?'':` <span class="o">? ${offen} offen</span>`} <span class="muted">von ${sp.length}</span></div></div>`;
-      if(dd<=2)NOTES.train.push({p:dd,ic:'📋',t:`${ART[t.art]||'Termin'} ${inDays(dd)}${t.beginn?' '+t.beginn:''}: ${ja} dabei`,s:`${g.name}${nein?' · '+nein+' abgesagt':''}${!auto&&offen?' · '+offen+' offen':''}`,href:Verein.url(v.anwesenheit)});
+      if(dd<=2)NOTES.train.push({p:dd,ic:'📋',t:`${ART[t.art]||'Termin'} ${inDays(dd)}${t.beginn?' '+t.beginn:''}: ${ja} dabei`,s:esc(`${g.name}${nein?' · '+nein+' abgesagt':''}${!auto&&offen?' · '+offen+' offen':''}`),href:Verein.url(v.anwesenheit)});
     }
     // nuLiga meldet Verlegungen/abgesetzte Spiele (Anwesenheit liest nur die vorhandenen Abrufdaten, kein eigener Abruf)
     const ml=await rpc('anw_t_nuliga_meldungen').catch(()=>[]);
@@ -224,7 +224,7 @@ async function training(){
         const alt=m.alt?`bisher ${Kal.wd(m.alt.datum)} ${de(m.alt.datum)} ${esc(m.alt.zeit||'')}`:`${Kal.wd(m.datum)} ${de(m.datum)} ${esc(m.zeit||'')}`;
         NOTES.train.push({p:-1,ic:'⚠️',t:esc(`Spiel gegen ${m.gegner||'?'}: ${m.status==='fehlt'?'abgesetzt?':'verlegt?'}`),s:esc(m.gruppe_name),href:anwUrl+'trainer.html',cls:'red'});
         return `<div style="margin:6px 0"><b>${esc(m.gruppe_name)} · ${m.heim?'vs.':'@'} ${esc(m.gegner||'?')}</b><div class="muted">${alt} → ${was}</div>
-          <div class="links">${/^https:\/\/[a-z0-9.-]+\.liga\.nu\//.test(m.link||'')?`<a href="${esc(m.link)}" target="_blank" rel="noopener">auf nuLiga prüfen ↗</a>`:''}
+          <div class="links">${/^https:\/\/[a-z0-9.-]+\.liga\.nu\//.test(m.link||'')?`<a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">auf nuLiga prüfen ↗</a>`:''}
           ${m.status==='geaendert'?`<a href="#" data-nl-ok="${esc(m.gruppe)}|${esc(m.schluessel)}">Übernehmen</a>`:''}<a href="#" data-nl-ign="${esc(m.termin)}">${m.status==='fehlt'?'Verknüpfung lösen':'Ignorieren'}</a></div></div>`;}).join('')+`</div>`;
     }
     $('#train').innerHTML=h;
@@ -292,14 +292,14 @@ async function nuliga(){
       h+=`<div class="game"><div class="lbl">Nächstes Spiel · ${inDays(dd)}</div><div class="teams">${teamHtml(next.heim)}<br>${teamHtml(next.gast)}</div>
         <div class="when" style="grid-column:1/-1">${Kal.wd(next.iso)} ${next.datum} · Anpfiff ${next.zeit}${hl?'<br>'+esc(hl.name)+' · '+esc(hl.adresse):''}</div>
         <div class="links" style="grid-column:1/-1">${hl?`<a href="https://maps.google.com/?q=${encodeURIComponent(hl.adresse)}">📍 Route</a>`:''}${Verein.get().spiele?`<a href="${Verein.url(Verein.get().spiele).replace(/\/?$/,'/')}kalender/spiel-${next.nr}.ics">📅 Kalender</a>`:''}</div></div>`;
-      if(dd<=7)NOTES.games.push({p:dd,ic:'🤾',t:`Spiel ${inDays(dd)}: ${next.heim.includes(TEAM)?'vs. '+next.gast:'@ '+next.heim}`,s:`${Kal.wd(next.iso)} ${next.datum}, Anpfiff ${next.zeit}${hl?' · '+hl.name:''}`,cls:dd<=1?'red':''});
+      if(dd<=7)NOTES.games.push({p:dd,ic:'🤾',t:esc(`Spiel ${inDays(dd)}: ${next.heim.includes(TEAM)?'vs. '+next.gast:'@ '+next.heim}`),s:esc(`${Kal.wd(next.iso)} ${next.datum}, Anpfiff ${next.zeit}${hl?' · '+hl.name:''}`),cls:dd<=1?'red':''});
     }
     if(last){const r=result(last);
       h+=`<div class="game"><div class="lbl">Letztes Spiel · ${last.datum}</div><div class="teams">${teamHtml(last.heim)}<br>${teamHtml(last.gast)}</div><div class="res ${r}">${esc(last.erg)}</div></div>`;}
     $('#games').innerHTML=h||'<div class="muted">Keine Spiele gefunden.</div>';
     $('#games').classList.remove('muted');
     $('#tab').innerHTML=`<table class="tab"><tr><th>#</th><th style="text-align:left">Team</th><th>Sp</th><th>Diff</th><th>Pkt</th></tr>${d.tabelle.map(t=>`<tr class="${t.team.includes(TEAM)?'mtv':''}"><td>${t.rang}</td><td class="t">${esc(t.team)}</td><td>${t.spiele}</td><td>${t.diff}</td><td>${t.punkte}</td></tr>`).join('')}</table>`;
-    $('#stand').textContent='Stand '+new Date(d.stand).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+hinweis;
+    $('#stand').textContent='Stand '+new Date(d.stand).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+hinweis+(Date.now()-new Date(d.stand)>3*864e5?' · älter als 3 Tage – wird beim nächsten Abruf aktualisiert':'');
   }catch(e){$('#games').textContent='Spielplan gerade nicht erreichbar.';$('#c-tab').hidden=true;}
   renderNotes();
 }

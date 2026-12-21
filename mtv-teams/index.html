@@ -319,7 +319,7 @@
     html += '</section>';
     html += `<div class="status">Stand nuLiga: ${team.stand ? new Date(team.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr' : '–'}<br>wird vor Spieltagen und nach den Spielen automatisch abgeglichen</div>`;
     app.innerHTML = html;
-    $('quelle').innerHTML = team.link && /^https:\/\/[a-z0-9.-]+\.liga\.nu\//i.test(team.link) ? `Daten: <a href="${esc(team.link)}" target="_blank" rel="noopener">nuLiga (offizielle Seite)</a><br>` : '';
+    $('quelle').innerHTML = team.link && /^https:\/\/[a-z0-9.-]+\.liga\.nu\//i.test(team.link) ? `Daten: <a href="${esc(team.link)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">nuLiga (offizielle Seite)</a><br>` : '';
 
     app.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { ansicht.reiter = b.dataset.r; teamZeichnen(); });
     const al = app.querySelector('[data-alle]'); if (al) al.onclick = () => { ansicht.alle = !ansicht.alle; teamZeichnen(); };

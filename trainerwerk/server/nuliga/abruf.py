@@ -11,6 +11,14 @@ Ein Durchlauf:
        * nach jedem Spiel eines eingetragenen Teams: Spielende (Anpfiff + spieldauer_min) + zufällig 8–15 min,
        * hat die Staffel gar keine kommenden Spiele mehr (Saisonpause): einmal pro Woche an einem zufälligen Tag,
          damit ein neuer Spielplan gefunden wird (abruf.ruhe_tage, Standard 7).
+     Regel mit abruf.modus = "bedarf" (seit 21.12.2026, Standard): KEIN Zeitplan. Eine Staffel wird nur geholt, wenn
+       jemand ihre Daten aktiv aufgerufen hat (tw_nuliga_staffel.angefragt neuer als der letzte Abruf – gesetzt von
+       trainerwerk, Anwesenheit und Teamseite, nicht von Kalender-Abos) UND es zu diesem Zeitpunkt nötig war:
+         * Stand älter als zufällig alter_std (12–36 h, je Staffel und Stand neu gewürfelt),
+         * am Tag vor einem Spiel eines eingetragenen Teams (einmal an diesem Tag),
+         * nach Ende eines eigenen Spiels (Anpfiff + spieldauer_min + nach_spiel_min, 10–12 min).
+       Ausgeführt zufällig verzoegerung_min (3–15 min) nach dem ersten Durchlauf, der den Bedarf sieht – nur im
+       fenster (08–23 Uhr), sonst am nächsten Morgen. Ohne neuen Aufruf: nie.
      Ohne modus: wie früher feste Zeiten (abruf.zeiten) und vor_spiel_min/nach_spiel_min.
      Außerdem: wenn ein Trainer selbst aktualisiert hat (einmal am Tag) oder der Admin „neu abrufen“ wählt (jetzt_abrufen).
      Je Durchlauf höchstens 2 Staffeln, zwischen zwei Seiten 2–6 s Pause (zufällig).
@@ -423,6 +431,44 @@ def letzter_termin_zufall(a, daten, teams, sid, nun):
     return max(vorbei) if vorbei else None
 
 
+def bedarf(a, daten, teams, sid, stand, zugriff):
+    """modus "bedarf": War ein Abruf zum Zeitpunkt des letzten Aufrufs (zugriff) nötig?"""
+    if not daten or stand is None:
+        return True
+    tz = jetzt().tzinfo
+    stand, zugriff = stand.astimezone(tz), zugriff.astimezone(tz)
+    lo, hi = (list(a.get("alter_std") or [12, 36]) + [36])[:2]
+    if zugriff - stand >= datetime.timedelta(hours=_wuerfel(sid, "alter", stand.isoformat()).uniform(lo, hi)):
+        return True
+    spiele = anpfiffe(daten, teams)
+    morgen = zugriff.date() + datetime.timedelta(days=1)
+    if any(t.date() == morgen for t in spiele) and stand.date() < zugriff.date():
+        return True                                          # Tag vor dem Spiel: einmal an diesem Tag
+    nach = a.get("nach_spiel_min", [10, 12])
+    nach = (nach, nach) if isinstance(nach, (int, float)) else (tuple(nach) + (nach[0],))[:2]
+    dauer = a.get("spieldauer_min", 60)
+    for t in spiele:
+        ende = t + datetime.timedelta(minutes=dauer + _wuerfel(sid, "spiel", t.isoformat()).uniform(nach[0], nach[1]))
+        if stand < ende <= zugriff:
+            return True                                      # nach dem Spiel: Ergebnis holen
+    return False
+
+
+def bedarf_zeit(a, sid, ab):
+    """Abrufzeit: ab + zufällig verzoegerung_min, nur im fenster (sonst am nächsten Morgen + Verzögerung)."""
+    lo, hi = (list(a.get("verzoegerung_min") or [3, 15]) + [15])[:2]
+    w = _wuerfel(sid, "bedarf", ab.isoformat())
+    t = ab + datetime.timedelta(minutes=w.uniform(lo, hi))
+    von, bis = (a.get("fenster") or ["08:00", "23:00"])[:2]
+    von, bis = _uhrzeit(von, 480), _uhrzeit(bis, 1380)
+    minute = t.hour * 60 + t.minute
+    if von <= minute < bis:
+        return t
+    tag = t.date() if minute < von else t.date() + datetime.timedelta(days=1)
+    start = datetime.datetime.combine(tag, datetime.time(von // 60, von % 60), tzinfo=t.tzinfo)
+    return start + datetime.timedelta(minutes=w.uniform(lo, hi))
+
+
 def letzter_termin(regel, daten, teams, nun=None, sid=""):
     """Letzter Abrufzeitpunkt ≤ jetzt nach der Regel (feste Zeiten heute/gestern, vor und nach eigenen Spielen)."""
     a = regel.get("abruf", {})
@@ -499,6 +545,8 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
 
     # 2. fällige Staffeln (nur eingetragene und zuletzt genutzte)
     a = regel.get("abruf", {})
+    if a.get("modus") == "bedarf":
+        return bedarf_durchlauf(cur, a, regel, max_staffeln, geteilte_hallen)
     # pausiert/dauerhaft gibt es erst nach dem Einspielen von setup.sql – vorher ohne sie weiterlaufen
     cur.execute("""select count(*) from information_schema.columns where table_schema = 'public'
                    and table_name = 'tw_nuliga_staffel' and column_name in ('pausiert', 'dauerhaft')""")
@@ -528,6 +576,41 @@ def durchlauf(con, max_tests=5, max_staffeln=2):
             cur.execute("update public.tw_nuliga_staffel set abgerufen = now(), fehler = %s where id = %s", (str(e)[:500], sid))
             if isinstance(e, Abgelehnt):
                 return                   # Ablehnung: keine weiteren Staffeln, 24 h Pause (Schritt 0)
+
+
+def bedarf_durchlauf(cur, a, regel, max_staffeln, geteilte_hallen):
+    """modus "bedarf": nur nach aktivem Aufruf und nur wenn nötig (siehe Kopf der Datei). Kein Zeitplan."""
+    from psycopg2.extras import Json
+    nun = jetzt()
+    cur.execute("""select id, link, daten, teams, abgerufen, stand, angefragt, jetzt_abrufen, geplant
+                   from public.tw_nuliga_staffel
+                   where not pausiert and (jetzt_abrufen or geplant is not null
+                         or angefragt > coalesce(abgerufen, '-infinity'::timestamptz))""")
+    faellig = []
+    for sid, link, alt, teams, abgerufen, stand, angefragt, selbst, geplant in cur.fetchall():
+        if selbst:                                   # Trainer „aktualisieren“ / Admin „neu abrufen“: gleich
+            faellig.append((sid, link, alt, True))
+            continue
+        if geplant is None:
+            if angefragt and (abgerufen is None or angefragt > abgerufen) and bedarf(a, alt, teams, sid, stand, angefragt):
+                geplant = bedarf_zeit(a, sid, nun)
+                cur.execute("update public.tw_nuliga_staffel set geplant = %s where id = %s", (geplant, sid))
+            else:
+                continue
+        if geplant <= nun:
+            faellig.append((sid, link, alt, False))
+    random.shuffle(faellig)
+    for sid, link, alt, selbst in faellig[:max_staffeln]:
+        cur.execute("update public.tw_nuliga_staffel set jetzt_abrufen = false, geplant = null where id = %s", (sid,))
+        leser = Leser(regel)
+        try:
+            erg = leser.lesen(link, None, (alt or {}).get("hallen"), geteilte_hallen(link), None if selbst else alt)
+            cur.execute("update public.tw_nuliga_staffel set daten = %s, stand = now(), abgerufen = now(), fehler = null where id = %s",
+                        (Json(erg), sid))
+        except Exception as e:
+            cur.execute("update public.tw_nuliga_staffel set abgerufen = now(), fehler = %s where id = %s", (str(e)[:500], sid))
+            if isinstance(e, Abgelehnt):
+                return
 
 
 def main():

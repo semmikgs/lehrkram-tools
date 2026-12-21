@@ -8,5 +8,5 @@
     "server/setup.sql"
   ],
   "speicher": true,
-  "hinweis": "nuLiga-Abruf sparsam: Regel einmalig auf Zufall umgestellt (1x am Tag vor Spieltagen, 8–15 min nach eigenen Spielen, Kontaktadresse), neu tw_nuliga_aus_test (Prüfergebnis wird übernommen statt neu abzurufen) und tw_nuliga_sperre (Pause nach Ablehnung, Hinweis im Konfigurator)."
+  "hinweis": "nuLiga nur noch bei Bedarf: Regel einmalig auf modus „bedarf“ umgestellt (kein Zeitplan; Abruf nur nach aktivem Aufruf, wenn Stand 12–36 h alt, Tag vor dem Spiel oder nach Spielende; 3–15 min verzögert, 8–23 Uhr), neue Spalte tw_nuliga_staffel.geplant."
 }
