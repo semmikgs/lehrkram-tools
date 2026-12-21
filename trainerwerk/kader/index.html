@@ -1197,6 +1197,14 @@ async function mannschaftZeigen(){
   if(!Cloud.user()||Cloud.user().lokal){box.hidden=true;return;}
   box.hidden=false;$('#m-verwalten').href=Cloud.gruppenUrl();
   const akt=gs.find(g=>g.id===S.gruppe);
+  // Bei jedem Öffnen mit der Gruppe abgleichen: neue Mitglieder aus Gruppen & Teams kommen in den Kader,
+  // dort entfernte verschwinden (vorher kamen Spieler nur beim Umschalten der Mannschaft herein)
+  if(akt&&!mannschaftZeigen.laeuft){
+    mannschaftZeigen.laeuft=true;
+    try{const r=await Cloud.mannschaftWaehlen(S,akt.id);
+      if(r.neu||r.weg){save();render();toast(`„${r.name}“: `+(r.neu?`${r.neu} Spieler übernommen`:'')+(r.neu&&r.weg?', ':'')+(r.weg?`${r.weg} entfernt`:''));return;}}
+    finally{mannschaftZeigen.laeuft=false;}
+  }
   $('#m-info').innerHTML=akt?'Spieler und Namen kommen aus <b>'+esc(akt.name)+'</b> (Konto › Gruppen &amp; Teams) und gelten auch in der Anwesenheit.'
     :(gs.length?'Wähle deine Mannschaft aus Gruppen &amp; Teams – dann nutzen Kader und Anwesenheit dieselben Spieler.':'Noch keine Handball-Gruppe im Konto. Beim Speichern legt der Kader eine Gruppe „'+esc((window.Verein&&Verein.get().mannschaft)||'Mannschaft')+'“ an – oder lege sie unter Gruppen &amp; Teams an.');
   const sel=$('#m-wahl');
