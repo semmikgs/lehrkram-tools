@@ -1,0 +1,2 @@
+const R=require('../js/regeln.js');let o='';
+for(const d of [8,12,18,25,32,40,48,54]){let n=0,N=0;for(let k=0;k<500;k++){const s={id:k%4,nr:k,x:0,z:0,kurs:0,v:5.5},z={x:d,z:5.5*.6*d/40,kurs:0};for(const b of R.breitseite(s,1,0)){N++;let p=R.kugelOrt(b,0);for(let a=1/30;;a+=1/30){const q=R.kugelOrt(b,a);if(R.trifftSchiff(p,q,z)){n++;break}if(q.y<=0)break;p=q}}}o+=d+': '+(n/N*100).toFixed(0)+'%  '}console.log(o);

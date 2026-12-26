@@ -1,0 +1,19 @@
+# Vorschlag. Pfad links bei "volumes" an den Klon auf dem Server anpassen.
+services:
+  kanonenbucht:
+    image: node:22-alpine
+    container_name: kanonenbucht
+    command: ["node", "/tool/server/spielserver.js"]
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    cpus: 1.0
+    restart: unless-stopped
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8790"
+      HERKUNFT: "https://lehrkram.de"
+    ports: ["127.0.0.1:8790:8790"]
+    volumes: ["/PFAD/ZU/lehrkram-tools/kanonenbucht:/tool:ro"]

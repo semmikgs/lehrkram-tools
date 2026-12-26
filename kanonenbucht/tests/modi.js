@@ -1,0 +1,5 @@
+const R=require('../js/regeln.js');require('../js/bots.js');
+for(const [m,n,t,b,l] of [['schatz',4,0,'mutig'],['schatz',6,1,'mutig'],['death',4,0,'mutig','kurz'],['death',8,0,'wild'],['team',4,1,'mutig'],['team',8,1,'mutig'],['team',5,1,'ruhig','kurz'],['insel',4,1,'mutig'],['insel',8,1,'wild'],['insel',2,1,'ruhig','kurz']])for(let r=0;r<2;r++){let seed=r*77+n;const z=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+const w=R.Welt({modus:m,teams:!!t,laenge:l||'normal',spieler:Array.from({length:n},(_,i)=>({name:'B'+i,bot:b,team:i%2})),wind:0,zufall:z});const c={};let i=0,fest=0,B=0;
+for(;i<30*1500;i++){w.schritt();if(i%2&&!w.ende)continue;const p=w.paket();B+=JSON.stringify(p).length;p.ev.forEach(e=>c[e.art]=(c[e.art]||0)+1);for(const s of w.schiffe){if(isNaN(s.x)||isNaN(s.rumpf))throw m+' nan';if(s.tot<=0&&s.v<.8)fest++}if(w.ende)break}
+console.log(m,n,b,'t='+w.t.toFixed(0),'tp',w.tp.map(x=>x|0).join(':'),w.schiffe.map(s=>s.punkte).join('/'),'sieger',w.ende&&w.ende.sieger,JSON.stringify(c),'steht',(fest/i/n*200).toFixed(1),'kB/s',(B/w.t/1024).toFixed(0))}

@@ -29,3 +29,4 @@ Aufbau eines Tool-Ordners:
 | `wuerfelnetze/` | `/wuerfelnetze/` | schule |
 | `schaltzeichen/` | `/schaltzeichen/` | schule |
 | `pruefwerk/` | `/pruefwerk/` | schule (nur KGS, nicht gelistet) |
+| `kanonenbucht/` | `/kanonenbucht/` | schule (nicht gelistet, eigenes Spielprogramm, siehe `server/SERVER.md`) |

@@ -1,0 +1,7 @@
+{
+  "name": "Kanonenbucht",
+  "adresse": "/kanonenbucht/",
+  "welten": ["schule"],
+  "sql": [],
+  "hinweis": "Neu: Mehrspieler-Spiel ohne Konto und ohne Datenbank. Braucht ein eigenes, dauerhaft laufendes Spielprogramm (WebSocket), siehe server/SERVER.md."
+}
