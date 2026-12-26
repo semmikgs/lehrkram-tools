@@ -130,7 +130,7 @@
         }
         for (const e of l) {
           const f = schiffSchritt(s, e, w.wind, hin); if (e.seq) s.ack = e.seq;
-          if (f) { const ks = breitseite(s, f, e.ziel); for (const k of ks) { k.t0 = w.t + k.t; w.kugeln.push(k); } s.schutz = 0; ev('schuss', { wer: s.id, seite: f, kugeln: ks.map(k => Object.assign({}, k)) }); }
+          if (f) { const ks = breitseite(s, f, e.ziel); for (const k of ks) { k.t0 = w.t + k.t; w.kugeln.push(k); } s.schutz = 0; ev('schuss', { wer: s.id, seite: f, von: [s.x * 100, s.z * 100, s.kurs * 1000, s.v * 100, s.nr, (e.ziel || 0) * 1000].map(Math.round), kugeln: ks.map(k => Object.assign({}, k)) }); }
         }
       }
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
