@@ -1,0 +1,5 @@
+/* Computer gegen Computer: Tore, Ablaeufe, Haenger */
+const V=require('../js/vollspiel.js');const team=u=>({u,tw:.6+.45*u,lag:Math.round(11-3*u),v:4.9+.6*u,a:18+4*u});
+function lauf(a,b,n=12,halb=180){const z={},st=[0,0];let ph=0,max=0,ges=0;for(let i=0;i<n;i++){const s=V.Voll({halb,teams:[team(a),team(b)],auto:true,erster:i%2});let k=0,lp=0,lb='';while(!s.ende&&k++<60*halb*5){s.schritt({});for(const e of s.ereignisse){const q=e.art==='verstoss'?e.art+'-'+e.grund:e.art;z[q]=(z[q]||0)+1;if(e.art==='halbzeit')s.zweite()}s.ereignisse.length=0;ges++;if(s.ph)ph++;const m=s.ball.zust+s.ball.wer+(s.ph?s.ph.art:'');if(m===lb)lp++;else{lp=0;lb=m}if(lp>60*9){console.log('HAENGT',m,s.t.toFixed(1),s.ball,s.spieler[s.ball.wer]);return}for(const p of s.spieler)if(!isFinite(p.x+p.z)){console.log('NaN',p);return}}if(!s.ende)console.log('kein Ende');st[0]+=s.stand[0];st[1]+=s.stand[1]}
+ for(const k in z)z[k]=+(z[k]/n).toFixed(1);console.log('Staerke',a,b,'Tore je Spiel',(st[0]/n).toFixed(1)+':'+(st[1]/n).toFixed(1),'Pause',Math.round(ph/ges*100)+'%','Spieldauer',(ges/n/60).toFixed(0)+' s');return z}
+console.log(lauf(.5,.5));lauf(.2,.8);lauf(.9,.9);lauf(.1,.1)

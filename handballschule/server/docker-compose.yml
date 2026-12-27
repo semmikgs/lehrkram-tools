@@ -1,0 +1,18 @@
+# Vorschlag. Pfad links bei "volumes" an den Klon auf dem Server anpassen. Netz wie bei der Kanonenbucht (intern, ohne Internet).
+services:
+  handballschule:
+    image: node:22-alpine
+    container_name: handballschule
+    command: ["node", "/tool/server/spielserver.js"]
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    cpus: 1.0
+    restart: unless-stopped
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8791"
+      HERKUNFT: "https://lehrkram.de"
+    volumes: ["/PFAD/ZU/lehrkram-tools/handballschule:/tool:ro"]

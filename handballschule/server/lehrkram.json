@@ -1,0 +1,7 @@
+{
+  "name": "Handballschule",
+  "adresse": "/handball/handballschule/",
+  "welten": ["handball"],
+  "sql": ["server/setup.sql"],
+  "hinweis": "Neu: Handballspiel ohne Konto. Eine Tabelle handballschule_ablage für Teams mit Teamcode (nur Prüfsumme des Codes, Fantasienamen und Spielstand), Zugriff nur über drei Funktionen. Braucht dazu ein dauerhaft laufendes Spielprogramm (WebSocket), siehe server/SERVER.md."
+}
