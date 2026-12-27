@@ -9,6 +9,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 300m
+    pids_limit: 64
     cpus: 1.0
     restart: unless-stopped
     environment:
@@ -16,3 +17,7 @@ services:
       PORT: "8791"
       HERKUNFT: "https://lehrkram.de"
     volumes: ["/PFAD/ZU/lehrkram-tools/handballschule:/tool:ro"]
+    networks: [handballschule]
+networks:
+  handballschule:
+    internal: true   # Caddy haengt mit in diesem Netz

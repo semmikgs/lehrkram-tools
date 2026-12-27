@@ -12,7 +12,7 @@ create table if not exists public.handballschule_ablage (
   geaendert timestamptz not null default now(),
   benutzt   timestamptz not null default now(),
   constraint handballschule_kennung check (kennung ~ '^[0-9a-f]{64}$'),
-  constraint handballschule_groesse check (octet_length(stand::text) <= 65536)
+  constraint handballschule_groesse check (octet_length(stand::text) <= 16384)
 );
 create index if not exists handballschule_ablage_benutzt  on public.handballschule_ablage (benutzt);
 create index if not exists handballschule_ablage_angelegt on public.handballschule_ablage (angelegt);
@@ -46,16 +46,27 @@ begin
      or jsonb_typeof(p_stand -> 'team') is distinct from 'object' then return -2; end if;
   select coalesce(jsonb_object_agg(key, value), '{}') into s from jsonb_each(p_stand)
    where key in ('team', 'liga', 'lernen', 'zuege', 'zeichen', 'rekord');
-  if octet_length(s::text) > 60000 then return -2; end if;
+  if octet_length(s::text) > 16000 then return -2; end if;   -- ein Team nach vielen Saisons hat rund 3 KB
   select geaendert into alt from public.handballschule_ablage where kennung = p_kennung for update;
   if found then
     if public.handballschule_ms(alt) > coalesce(p_basis, 0) then return -1; end if;
     update public.handballschule_ablage set stand = s, geaendert = neu, benutzt = neu where kennung = p_kennung;
   else
-    -- Schutz vor Vollschreiben: hoechstens 300 neue Teams je Stunde und 20000 insgesamt; ein Jahr unbenutzt = geloescht
-    delete from public.handballschule_ablage where benutzt < now() - interval '1 year';
-    if (select count(*) from public.handballschule_ablage where angelegt > now() - interval '1 hour') >= 300
-       or (select count(*) from public.handballschule_ablage) >= 20000 then return -3; end if;
+    -- Schutz vor Vollschreiben: hoechstens 300 neue Teams je Stunde und 20000 insgesamt.
+    -- Geloescht wird: ein Jahr unbenutzt; schon nach 30 Tagen, wer nur am Tag des Anlegens gespielt hat.
+    -- Ist die Ablage voll, weichen die aeltesten dieser Eintagsteams (nicht juenger als eine Stunde). Trifft es ein echtes
+    -- Team, legt dessen Geraet es beim naechsten Speichern unter demselben Code wieder an.
+    delete from public.handballschule_ablage
+     where benutzt < now() - interval '1 year'
+        or (benutzt < now() - interval '30 days' and benutzt < angelegt + interval '1 day');
+    if (select count(*) from public.handballschule_ablage where angelegt > now() - interval '1 hour') >= 300 then return -3; end if;
+    if (select count(*) from public.handballschule_ablage) >= 20000 then
+      delete from public.handballschule_ablage where kennung in (
+        select a.kennung from public.handballschule_ablage a
+         where a.benutzt < a.angelegt + interval '1 day' and a.angelegt < now() - interval '1 hour'
+         order by a.angelegt limit 200);
+      if not found then return -3; end if;
+    end if;
     insert into public.handballschule_ablage (kennung, stand, angelegt, geaendert, benutzt) values (p_kennung, s, neu, neu, neu)
       on conflict (kennung) do nothing;
     if not found then return -1; end if;

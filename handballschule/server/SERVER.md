@@ -42,7 +42,7 @@ Nach Änderungen an `js/raum.js`, `vollspiel.js`, `regeln.js`, `training.js`, `t
 - Nachrichten höchstens 16 KB (auch entpackt) und 60 je Sekunde, alle Werte werden geprüft, das Programm rechnet das Spiel selbst.
 - Spielcode: vier Zeichen, 923 521 Möglichkeiten, gemeinsame Bremse. Zurück auf den eigenen Platz kommt nur, wer die Zufallskennung des Fensters hat; sie wird nie an andere geschickt.
 - Teamcode: 12 Zufallszeichen aus 31 (rund 59 Bit), erzeugt mit `crypto.getRandomValues`. Er bleibt auf dem Gerät, übertragen wird nur die SHA-256-Prüfsumme.
-- Ablage: höchstens 60 KB je Team, nur bekannte Felder, höchstens 300 neue Teams je Stunde und 20 000 insgesamt, nach einem Jahr ohne Nutzung gelöscht. Die Seite prüft jeden geladenen Stand, bevor sie ihn übernimmt; Namen erscheinen nur per `textContent` oder auf Canvas.
+- Ablage: höchstens 16 KB je Team (üblich sind rund 3 KB), nur bekannte Felder, höchstens 300 neue Teams je Stunde und 20 000 insgesamt. Gelöscht wird nach einem Jahr ohne Nutzung, Teams, die nur am Tag des Anlegens gespielt wurden, schon nach 30 Tagen. Ist die Ablage voll, weichen die ältesten dieser Eintagsteams; sie bleibt damit auch bei Missbrauch benutzbar. Obergrenze der Tabelle: rund 330 MB, bei üblicher Größe rund 60 MB. Die Seite prüft jeden geladenen Stand, bevor sie ihn übernimmt; Namen erscheinen nur per `textContent` oder auf Canvas.
 - Im Protokoll stehen weder Namen noch IP-Adressen.
 
 ## Bandbreite
