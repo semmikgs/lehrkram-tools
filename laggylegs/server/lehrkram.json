@@ -1,0 +1,7 @@
+{
+  "name": "Laggy Legs",
+  "adresse": "/laggylegs/",
+  "welten": ["schule"],
+  "sql": ["server/setup.sql"],
+  "hinweis": "Neu: Dart-Fernduelle ohne Konto. Zwei Tabellen: Spielerprofile (nur Prüfsumme des Spielercodes, Spitzname, Avatar oder kleines Foto, Spielwerte) und Duelle mit Würfen. Zugriff nur über acht Funktionen, unbenutzte Profile werden gelöscht. Kein Spielprogramm nötig."
+}

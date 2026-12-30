@@ -1,0 +1,32 @@
+/* Dartscheibe als SVG. Ringe breiter als in echt, damit man sie mit dem Finger trifft. */
+window.Scheibe = (() => {
+  const F = Regeln.FELDER, P = (r, w) => { const a = w * Math.PI / 180; return (Math.sin(a) * r).toFixed(2) + ' ' + (-Math.cos(a) * r).toFixed(2); };
+  const stueck = (i, a, b) => { const v = i * 18 - 9, n = v + 18; return `M${P(a, v)}L${P(b, v)}A${b} ${b} 0 0 1 ${P(b, n)}L${P(a, n)}A${a} ${a} 0 0 0 ${P(a, v)}Z`; };
+  function svg() {
+    let t = '<circle r="200" fill="#12100d"/><circle r="198" fill="none" stroke="#3a342b" stroke-width="2"/><g stroke="#b9b1a0" stroke-width=".9">';
+    F.forEach((s, i) => { const x = i % 2, feld = x ? '#efdfbb' : '#1d1a16', ring = x ? '#12804a' : '#cf2436';
+      for (const [a, b, m] of [[20, 88, 1], [110, 146, 1], [88, 110, 3], [146, 170, 2]]) t += `<path d="${stueck(i, a, b)}" fill="${m === 1 ? feld : ring}" data-s="${s}" data-m="${m}"/>`; });
+    t += '<circle r="20" fill="#12804a" data-s="25" data-m="1"/><circle r="9.5" fill="#cf2436" data-s="25" data-m="2"/></g>';
+    F.forEach((s, i) => { const [x, y] = P(185, i * 18).split(' '); t += `<text x="${x}" y="${y}" dy="7" text-anchor="middle" font-size="20" font-weight="700" fill="#f4ead2">${s}</text>`; });
+    return `<svg viewBox="-202 -202 404 404" role="img" aria-label="Dartscheibe"><g class="felder">${t}</g><g class="pfeile" pointer-events="none"></g></svg>`;
+  }
+  /* Einstichpunkt: angetippte Stelle oder ein fester Zufallspunkt im Feld */
+  function ort(d, saat) {
+    if (Number.isFinite(d.x) && Number.isFinite(d.y)) return [d.x, d.y];
+    const z = Regeln.zufall(saat * 7919 + d.s * 31 + d.m), u = z(), v = z();
+    let r, w;
+    if (!d.s) { r = 174 + u * 4; w = v * 360; } else if (d.s === 25) { r = d.m === 2 ? u * 6 : 12 + u * 5; w = v * 360; }
+    else { r = d.m === 3 ? 92 + u * 14 : d.m === 2 ? 150 + u * 16 : u < .3 ? 50 + u * 100 : 114 + u * 28; w = F.indexOf(d.s) * 18 + (v - .5) * 13; }
+    w *= Math.PI / 180; return [Math.sin(w) * r, -Math.cos(w) * r];
+  }
+  /* darts: [{ d, p, saat }] */
+  function pfeile(svgEl, darts, neu) {
+    svgEl.querySelector('.pfeile').innerHTML = darts.map(({ d, p, saat }, i) => { const [x, y] = ort(d, saat), f = p ? '#58c4f0' : '#ffd23f';
+      return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="${neu && i === darts.length - 1 ? 'flug' : ''}"><path d="M2 3L26 32" stroke="#000" stroke-opacity=".35" stroke-width="5"/><path d="M0 0L10 10" stroke="#e8e8e8" stroke-width="2"/><path d="M8 8L20 20" stroke="#6d7278" stroke-width="6" stroke-linecap="round"/><path d="M20 20L27 27" stroke="#222" stroke-width="3"/><path d="M23 23L27 38L38 42L42 38L38 27Z" fill="${f}" stroke="#1d1a16" stroke-width="1.5"/><path d="M25 25L40 40" stroke="#1d1a16" stroke-width="1.5"/></g></g>`; }).join('');
+  }
+  /* hebt Zielfelder hervor: [{ s, m }], m = 0 meint alle Felder der Zahl; leer = alles normal */
+  function ziel(svgEl, liste) {
+    svgEl.querySelectorAll('[data-s]').forEach(e => { e.style.opacity = !liste.length || liste.some(z => z.s === +e.dataset.s && (!z.m || z.m === +e.dataset.m)) ? 1 : .22; });
+  }
+  return { svg, pfeile, ziel };
+})();

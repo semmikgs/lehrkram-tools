@@ -30,3 +30,4 @@ Aufbau eines Tool-Ordners:
 | `schaltzeichen/` | `/schaltzeichen/` | schule |
 | `pruefwerk/` | `/pruefwerk/` | schule (nur KGS, nicht gelistet) |
 | `kanonenbucht/` | `/kanonenbucht/` | schule (nicht gelistet, eigenes Spielprogramm, siehe `server/SERVER.md`) |
+| `laggylegs/` | `/laggylegs/` | schule (nicht gelistet) |
