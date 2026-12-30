@@ -78,7 +78,7 @@
     for (const d of Object.values(duelle).filter(d => d.online)) {
       if (!d.da) {
         const r = await Netz.ruf('duell_anlegen', { ...p, p_code: d.id, p_punkte: d.punkte, p_bo: d.bo }); if (ich.code !== code) return;
-        if (r === 'ok') { d.da = true; merke(d); } else if (r === 'belegt') { delete duelle[d.id]; Speicher.loeschen('duell', d.id); d.id = kennung(); duelle[d.id] = d; merke(d); nochmal = true; continue; } else { d.fehler = 'Zu viele Duelle. Entferne alte und versuch es morgen noch einmal.'; continue; }
+        if (r === 'ok') { d.da = true; merke(d); } else if (r === 'belegt') { delete duelle[d.id]; Speicher.loeschen('duell', d.id); d.id = kennung(); duelle[d.id] = d; merke(d); nochmal = true; continue; } else { d.fehler = 'Gerade gibt es zu viele Duelle. Entferne alte oder versuch es später noch einmal.'; continue; }
       }
       if (d[d.ich].ab && !d.hoch) { const r = await Netz.ruf('duell_abgeben', { ...p, p_code: d.id, p_ev: R.evText(d[d.ich].ev) }); if (ich.code !== code) return; if (r === 'ok' || r === 'schon') { d.hoch = true; merke(d); } }
     }
@@ -204,7 +204,7 @@
       for (let i = 0; i < 3; i++) {
         const o = { art: 'computer', live: true, id: kennung(), name: ich.name, gegner: '', ich: 0, punkte: ich.punkte, bo: ich.bo, ev: [], sv: [], v: 0, zeit: heute() };
         const r = await Netz.ruf('live_anlegen', { p_kennung: k, p_code: o.id, p_punkte: o.punkte, p_bo: o.bo }); if (r === 'belegt') continue;
-        if (r !== 'ok') { fehler(r === 'viele' ? 'Zu viele Live-Duelle für heute. Versuch es morgen noch einmal.' : 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.'); break; }
+        if (r !== 'ok') { fehler(r === 'viele' ? 'Gerade gibt es zu viele Live-Duelle. Versuch es später noch einmal.' : 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.'); break; }
         spiele[o.id] = o; merke(o); return liveAuf(o);
       }
     } catch (e) { fehler('Für ein Live-Duell brauchst du Netz.'); }
@@ -280,13 +280,11 @@
     halt(); pf = { name: ich.name, bild: ich.bild ? { ...ich.bild } : Profil.zufall(Math.random()), avatar: null, zeigen: !!(typeof grund === 'object' && grund.neu), frage: '', grund: typeof grund === 'string' ? grund : '' }; profilZeichne(); window.scrollTo(0, 0);
   }
   function profilZeichne() {
-    const n = document.getElementById('name'); if (n && app.querySelector('.profil')) pf.name = n.value; const foto = pf.bild.art === 'foto', c = ich.code, y = window.scrollY;
+    const n = document.getElementById('name'); if (n && app.querySelector('.profil')) pf.name = n.value; const c = ich.code, y = window.scrollY;
     app.innerHTML = `<div class="blatt profil">${kopf(c ? 'Dein Profil' : 'Profil anlegen')}${pf.grund ? `<p>${esc(pf.grund)}</p>` : ''}
       <div class="gesicht">${Profil.kopf(pf.bild, pf.name, 'gross')}</div><label for="name">Spielname<input type="text" id="name" maxlength="16" autocomplete="nickname" value="${esc(pf.name)}"></label>
-      <div class="wahl"><button data-a="bildart" data-w="avatar" aria-pressed="${!foto}">Avatar</button><button data-a="bildart" data-w="foto" aria-pressed="${foto || pf.fotowahl === true}">Foto</button></div>
-      ${foto || pf.fotowahl ? `<div class="zeile"><label class="knopf" for="kamera">Foto machen<input type="file" id="kamera" accept="image/*" capture="user"></label><label class="knopf" for="galerie">Foto laden<input type="file" id="galerie" accept="image/*"></label></div><p class="leise">Nimm nur ein Foto von dir selbst. Es wird quadratisch zugeschnitten und verkleinert.</p>`
-      : `<div class="merkmale">${Object.entries(Profil.MERKMALE).map(([k, [t]]) => `<div><button data-a="merkmal" data-k="${k}" data-z="-1" aria-label="${t} zurück">‹</button><span>${t}</span><button data-a="merkmal" data-k="${k}" data-z="1" aria-label="${t} weiter">›</button></div>`).join('')}</div><button data-a="zufallsavatar">Zufällig</button>`}
-      <p class="fehler" role="alert"></p><button class="rot" data-a="profilsichern">${c ? 'Speichern' : 'Profil anlegen'}</button><p class="leise">Name und Bild sehen nur Spieler, mit denen du ein Duell hast. Ein Spitzname reicht.</p>
+      <div class="merkmale">${Object.entries(Profil.MERKMALE).map(([k, [t]]) => `<div><button data-a="merkmal" data-k="${k}" data-z="-1" aria-label="${t} zurück">‹</button><span>${t}</span><button data-a="merkmal" data-k="${k}" data-z="1" aria-label="${t} weiter">›</button></div>`).join('')}</div><button data-a="zufallsavatar">Zufällig</button>
+      <p class="fehler" role="alert"></p><button class="rot" data-a="profilsichern">${c ? 'Speichern' : 'Profil anlegen'}</button><p class="leise">Name und Avatar sehen nur Spieler, mit denen du ein Duell hast. Ein Spitzname reicht.</p>
       ${c ? `<section class="duell"><h2>Dein Spielercode</h2><p>Damit öffnest du dein Profil auf jedem Gerät. Schreib ihn auf und gib ihn niemandem. Ohne ihn kommst du nach dem Leeren des Browsers nicht mehr an dein Profil.</p><div class="code zahl">${pf.zeigen ? c : c.replace(/-.*/, '-••••-••••-••••')}</div>
         <div class="zeile"><button data-a="codezeigen">${pf.zeigen ? 'Verdecken' : 'Code zeigen'}</button><button data-a="codekopieren">Kopieren</button></div>${ich.fort ? '<p>Dieses Profil gibt es auf dem Server nicht mehr.</p><button class="sisal" data-a="profilneu">Unter demselben Code neu anlegen</button>' : ''}</section>
         <div class="zeile"><button data-a="abmelden">${pf.frage === 'ab' ? 'Wirklich abmelden?' : 'Auf diesem Gerät abmelden'}</button><button data-a="profilweg">${pf.frage === 'weg' ? 'Endgültig löschen?' : 'Profil löschen'}</button></div>${pf.frage ? `<p>${pf.frage === 'weg' ? 'Profil, Werte und alle Duelle werden gelöscht, auch für deine Gegner.' : (ich.neu || ungesendet() ? 'Achtung: Es ist noch nicht alles gesendet und ginge verloren. ' : '') + 'Mit deinem Spielercode kommst du wieder hinein. Offene Spiele auf diesem Gerät werden gelöscht.'}</p>` : ''}`
@@ -537,7 +535,6 @@
   const finde = id => duelle[id] || spiele[id];
   const tu = {
     start, neuduell: neuDuell, neucomputer: neuComputer, neuzuzweit: neuZuZweit, training, beitreten, beitritt, profil: () => profil(), profilsichern: profilSichern, profiloeffnen: profilOeffnen, teilen: b => teilen(finde(b.dataset.id)),
-    bildart(b) { if (b.dataset.w === 'foto') pf.fotowahl = true; else { pf.fotowahl = false; if (pf.bild.art === 'foto') pf.bild = Profil.zufall(pf.name || 'x'); } profilZeichne(); },
     merkmal(b) { const k = b.dataset.k, n = Profil.MERKMALE[k][1]; pf.bild[k] = (pf.bild[k] + +b.dataset.z + n) % n; app.querySelector('.gesicht').innerHTML = Profil.kopf(pf.bild, '', 'gross'); },
     zufallsavatar() { pf.bild = Profil.zufall(Math.random()); app.querySelector('.gesicht').innerHTML = Profil.kopf(pf.bild, '', 'gross'); },
     codezeigen() { pf.zeigen = !pf.zeigen; profilZeichne(); }, async codekopieren(b) { try { await navigator.clipboard.writeText(ich.code); b.textContent = 'Kopiert'; } catch (e) { pf.zeigen = true; profilZeichne(); } },
@@ -589,10 +586,6 @@
   app.addEventListener('input', e => {
     if (e.target.id === 'avg') { ich.avg = +e.target.value; app.querySelector('output').textContent = ich.avg; merkeIch(); }
     if (e.target.id === 'lauf' && sicht) { sicht.lauf = false; clearTimeout(uhr); sicht.i = +e.target.value; zeigBild(); }
-  });
-  app.addEventListener('change', async e => {
-    if (e.target.type !== 'file' || !e.target.files[0]) return; const dies = pf;
-    try { const f = await Profil.foto(e.target.files[0]); if (pf !== dies) return; pf.bild = f; profilZeichne(); } catch (x) { fehler('Dieses Bild lässt sich nicht öffnen. Nimm bitte ein anderes.'); }
   });
   document.addEventListener('keydown', e => { /* Tastatur am Rechner: Summe tippen */
     if (!sicht || sicht.typ !== 'spiel' || ich.eingabe !== 'summe' || sicht.st.ende || sicht.frage || sicht.st.d.length) return;

@@ -80,10 +80,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--gelb);margin:0}
 .legs{display:grid;gap:6px}.legs div{display:flex;justify-content:space-between;gap:10px;background:var(--tief);border-radius:8px;padding:8px 12px}
 
 /* Profil */
-.kopf{display:inline-block;flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;background:var(--sisal);vertical-align:middle}.kopf svg,.kopf img{display:block;width:100%;height:100%;object-fit:cover}
+.kopf{display:inline-block;flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;background:var(--sisal);vertical-align:middle}.kopf svg{display:block;width:100%;height:100%}
 .kopf.klein{width:28px;height:28px;margin-right:7px}.kopf.gross{width:150px;height:150px;border:5px solid var(--sisal)}.sieg .kopf{width:110px;height:110px;margin-bottom:10px}
 .held .kopf svg{position:static}.ichkarte{display:flex;align-items:center;gap:14px;text-align:left;background:var(--tief);padding:12px 14px;border-radius:14px}.ichkarte span span{display:block;font-weight:400}.ichkarte strong{font-size:19px}
 .mitbild{display:flex;align-items:center;gap:12px}.gesicht{text-align:center}.merkmale{display:grid;grid-template-columns:1fr 1fr;gap:8px}.merkmale div{display:flex;align-items:center;background:var(--tief);border-radius:10px}.merkmale span{flex:1;text-align:center;font-size:15px}.merkmale button{width:44px;padding:0;font-size:24px}
-.knopf{position:relative;flex:1;display:grid!important;place-items:center;min-height:52px;border-radius:10px;background:var(--sisal);color:var(--schwarz);cursor:pointer}.knopf input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.knopf:focus-within{outline:3px solid var(--gelb);outline-offset:2px}
 .code{background:var(--sisal);color:var(--schwarz);border-radius:10px;padding:10px;text-align:center;font-size:clamp(17px,5.1vw,30px);white-space:nowrap;user-select:all;-webkit-user-select:all}.umbruch{overflow-wrap:anywhere}.duell h2{font-size:21px}a{color:inherit}
 .oben #livezeile{color:var(--gelb)}.wartet{text-align:center;font-weight:600;animation:puls 1.6s ease-in-out infinite}@keyframes puls{50%{opacity:.45}}

@@ -8,8 +8,9 @@ begin
   z := public.laggylegs_profil_sichern(a, ' Ole ', av, '{"bilanz":{},"boese":1}', 0); assert z > 0;
   assert public.laggylegs_profil_holen(a) ->> 'name' = 'Ole' and public.laggylegs_profil_holen(a) -> 'stand' = '{"bilanz":{}}';
   assert public.laggylegs_profil_sichern(a, 'X', av, '{}', 0) = -1, 'neuerer Stand';
-  y := public.laggylegs_profil_sichern(a, 'Ole', '{"art":"foto","daten":"data:image/jpeg;base64,/9j/AAAA"}', '{}', z); assert y >= z;
-  assert public.laggylegs_profil_sichern(b, 'Kai', '{"art":"foto","daten":"data:image/svg+xml;base64,AAAA"}', '{}', 0) = -2, 'SVG';
+  y := public.laggylegs_profil_sichern(a, 'Ole', '{"art":"avatar","haut":3}', '{}', z); assert y >= z;
+  assert public.laggylegs_profil_sichern(b, 'Kai', '{"art":"foto","daten":"data:image/jpeg;base64,/9j/AAAA"}', '{}', 0) = -2, 'Foto';
+  assert public.laggylegs_profil_sichern(b, 'Kai', '{"haut":1}', '{}', 0) = -2, 'ohne Art';
   assert public.laggylegs_profil_sichern(b, 'Kai', '{"art":"avatar","haut":"<b>"}', '{}', 0) = -2;
   assert public.laggylegs_profil_sichern(b, 'Kai', null, '{}', 0) = -2 and public.laggylegs_profil_sichern(b, '', av, '{}', 0) = -2 and public.laggylegs_profil_sichern(b, repeat('x', 17), av, '{}', 0) = -2;
   assert public.laggylegs_profil_sichern(b, 'Kai', av, jsonb_build_object('bilanz', jsonb_build_object('x', repeat('x', 61000))), 0) = -2;
@@ -51,5 +52,22 @@ update public.laggylegs_spieler set angelegt = now() - interval '60 days', benut
 update public.laggylegs_spieler set angelegt = now() - interval '2 hours' where kennung !~ '^0+[12]$';
 set role anon; select public.laggylegs_profil_sichern(repeat('d', 64), 'D', '{"art":"avatar"}', '{}', 0) > 0 as neu; reset role;
 do $$ begin assert not exists (select 1 from public.laggylegs_spieler where kennung = lpad('1', 64, '0')) and exists (select 1 from public.laggylegs_spieler where kennung = lpad('2', 64, '0')), 'Aufraeumen'; end $$;
+truncate public.laggylegs_spieler cascade;
+-- volle Ablagen: Profile
+insert into public.laggylegs_spieler (kennung, name, bild, angelegt, benutzt) select lpad(i::text, 64, '0'), 'N', '{"art":"avatar"}', now() - interval '3 hours' + i * interval '1 second', now() - interval '2 hours' from generate_series(1, 3000) i;
+insert into public.laggylegs_duell (code, punkte, bo, a, b) select 'AAAAAA', 501, 1, (select id from public.laggylegs_spieler where kennung = lpad('1', 64, '0')), (select id from public.laggylegs_spieler where kennung = lpad('2', 64, '0'));
+do $$ declare e text := repeat('e', 64); begin
+  assert public.laggylegs_profil_sichern(e, 'E', '{"art":"avatar"}', '{}', 0) > 0; assert (select count(*) from public.laggylegs_spieler) = 2901, 'Platz schaffen';
+  assert exists (select 1 from public.laggylegs_duell where code = 'AAAAAA'), 'echtes Duell bleibt';
+  update public.laggylegs_spieler set angelegt = now() - interval '9 days', benutzt = now() - interval '2 hours';
+  insert into public.laggylegs_spieler (kennung, name, bild, angelegt) select lpad(i::text, 64, 'c'), 'N', '{"art":"avatar"}', now() - interval '9 days' from generate_series(1, 99) i;
+  assert public.laggylegs_profil_sichern(repeat('f', 64), 'F', '{"art":"avatar"}', '{}', 0) = -3; assert (select count(*) from public.laggylegs_spieler) = 3000, 'nur echte Profile: nichts loeschen';
+  -- Duelle und Live
+  insert into public.laggylegs_duell (code, punkte, bo, a, angelegt, zeit) select translate(lpad(i::text, 6, 'Z'), '01', 'XY'), 501, 1, (select id from public.laggylegs_spieler where kennung = lpad('2005', 64, '0')), now() - interval '3 days', now() - interval '3 days' from generate_series(1, 9999) i;
+  assert public.laggylegs_duell_anlegen(e, 'BCDEFG', 501, 1) = 'ok'; assert (select count(*) from public.laggylegs_duell) = 9801, 'Duelle voll';
+  insert into public.laggylegs_live (code, punkte, bo, a, b, angelegt, zeit) select translate(lpad(i::text, 6, 'W'), '01', 'XY'), 501, 1, (select id from public.laggylegs_spieler where kennung = lpad('2005', 64, '0')), (select id from public.laggylegs_spieler where kennung = lpad('2006', 64, '0')), now() - interval '3 days', now() - interval '2 hours' from generate_series(1, 2000) i;
+  assert public.laggylegs_live_anlegen(e, 'BCDEFH', 501, 1) = 'viele'; update public.laggylegs_live set zeit = now() - interval '2 days';
+  assert public.laggylegs_live_anlegen(e, 'BCDEFH', 501, 1) = 'ok'; assert (select count(*) from public.laggylegs_live) = 1901, 'Live voll';
+end $$;
 truncate public.laggylegs_spieler cascade;
 \echo 'SQL: alles ok'

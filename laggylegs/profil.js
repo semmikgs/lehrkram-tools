@@ -1,4 +1,4 @@
-/* Laggy Legs: Spielercode statt Anmeldung, Avatar und Foto. Ohne Zugriff auf Speicher oder Netz. */
+/* Laggy Legs: Spielercode statt Anmeldung und Avatar. Fotos gibt es bewusst nicht. Ohne Zugriff auf Speicher oder Netz. */
 (function (g) {
   /* ---------- Spielercode: WORT-XXXX-XXXX-XXXX, bleibt auf dem Gerät. Der Server kennt nur die Prüfsumme (kennung) ---------- */
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', WORT = ['DART', 'BULL', 'TRIPLE', 'CHECK', 'BOARD', 'FLIGHT', 'OCHE'];
@@ -17,7 +17,6 @@
   function zufall(saat) { let h = 7; for (const c of String(saat)) h = Math.imul(h, 31) + c.codePointAt(0) | 0; const z = g.Regeln.zufall(h), o = { art: 'avatar' }; for (const k in MERKMALE) o[k] = Math.floor(z() * MERKMALE[k][1]); return o; }
   /* nur bekannte, gültige Angaben durchlassen; sonst ein Avatar passend zum Namen */
   function sauber(b, name) {
-    if (b && b.art === 'foto' && typeof b.daten === 'string' && b.daten.length <= 40000 && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(b.daten)) return { art: 'foto', daten: b.daten };
     if (!b || b.art !== 'avatar') return zufall(name || '?');
     const o = { art: 'avatar' }; for (const k in MERKMALE) o[k] = Number.isInteger(b[k]) && b[k] >= 0 ? b[k] % MERKMALE[k][1] : 0; return o;
   }
@@ -34,19 +33,7 @@
       + ['', kurz, kurz, [[31, 34], [36, 24], [45, 18], [55, 18], [64, 24], [69, 34]].map(([x, y]) => k(x, y, 8, f)).join(''), p('M43 28C40 10 48 2 50 2S60 10 57 28Q50 24 43 28Z', f), kurz, p('M28 36C27 18 38 13 50 13S73 18 72 36Z', t) + p('M28 36H82C82 41 74 41 66 40L28 39Z', t, 'stroke="#000" stroke-opacity=".3"')][a.frisur]
       + ['', `<g ${linie}><circle cx="42" cy="44" r="7"/><circle cx="58" cy="44" r="7"/><path d="M49 44H51M35 43L30 42M65 43L70 42"/></g>`, p('M33 39H67L65 47Q63 51 57 51T51 44H49Q48 51 43 51T35 47Z', '#14110d')][a.brille] + '</svg>';
   }
-  const kopf = (b, name, art = '') => { const s = sauber(b, name); return `<span class="kopf ${art}">${s.art === 'foto' ? `<img src="${s.daten}" alt="">` : avatar(s)}</span>`; };
+  const kopf = (b, name, art = '') => { const s = sauber(b, name); return `<span class="kopf ${art}">${avatar(s)}</span>`; };
 
-  /* ---------- Foto: Mitte quadratisch ausschneiden, klein rechnen. Aufnahmedaten wie der Ort fallen dabei weg ---------- */
-  async function foto(datei) {
-    let q; try { q = await createImageBitmap(datei, { imageOrientation: 'from-image' }); } catch (e) {
-      q = await new Promise((ja, nein) => { const r = new FileReader(); r.onerror = nein; r.onload = () => { const i = new Image(); i.onload = () => ja(i); i.onerror = nein; i.src = r.result; }; r.readAsDataURL(datei); });
-    }
-    const b = q.width, h = q.height, s = Math.min(b, h); if (!s) throw Error('leer');
-    for (const gr of [256, 192, 128]) {
-      const c = document.createElement('canvas'); c.width = c.height = gr; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, gr, gr); x.drawImage(q, (b - s) / 2, (h - s) / 2, s, s, 0, 0, gr, gr);
-      for (const g of [.82, .7, .55]) { const d = c.toDataURL('image/jpeg', g); if (d.length <= 38000) return { art: 'foto', daten: d }; }
-    }
-    throw Error('zu groß');
-  }
-  g.Profil = { codeNeu, codeLies, kennung, MERKMALE, zufall, sauber, kopf, foto };
+  g.Profil = { codeNeu, codeLies, kennung, MERKMALE, zufall, sauber, kopf };
 })(typeof window === 'undefined' ? globalThis : window);

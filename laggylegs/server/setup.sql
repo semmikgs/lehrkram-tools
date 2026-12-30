@@ -1,7 +1,7 @@
 -- ============================================================
 --  Laggy Legs: Spielerprofile mit geheimem Code (ohne Konto) und versetzte Dart-Duelle
 --  Der Spielercode bleibt auf dem Geraet, hier liegt nur seine SHA-256-Pruefsumme (kennung).
---  Gespeichert: Spielname, Avatar oder Foto, Trainings- und Spielwerte, Duelle mit Wuerfen. Keine E-Mail, keine IP-Adresse.
+--  Gespeichert: Spielname, Avatar (keine Fotos), Trainings- und Spielwerte, Duelle mit Wuerfen. Keine E-Mail, keine IP-Adresse.
 --  Zugriff nur ueber die Funktionen, nie direkt auf die Tabellen.
 --  Mehrfach ausfuehrbar, ohne begin/commit. Spaetere Aenderungen an Spalten/Grenzen brauchen alter table.
 -- ============================================================
@@ -18,7 +18,7 @@ create table if not exists public.laggylegs_spieler (
   fehl_seit timestamptz not null default now(),
   constraint laggylegs_kennung check (kennung ~ '^[0-9a-f]{64}$'),
   constraint laggylegs_name check (char_length(name) between 1 and 16),
-  constraint laggylegs_bild check (octet_length(bild::text) <= 41000),
+  constraint laggylegs_bild check (octet_length(bild::text) <= 400),
   constraint laggylegs_stand check (octet_length(stand::text) <= 65536)
 );
 create index if not exists laggylegs_spieler_benutzt  on public.laggylegs_spieler (benutzt);
@@ -86,16 +86,12 @@ begin
   return i;
 end $$;
 
--- Bild: {"art":"avatar", <Merkmal>: Zahl, ...} oder {"art":"foto","daten":"data:image/jpeg;base64,..."}
+-- Bild: nur gezeichnete Avatare, {"art":"avatar", <Merkmal>: Zahl, ...}. Fotos werden bewusst nicht angenommen
 create or replace function public.laggylegs_bild_ok(p jsonb) returns boolean
 language plpgsql immutable set search_path = '' as $$
 begin
   if p is null or jsonb_typeof(p) <> 'object' then return false; end if;
-  if p ->> 'art' = 'foto' then
-    return (select count(*) from jsonb_object_keys(p)) = 2 and jsonb_typeof(p -> 'daten') is not distinct from 'string'
-       and octet_length(p ->> 'daten') <= 40000 and p ->> 'daten' ~ '^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+=*$';
-  end if;
-  return p ->> 'art' = 'avatar' and octet_length(p::text) <= 400
+  return p ->> 'art' is not distinct from 'avatar' and octet_length(p::text) <= 400
      and not exists (select 1 from jsonb_each(p) e where e.key <> 'art' and (e.key !~ '^[a-z]{1,12}$' or e.value::text !~ '^[0-9]{1,2}$'));
 end $$;
 
@@ -129,8 +125,15 @@ begin
   delete from public.laggylegs_spieler
    where benutzt < now() - interval '1 year' or (benutzt < now() - interval '30 days' and benutzt < angelegt + interval '1 day');
   delete from public.laggylegs_duell where zeit < now() - interval '1 year' or (b is null and zeit < now() - interval '90 days');
-  if (select count(*) from public.laggylegs_spieler where angelegt > now() - interval '1 hour') >= 60
-     or (select count(*) from public.laggylegs_spieler) >= 3000 then return -3; end if;
+  if (select count(*) from public.laggylegs_spieler where angelegt > now() - interval '1 hour') >= 60 then return -3; end if;
+  -- Voll: die aeltesten Profile weichen, die nur am Tag des Anlegens genutzt wurden (nicht juenger als eine Stunde), zuerst die ohne echtes Duell.
+  -- Trifft es ein echtes Profil, kann das Geraet es unter demselben Code wieder anlegen.
+  if (select count(*) from public.laggylegs_spieler) >= 3000 then
+    delete from public.laggylegs_spieler where id in (
+      select s.id from public.laggylegs_spieler s where s.benutzt < s.angelegt + interval '1 day' and s.angelegt < now() - interval '1 hour'
+       order by exists (select 1 from public.laggylegs_duell d where d.b is not null and (d.a = s.id or d.b = s.id)), s.angelegt limit 100);
+    if not found then return -3; end if;
+  end if;
   insert into public.laggylegs_spieler (kennung, name, bild, stand, angelegt, geaendert, benutzt) values (p_kennung, n, p_bild, s, neu, neu, neu)
     on conflict (kennung) do nothing;
   if not found then return -1; end if;
@@ -159,6 +162,12 @@ begin
   perform 1 from public.laggylegs_spieler where id = i for update;
   if (select count(*) from public.laggylegs_duell where a = i and angelegt > now() - interval '1 day') >= 40
      or (select count(*) from public.laggylegs_duell where a = i) >= 300 then return 'viele'; end if;
+  -- insgesamt hoechstens 300 neue je Stunde und 10000; ist es voll, weichen die aeltesten Einladungen, die seit einem Tag niemand angenommen hat
+  if (select count(*) from public.laggylegs_duell where angelegt > now() - interval '1 hour') >= 300 then return 'viele'; end if;
+  if (select count(*) from public.laggylegs_duell) >= 10000 then
+    delete from public.laggylegs_duell where code in (select code from public.laggylegs_duell where b is null and zeit < now() - interval '1 day' order by zeit limit 200);
+    if not found then return 'viele'; end if;
+  end if;
   insert into public.laggylegs_duell (code, punkte, bo, a) values (p_code, p_punkte, p_bo, i) on conflict (code) do nothing;
   return case when found then 'ok' else 'belegt' end;
 end $$;
@@ -251,7 +260,13 @@ begin
   if exists (select 1 from public.laggylegs_duell where code = p_code) then return 'belegt'; end if;
   perform 1 from public.laggylegs_spieler where id = i for update;
   delete from public.laggylegs_live where zeit < now() - interval '30 days' or (b is null and zeit < now() - interval '2 days');
-  if (select count(*) from public.laggylegs_live where a = i and angelegt > now() - interval '1 day') >= 40 then return 'viele'; end if;
+  if (select count(*) from public.laggylegs_live where a = i and angelegt > now() - interval '1 day') >= 40
+     or (select count(*) from public.laggylegs_live where angelegt > now() - interval '1 hour') >= 300 then return 'viele'; end if;
+  -- insgesamt hoechstens 2000; ist es voll, weichen die am laengsten ruhenden, die seit einem Tag stillstehen
+  if (select count(*) from public.laggylegs_live) >= 2000 then
+    delete from public.laggylegs_live where code in (select code from public.laggylegs_live where zeit < now() - interval '1 day' order by zeit limit 100);
+    if not found then return 'viele'; end if;
+  end if;
   insert into public.laggylegs_live (code, punkte, bo, a) values (p_code, p_punkte, p_bo, i) on conflict (code) do nothing;
   return case when found then 'ok' else 'belegt' end;
 end $$;

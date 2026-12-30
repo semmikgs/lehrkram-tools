@@ -2,9 +2,9 @@
 Dart-Zähler mit versetzten Fernduellen: Jeder wirft, wann er will, danach gibt es das Duell als Re-Live. Dazu Spiel zu zweit an einem Gerät, Computergegner und fünf Trainingsmodi. Adresse: `/laggylegs/`.
 
 - `regeln.js` Regeln, Checkouts, Computergegner, Leg-Wertung · `training.js` Trainingsmodi (beide ohne Anzeige)
-- `profil.js` Spielercode, Avatar, Foto · `netz.js` Aufrufe an den Server · `speicher.js` einziger Zugriff auf den Gerätespeicher
+- `profil.js` Spielercode, Avatar · `netz.js` Aufrufe an den Server · `speicher.js` einziger Zugriff auf den Gerätespeicher
 - `scheibe.js` Dartscheibe · `app.js` Oberfläche und Abgleich · `sw.js` Start ohne Netz (bei neuen Dateien `DATEIEN` ergänzen, `VERSION` erhöhen)
-- `server/setup.sql` drei Tabellen, zwölf Funktionen. **Kein Spielprogramm, kein WebSocket nötig.** CSP: `img-src 'self' data:` (Fotos), sonst nur `'self'` und Inline-Stile
+- `server/setup.sql` drei Tabellen, zwölf Funktionen. **Kein Spielprogramm, kein WebSocket nötig.** CSP: nur `'self'` und Inline-Stile
 
 **Leg-Wertung:** Jeder spielt alle Legs bis zum Check. Weniger Aufnahmen gewinnt, bei Gleichstand der Beginner des Legs (A beginnt Leg 1, dann im Wechsel).
 
@@ -12,12 +12,14 @@ Dart-Zähler mit versetzten Fernduellen: Jeder wirft, wann er will, danach gibt 
 
 **Live auf Distanz:** Beide werfen abwechselnd, die gemeinsame Wurfliste liegt in `laggylegs_live`. Jedes Gerät fragt etwa alle 1,5 Sekunden nach (im Hintergrund alle 8). Ohne Netz gilt der eigene Wurf im Gerät und wird nachgesendet. Entfernen kann man nur eigene Würfe am Ende der Liste.
 
-**Kopfzeile:** wird wie bei der Handballschule nicht angezeigt, `/lib/lehrkram.js` wird nicht geladen. Die Ausnahme zu TOOL-VORGABEN 10 muss Ole noch bestätigen.
+**Kopfzeile:** wird nicht angezeigt, `/lib/lehrkram.js` wird nicht geladen (Ausnahme in TOOL-VORGABEN 10, Entscheidung Ole, 30.12.2026).
 
-**Gespeichert auf dem Server:** Spitzname, Avatar oder Foto (JPEG, höchstens 256 × 256), Kurzwerte beendeter Spiele, Trainingswerte, Duelle mit Würfen, Zeitpunkte. **Nur im Gerät:** Spielercode, Einstellungen, laufende Spiele, Spiele gegen Computer und zu zweit.
+**Gespeichert auf dem Server:** Spitzname, Avatar (nur Zahlen je Merkmal), Kurzwerte beendeter Spiele, Trainingswerte, Duelle mit Würfen, Zeitpunkte. **Nur im Gerät:** Spielercode, Einstellungen, laufende Spiele, Spiele gegen Computer und zu zweit.
 
 **Demo:** Auf fremden Adressen läuft die App ohne Server, Profile liegen dann im Browser und Duelle gehen als Spielpaket per Nachricht.
 
 **Tests:** `node tests/regeln.js`, `node tests/training.js`, SQL siehe Kopf von `tests/setup_test.sql`.
 
-**Nicht geplant:** Liga (Entscheidung Ole, 30.12.2026).
+**Grenzen:** 3000 Profile, 10000 versetzte Duelle, 2000 Live-Duelle; ist es voll, weichen die ältesten ungenutzten.
+
+**Bewusst nicht drin:** Liga und Fotos (Entscheidung Ole, 30.12.2026).
