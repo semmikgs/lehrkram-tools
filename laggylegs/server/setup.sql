@@ -44,6 +44,30 @@ create table if not exists public.laggylegs_duell (
 create index if not exists laggylegs_duell_a on public.laggylegs_duell (a);
 create index if not exists laggylegs_duell_b on public.laggylegs_duell (b);
 create index if not exists laggylegs_duell_zeit on public.laggylegs_duell (zeit);
+
+-- Live-Duell auf Distanz: beide werfen abwechselnd, jeder auf seinem Geraet. ev = gemeinsame Liste, je Eintrag 'a:t20' (wer:Wurf)
+create table if not exists public.laggylegs_live (
+  code     text primary key,
+  punkte   int not null,
+  bo       int not null,
+  a        uuid not null references public.laggylegs_spieler (id) on delete cascade,
+  b        uuid references public.laggylegs_spieler (id) on delete cascade,
+  ev       text[] not null default '{}',
+  version  int not null default 0,
+  a_da     timestamptz not null default now(),   -- zuletzt am Spiel
+  b_da     timestamptz,
+  angelegt timestamptz not null default now(),
+  zeit     timestamptz not null default now(),
+  constraint laggylegs_live_code check (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
+  constraint laggylegs_live_regeln check (punkte in (301, 501) and bo in (1, 3, 5)),
+  constraint laggylegs_live_zwei check (a is distinct from b),
+  constraint laggylegs_live_ev check (cardinality(ev) <= 3000)
+);
+create index if not exists laggylegs_live_a on public.laggylegs_live (a);
+create index if not exists laggylegs_live_b on public.laggylegs_live (b);
+create index if not exists laggylegs_live_zeit on public.laggylegs_live (zeit);
+alter table public.laggylegs_live enable row level security;
+revoke all on public.laggylegs_live from public, anon, authenticated;
 alter table public.laggylegs_spieler enable row level security;
 alter table public.laggylegs_duell   enable row level security;
 revoke all on public.laggylegs_spieler, public.laggylegs_duell from public, anon, authenticated;
@@ -131,6 +155,7 @@ begin
   if p_code is null or p_code !~ '^[A-HJ-NP-Z2-9]{6}$' or p_punkte is null or p_punkte not in (301, 501) or p_bo is null or p_bo not in (1, 3, 5) then return 'format'; end if;
   select a into w from public.laggylegs_duell where code = p_code;
   if found then return case when w = i then 'ok' else 'belegt' end; end if;
+  if exists (select 1 from public.laggylegs_live where code = p_code) then return 'belegt'; end if;
   perform 1 from public.laggylegs_spieler where id = i for update;
   if (select count(*) from public.laggylegs_duell where a = i and angelegt > now() - interval '1 day') >= 40
      or (select count(*) from public.laggylegs_duell where a = i) >= 300 then return 'viele'; end if;
@@ -138,16 +163,23 @@ begin
   return case when found then 'ok' else 'belegt' end;
 end $$;
 
--- 'ok'; 'profil'; 'unbekannt'; 'eigen'; 'voll'; 'warte' = zu viele falsche Codes in dieser Stunde
+-- 'ok'; 'live' = es ist ein Live-Duell, man ist dabei; 'profil'; 'unbekannt'; 'eigen'; 'voll'; 'warte' = zu viele falsche Codes in dieser Stunde
 create or replace function public.laggylegs_duell_beitreten(p_kennung text, p_code text) returns text
 language plpgsql volatile security definer set search_path = '' as $$
-declare i uuid := public.laggylegs_wer(p_kennung); d public.laggylegs_duell; s public.laggylegs_spieler;
+declare i uuid := public.laggylegs_wer(p_kennung); d public.laggylegs_duell; l public.laggylegs_live; s public.laggylegs_spieler;
 begin
   if i is null then return 'profil'; end if;
   select * into s from public.laggylegs_spieler where id = i for update;
   if s.fehl >= 20 and s.fehl_seit > now() - interval '1 hour' then return 'warte'; end if;
   select * into d from public.laggylegs_duell where code = p_code for update;
   if not found then
+    select * into l from public.laggylegs_live where code = p_code for update;
+    if found then
+      if l.a = i or l.b = i then return 'live'; end if;
+      if l.b is not null then return 'voll'; end if;
+      update public.laggylegs_live set b = i, b_da = now(), zeit = now(), version = version + 1 where code = p_code;
+      return 'live';
+    end if;
     update public.laggylegs_spieler set fehl = case when fehl_seit > now() - interval '1 hour' then fehl + 1 else 1 end,
            fehl_seit = case when fehl_seit > now() - interval '1 hour' and fehl > 0 then fehl_seit else now() end where id = i;
     return 'unbekannt';
@@ -207,6 +239,73 @@ begin
   return true;
 end $$;
 
+-- ---------- Live-Duelle ----------
+create or replace function public.laggylegs_live_anlegen(p_kennung text, p_code text, p_punkte int, p_bo int) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung); w uuid;
+begin
+  if i is null then return 'profil'; end if;
+  if p_code is null or p_code !~ '^[A-HJ-NP-Z2-9]{6}$' or p_punkte is null or p_punkte not in (301, 501) or p_bo is null or p_bo not in (1, 3, 5) then return 'format'; end if;
+  select a into w from public.laggylegs_live where code = p_code;
+  if found then return case when w = i then 'ok' else 'belegt' end; end if;
+  if exists (select 1 from public.laggylegs_duell where code = p_code) then return 'belegt'; end if;
+  perform 1 from public.laggylegs_spieler where id = i for update;
+  delete from public.laggylegs_live where zeit < now() - interval '30 days' or (b is null and zeit < now() - interval '2 days');
+  if (select count(*) from public.laggylegs_live where a = i and angelegt > now() - interval '1 day') >= 40 then return 'viele'; end if;
+  insert into public.laggylegs_live (code, punkte, bo, a) values (p_code, p_punkte, p_bo, i) on conflict (code) do nothing;
+  return case when found then 'ok' else 'belegt' end;
+end $$;
+
+-- Stand fuer einen der beiden Spieler; Wuerfe und Gegner nur, wenn sich seit p_version etwas getan hat. null = gibt es nicht (mehr)
+create or replace function public.laggylegs_live_stand(p_kennung text, p_code text, p_version int default -1) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung); l public.laggylegs_live; er uuid; da timestamptz;
+begin
+  select * into l from public.laggylegs_live where code = p_code and i is not null and (a = i or b = i);
+  if not found then return null; end if;
+  if l.a = i then
+    er := l.b; da := l.b_da; if l.a_da < now() - interval '5 seconds' then update public.laggylegs_live set a_da = now() where code = p_code; end if;
+  else
+    er := l.a; da := l.a_da; if l.b_da < now() - interval '5 seconds' then update public.laggylegs_live set b_da = now() where code = p_code; end if;
+  end if;
+  return jsonb_build_object('version', l.version, 'da', case when er is not null then least(99999, floor(extract(epoch from now() - da)))::int end)
+    || case when l.version is distinct from p_version then jsonb_build_object('punkte', l.punkte, 'bo', l.bo, 'ich', case when l.a = i then 'a' else 'b' end, 'ev', to_jsonb(l.ev),
+         'gegner', (select jsonb_build_object('name', s.name, 'bild', s.bild) from public.laggylegs_spieler s where s.id = er)) else '{}' end;
+end $$;
+
+-- Liste fortschreiben: die ersten p_behalten Eintraege bleiben, danach kommt p_neu. Entfernen darf man nur eigene Eintraege am Ende (Korrektur).
+-- p_version muss der aktuelle Stand sein. Ergebnis: {"ok":true,"version":n}; sonst {"ok":false} mit dem Stand des Servers; null = gibt es nicht (mehr)
+create or replace function public.laggylegs_live_senden(p_kennung text, p_code text, p_version int, p_behalten int, p_neu text[]) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung); l public.laggylegs_live; w text; n int;
+begin
+  select * into l from public.laggylegs_live where code = p_code and i is not null and (a = i or b = i) for update;
+  if not found then return null; end if;
+  w := case when l.a = i then 'a' else 'b' end; n := cardinality(l.ev);
+  if p_version is distinct from l.version or l.b is null or p_behalten is null or p_behalten < 0 or p_behalten > n or p_neu is null or cardinality(p_neu) > 60
+     or p_behalten + cardinality(p_neu) > 3000 or array_position(p_neu, null) is not null
+     or exists (select 1 from unnest(p_neu) x where x !~ ('^' || w || ':([sdt][0-9]{1,2}|b|o[0-9]{1,3}|c[0-9]{1,3}-[123])$'))
+     or exists (select 1 from unnest(l.ev[p_behalten + 1 : n]) x where left(x, 1) <> w) then
+    return jsonb_build_object('ok', false) || public.laggylegs_live_stand(p_kennung, p_code, -1);
+  end if;
+  update public.laggylegs_live set ev = l.ev[1 : p_behalten] || p_neu, version = l.version + 1, zeit = now(),
+         a_da = case when w = 'a' then now() else a_da end, b_da = case when w = 'b' then now() else b_da end where code = p_code;
+  return jsonb_build_object('ok', true, 'version', l.version + 1);
+end $$;
+
+-- Live-Duell beenden und loeschen, fuer beide
+create or replace function public.laggylegs_live_weg(p_kennung text, p_code text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung);
+begin
+  delete from public.laggylegs_live where code = p_code and i is not null and (a = i or b = i);
+  return found;
+end $$;
+
+revoke all on function public.laggylegs_live_anlegen(text, text, int, int), public.laggylegs_live_stand(text, text, int),
+  public.laggylegs_live_senden(text, text, int, int, text[]), public.laggylegs_live_weg(text, text) from public, anon, authenticated;
+grant execute on function public.laggylegs_live_anlegen(text, text, int, int), public.laggylegs_live_stand(text, text, int),
+  public.laggylegs_live_senden(text, text, int, int, text[]), public.laggylegs_live_weg(text, text) to anon, authenticated;
 revoke all on function public.laggylegs_ms(timestamptz), public.laggylegs_wer(text), public.laggylegs_bild_ok(jsonb),
   public.laggylegs_profil_holen(text), public.laggylegs_profil_sichern(text, text, jsonb, jsonb, bigint), public.laggylegs_profil_loeschen(text),
   public.laggylegs_duell_anlegen(text, text, int, int), public.laggylegs_duell_beitreten(text, text), public.laggylegs_duell_abgeben(text, text, text),

@@ -157,5 +157,5 @@
       return o;
     } catch (e) { return null; }
   }
-  g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, streuung, botAllein, zusammen, statistik, packen, auspacken, evText, evLesen };
+  g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, streuung, botAllein, zusammen, statistik, packen, auspacken, evText, evLesen, kurz, lang };
 })(typeof window === 'undefined' ? globalThis : window);

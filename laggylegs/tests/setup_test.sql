@@ -29,6 +29,17 @@ begin
   assert public.laggylegs_duell_beitreten(c, 'ZZZZZZ') = 'warte';
   assert not public.laggylegs_duell_weg(c, 'ABC234') and public.laggylegs_duell_weg(a, 'ABC234');
   assert jsonb_array_length(public.laggylegs_duelle(a) -> 'duelle') = 0 and jsonb_array_length(public.laggylegs_duelle(b) -> 'duelle') = 1;
+  -- Live
+  assert public.laggylegs_live_anlegen(a, 'LLLLL2', 501, 3) = 'ok' and public.laggylegs_live_anlegen(b, 'LLLLL2', 501, 3) = 'belegt' and public.laggylegs_duell_anlegen(b, 'LLLLL2', 501, 3) = 'belegt';
+  assert not (public.laggylegs_live_senden(a, 'LLLLL2', 0, 0, '{a:t20}') ->> 'ok')::boolean, 'ohne Gegner';
+  assert public.laggylegs_live_stand(b, 'LLLLL2') is null and public.laggylegs_duell_beitreten(b, 'LLLLL2') = 'live' and public.laggylegs_duell_beitreten(b, 'LLLLL2') = 'live';
+  assert public.laggylegs_live_senden(a, 'LLLLL2', 1, 0, '{a:t20,a:t20,a:s5}') = '{"ok":true,"version":2}';
+  j := public.laggylegs_live_senden(b, 'LLLLL2', 1, 0, '{b:t20}'); assert j ->> 'ok' = 'false' and j ->> 'version' = '2' and jsonb_array_length(j -> 'ev') = 3, 'veraltet';
+  assert (public.laggylegs_live_senden(b, 'LLLLL2', 2, 2, '{b:s1}') ->> 'ok') = 'false', 'fremden Wurf loeschen';
+  assert (public.laggylegs_live_senden(b, 'LLLLL2', 2, 3, '{a:s1}') ->> 'ok') = 'false' and (public.laggylegs_live_senden(b, 'LLLLL2', 2, 3, '{b:<x>}') ->> 'ok') = 'false' and (public.laggylegs_live_senden(b, 'LLLLL2', 2, 3, array[null]::text[]) ->> 'ok') = 'false';
+  assert (public.laggylegs_live_senden(a, 'LLLLL2', 2, 2, '{a:s20}') ->> 'ok') = 'true', 'Korrektur';
+  assert public.laggylegs_live_stand(b, 'LLLLL2', 2) -> 'ev' = '["a:t20","a:t20","a:s20"]' and public.laggylegs_live_stand(b, 'LLLLL2', 3) -> 'ev' is null and public.laggylegs_live_stand(b, 'LLLLL2') -> 'gegner' ->> 'name' = 'Ole';
+  assert public.laggylegs_live_stand(c, 'LLLLL2') is null and not public.laggylegs_live_weg(c, 'LLLLL2') and public.laggylegs_live_weg(b, 'LLLLL2') and public.laggylegs_live_stand(a, 'LLLLL2') is null;
   assert public.laggylegs_profil_loeschen(a) and jsonb_array_length(public.laggylegs_duelle(b) -> 'duelle') = 0;
   for i in 1..40 loop assert public.laggylegs_duell_anlegen(b, 'BBBB' || chr(65 + i % 8) || (2 + i / 8), 501, 1) = 'ok', i; end loop;
   assert public.laggylegs_duell_anlegen(b, 'CCCCCC', 501, 1) = 'viele';
