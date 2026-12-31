@@ -11,9 +11,11 @@
   const istDatum = t => typeof t === 'string' && /^20\d\d-[01]\d-[0-3]\d$/.test(t);
 
   /* ---------- Aufgaben ----------
-     art treffer: mindestens k Darts in felder (m = 0: jedes Feld der Zahl) · summe: von..bis · teilbar · folge: Zahlen der Reihe nach
+     art treffer: mindestens k Darts in felder (m = 0: jedes Feld der Zahl), keiner auf eine Zahl aus ohne · alle: jedes der felder einmal · summe: von..bis · teilbar · folge: Zahlen der Reihe nach
      steigend / fallend: jeder Dart mehr / weniger als der davor · gleich: dreimal dieselbe Zahl · mix: Einfach, Doppel, Triple · checkout: rest mit Doppel aus */
   const drin = (l, d) => l.some(f => f.s === d.s && (!f.m || f.m === d.m)), summe = d => d.reduce((x, y) => x + R.wert(y), 0);
+  /* noch nicht getroffene Felder; jeder Dart zählt nur für eins */
+  const offen = (a, d) => { const l = [...a.felder]; for (const x of d) { const i = l.findIndex(f => drin([f], x)); if (i >= 0) l.splice(i, 1); } return l; };
   function pruefe(a, d) {
     if (a.art === 'checkout') {
       let r = a.rest; for (const x of d) { r -= R.wert(x); if (r === 0 && x.m === 2) return 'ok'; if (r < 2) return 'nein'; }
@@ -21,7 +23,8 @@
     }
     if (d.length < 3) return null; let ok;
     const w = d.map(R.wert), t = summe(d);
-    if (a.art === 'treffer') ok = d.filter(x => drin(a.felder, x)).length >= a.k;
+    if (a.art === 'treffer') ok = d.filter(x => drin(a.felder, x)).length >= a.k && !(a.ohne && d.some(x => a.ohne.includes(x.s)));
+    else if (a.art === 'alle') ok = !offen(a, d).length;
     else if (a.art === 'summe') ok = t >= a.von && t <= a.bis;
     else if (a.art === 'teilbar') ok = t > 0 && t % a.n === 0 && d.every(x => x.s);
     else if (a.art === 'folge') ok = d.every((x, i) => x.s === a.zahlen[i]);
@@ -37,6 +40,7 @@
   function ziel(a, d) {
     const i = d.length, t = summe(d);
     if (a.art === 'treffer') return a.ziel;
+    if (a.art === 'alle') { const f = offen(a, d)[0] || a.felder[0]; return E(f.s, f.m || 1); }
     if (a.art === 'checkout') return (R.weg(a.rest - t, 3 - i) || R.weg(a.rest - t, 3) || [E(20, 3)])[0];
     if (a.art === 'summe') {
       if (a.bis >= 180 && a.von >= 75) return E(20, 3); if (a.bis >= 180) return E(20);
@@ -51,7 +55,7 @@
   }
   /* Felder, die auf der Scheibe leuchten sollen; leer = keine Vorgabe */
   function leuchtet(a, d) {
-    if (a.art === 'treffer') return a.felder; if (a.art === 'folge') return [{ s: a.zahlen[Math.min(2, d.length)], m: 0 }];
+    if (a.art === 'treffer') return a.felder; if (a.art === 'alle') { const l = offen(a, d); return l.length ? l : a.felder; } if (a.art === 'folge') return [{ s: a.zahlen[Math.min(2, d.length)], m: 0 }];
     if (a.art === 'gleich') return d.length && d[0].s ? [{ s: d[0].s, m: 0 }] : [];
     if (a.art === 'checkout' && pruefe(a, d) === null) return [ziel(a, d)];
     return [];
@@ -77,8 +81,13 @@
       for (const k of [1, 2]) { t('doppel', 'Doppelpack', `Triff ${MAL[k]} die Doppel-${D}.`, [E(D, 2)], k, E(D, 2)); t('triple', 'Triple-Chef', `Triff ${MAL[k]} die Triple-${T}.`, [E(T, 3)], k, E(T, 3)); } }
     for (const k of [1, 2]) t('bull', 'Bullenritt', `Triff ${MAL[k]} das Bull, innen oder außen.`, [{ s: 25, m: 0 }], k, E(25, 2));
     t('bull', 'Volltreffer', 'Triff mindestens einmal das innere Bull.', [E(25, 2)], 1, E(25, 2));
-    for (const b of [28, 18, 12, 7, 4]) { const a = w(3, 58 - b); l.push(['summe', aus(['Punktlandung', 'Genau dazwischen', 'Maßarbeit']), `Wirf mit drei Darts zusammen zwischen ${a} und ${a + b} Punkte.`, { art: 'summe', von: a, bis: a + b }]); }
-    for (const v of [15, 26, 35, 41, 50, 60, 81, 100, 121, 140]) l.push(['mindestens', v >= 100 ? 'Große Aufnahme' : 'Punkte sammeln', `Wirf mit drei Darts mindestens ${v} Punkte.`, { art: 'summe', von: v, bis: 180 }]);
+    for (const b of [28, 18, 12, 7, 4]) { const a = w(3, 58 - b); l.push([b > 18 ? 'weit' : 'summe', aus(['Punktlandung', 'Genau dazwischen', 'Maßarbeit']), `Wirf mit drei Darts zusammen zwischen ${a} und ${a + b} Punkte.`, { art: 'summe', von: a, bis: a + b }]); }
+    for (const v of [15, 26, 35, 41, 50, 60, 81, 100, 121, 140]) l.push([v < 41 ? 'weit' : 'mindestens', v >= 100 ? 'Große Aufnahme' : 'Punkte sammeln', `Wirf mit drei Darts mindestens ${v} Punkte.`, { art: 'summe', von: v, bis: 180 }]);
+    for (const k of [1, 1, 2, 2, 3]) { const z = k === 1 && rnd() < .4 ? 20 : w(1, 20), [a, b] = [nach(z, -1), nach(z, 1)].sort((x, y) => x - y);
+      l.push(['sauber', aus(['Saubere Sache', 'Bleib in der Spur', 'Links und rechts verboten']), k === 3 ? `Triff dreimal die ${z}, ohne Ausrutscher.` : `Triff ${MAL[k]} die ${z}, aber kein einziges Mal die ${a} oder die ${b}.`, { art: 'treffer', felder: [{ s: z, m: 0 }], k, ohne: [a, b], ziel: E(z) }]); }
+    for (let i = 0; i < 4; i++) { const z = w(1, 20), y = nach(z, w(3, 17)), m = [0, 0, 2, 3][i]; l.push(['paar', aus(['Doppelter Auftrag', 'Hin und her', 'Zwei Ziele']), `Triff die ${z} und ${m ? `die ${m === 2 ? 'Doppel' : 'Triple'}-${y}` : `die ${y}`}, Reihenfolge egal.`, { art: 'alle', felder: [{ s: z, m: 0 }, { s: y, m }] }]); }
+    { const z = w(1, 20), y = aus([20, 19, 18, 17, 16]); t('ring', 'Nur der Ring zählt', `Triff ein Doppel oder Triple der ${z}.`, [E(z, 3), E(z, 2)], 1, E(z, 3)); t('ring', 'Nur der Ring zählt', `Triff mindestens zweimal ein Doppel oder Triple der ${y}.`, [E(y, 3), E(y, 2)], 2, E(y, 3));
+      l.push(['ring', 'Dreimal anders', `Triff die ${y} einmal einfach und einmal als Triple.`, { art: 'alle', felder: [E(y, 1), E(y, 3)] }]); }
     { const n = aus([3, 5]); l.push(['teilbar', 'Rechenkünstler', `Die Summe deiner drei Darts muss durch ${n} teilbar sein. Alle Darts müssen zählen.`, { art: 'teilbar', n }]); }
     { const z = w(1, 18), z3 = rnd() < .5 ? [z, z + 1, z + 2] : [z + 2, z + 1, z]; l.push(['folge', 'Der Reihe nach', `Triff nacheinander die ${z3[0]}, die ${z3[1]} und die ${z3[2]}.`, { art: 'folge', zahlen: z3 }]); }
     l.push(['treppe', 'Treppe hoch', 'Jeder Dart muss mehr Punkte bringen als der davor.', { art: 'steigend' }], ['treppe', 'Treppe runter', 'Jeder Dart muss weniger Punkte bringen als der davor, aber keiner darf daneben.', { art: 'fallend' }]);
@@ -86,22 +95,25 @@
     for (const r of [aus([40, 32, 36, 24, 20, 16]), 2 * w(2, 20), 2 * w(2, 20), 50, w(41, 60), w(61, 100), w(101, 160)]) if (R.weg(r, 3)) l.push(['checkout', aus(['Feierabend', 'Mach das Licht aus', 'Matchdart']), `Checke ${r} mit Doppel aus. Du hast drei Darts.`, { art: 'checkout', rest: r }]);
     return l;
   }
+  /* Wie genau muss man zielen? 0 = große Fläche (nur Warmup), 1 = enger Bereich, 2 = ein bestimmtes Feld. Schwer verlangt immer 2 */
+  const GENAU = { haelfte: 0, 'parität': 0, ohne: 0, gross: 0, weit: 0, mindestens: 1, nachbarn: 1, treppe: 1, teilbar: 1, summe: 1, gleich: 1, zahl: 2, sauber: 2, paar: 2, ring: 2, doppel: 2, triple: 2, bull: 2, folge: 2, mix: 2, checkout: 2 };
   const SLOT = [['Warmup', .62, .97, .8], ['Mittel', .3, .58, .44], ['Schwer', .07, .27, .17]];
   /* Drei Aufgaben für ein Datum; gleiche Eingaben ergeben gleiche Aufgaben. gestern: Gruppen, die heute nicht im selben Schritt wiederkommen sollen */
   function aufgaben(datum, koennen, gestern = [], sanft = false) {
     const rnd = R.zufall(nr(datum) * 131 + 17), sigma = R.streuung(koennen), l = vorrat(rnd).map(([gruppe, titel, satz, a]) => ({ gruppe, titel, text: satz, a, p: chance(a, sigma, rnd) })), weg = [];
     return SLOT.map(([stufe, von, bis, soll], i) => {
-      if (sanft && i) { von += .12; bis += .14; soll += .13; } // die ersten drei Tage
-      let k = l.filter(x => !weg.includes(x.gruppe) && x.p >= von && x.p <= bis);
+      if (sanft && i === 1) { von += .1; bis += .12; soll += .1; } // die ersten drei Tage
+      let k = l.filter(x => !weg.includes(x.gruppe) && GENAU[x.gruppe] >= i && x.p >= von && x.p <= bis);
       const frisch = k.filter(x => x.gruppe !== gestern[i]); if (frisch.length) k = frisch;
-      if (i === 2 && rnd() < .5) { const c = k.filter(x => x.gruppe === 'checkout'); if (c.length) k = c; }
-      if (!k.length) k = l.filter(x => !weg.includes(x.gruppe)).sort((x, y) => Math.abs(x.p - soll) - Math.abs(y.p - soll)).slice(0, 2);
+      if (i === 2 && rnd() < .35) { const c = k.filter(x => x.gruppe === 'checkout'); if (c.length) k = c; }
+      if (!k.length) k = l.filter(x => !weg.includes(x.gruppe) && GENAU[x.gruppe] >= i).sort((x, y) => Math.abs(x.p - soll) - Math.abs(y.p - soll)).slice(0, 2);
       const gr = [...new Set(k.map(x => x.gruppe))], w = gr[Math.floor(rnd() * gr.length)]; k = k.filter(x => x.gruppe === w); weg.push(w);
       return { stufe, ...k[Math.floor(rnd() * k.length)] };
     });
   }
 
   /* ---------- Ablauf ---------- */
+  const FASSUNG = 2;
   /* 'retten': Tage ausgelassen und Pfeile auf dem Zähler · 'fertig' · 'offen' */
   function lage(t, heute) {
     if (t.tage[heute] !== undefined) return 'fertig';
@@ -110,7 +122,8 @@
   const fehlt = (t, heute) => Math.max(0, nr(heute) - nr(t.letzter) - 1);
   /* legt die Aufgaben für heute an, falls es sie noch nicht gibt */
   function stelle(t, heute) {
-    if (!t.heute || t.heute.datum !== heute) t.heute = { datum: heute, aufgaben: aufgaben(heute, t.koennen, t.heute ? t.heute.aufgaben.map(a => a.gruppe) : [], Object.keys(t.tage).length < 3), ev: [[], [], []], nr: 0 };
+    /* v: Fassung des Aufgabenvorrats; noch nicht begonnene Tage bekommen nach einer Änderung neue Aufgaben */
+    if (!t.heute || t.heute.datum !== heute || t.heute.v !== FASSUNG && t.tage[heute] === undefined && !pfeile(t.heute)) t.heute = { v: FASSUNG, datum: heute, aufgaben: aufgaben(heute, t.koennen, t.heute ? t.heute.aufgaben.map(a => a.gruppe) : [], Object.keys(t.tage).length < 3), ev: [[], [], []], nr: 0 };
     return t.heute;
   }
   const pfeile = h => h.ev.reduce((x, d) => x + d.length, 0);
@@ -142,6 +155,6 @@
     t.rekord = Math.max(t.rekord, s.rekord); t.tage = tage(t.tage, s.tage, 3); t.gerettet = tage(t.gerettet, s.gerettet, 1); kappe(t); return t;
   }
   const MARKEN = [27, 50, 100, 180, 301, 501, 1001, 1800, 2700, 5010, 10000];
-  g.Tag = { leer, text, nr, plus, pruefe, ziel, leuchtet, chance, aufgaben, lage, fehlt, stelle, pfeile, abschluss, rettung, rettungStand, rettungEnde, senden, mische, summe,
+  g.Tag = { GENAU, leer, text, nr, plus, pruefe, ziel, leuchtet, chance, aufgaben, lage, fehlt, stelle, pfeile, abschluss, rettung, rettungStand, rettungEnde, senden, mische, summe,
     stufe: t => Math.max(1, Math.min(10, Math.floor((t.koennen - 14) / 8) + 1)), marke: n => MARKEN.find(m => m > n) || 0, geschafft: (a, b) => MARKEN.find(m => m > a && m <= b) || 0 };
 })(typeof window === 'undefined' ? globalThis : window);

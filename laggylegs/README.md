@@ -12,7 +12,7 @@ Dart-Zähler mit versetzten Fernduellen: Jeder wirft, wann er will, danach gibt 
 
 **Live auf Distanz:** Beide werfen abwechselnd, die gemeinsame Wurfliste liegt in `laggylegs_live`. Jedes Gerät fragt etwa alle 1,5 Sekunden nach (im Hintergrund alle 8). Ohne Netz gilt der eigene Wurf im Gerät und wird nachgesendet. Entfernen kann man nur eigene Würfe am Ende der Liste.
 
-**Tageschallenge:** Jeden Tag drei Aufgaben (Warmup, Mittel, Schwer) mit je höchstens drei Darts. Das Gerät simuliert Würfe auf dem geschätzten Können und wählt Aufgaben mit etwa 80, 45 und 15 % Erfolgschance; das Können wird nach jedem Tag angepasst. Der Tag zählt, wenn alles geworfen ist, auch ohne Erfolg. Nach ausgelassenen Tagen rettet ein Treffer auf ein bestimmtes Feld den Pfeilzähler, sonst beginnt er bei 0. Der Stand liegt im Profil unter `stand.tag` (höchstens 800 Tage).
+**Tageschallenge:** Jeden Tag drei Aufgaben (Warmup, Mittel, Schwer) mit je höchstens drei Darts. Das Gerät simuliert Würfe auf dem geschätzten Können und wählt Aufgaben mit etwa 80, 45 und 15 % Erfolgschance; das Können wird nach jedem Tag angepasst. Schwer verlangt immer ein bestimmtes Feld, Mittel mindestens einen engen Bereich (`GENAU` in `tag.js`). Der Tag zählt, wenn alles geworfen ist, auch ohne Erfolg. Nach ausgelassenen Tagen rettet ein Treffer auf ein bestimmtes Feld den Pfeilzähler, sonst beginnt er bei 0. Der Stand liegt im Profil unter `stand.tag` (höchstens 800 Tage).
 
 **Kopfzeile:** wird nicht angezeigt, `/lib/lehrkram.js` wird nicht geladen (Ausnahme in TOOL-VORGABEN 10, Entscheidung Ole, 30.12.2026).
 
