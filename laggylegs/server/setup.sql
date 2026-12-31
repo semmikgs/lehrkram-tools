@@ -112,7 +112,7 @@ declare n text := btrim(coalesce(p_name, '')); s jsonb; alt timestamptz; neu tim
 begin
   if p_kennung is null or p_kennung !~ '^[0-9a-f]{64}$' or char_length(n) not between 1 and 16 or n ~ '[[:cntrl:]]'
      or not public.laggylegs_bild_ok(p_bild) or p_stand is null or jsonb_typeof(p_stand) <> 'object' then return -2; end if;
-  select coalesce(jsonb_object_agg(key, value), '{}') into s from jsonb_each(p_stand) where key in ('bilanz', 'training') and jsonb_typeof(value) = 'object';
+  select coalesce(jsonb_object_agg(key, value), '{}') into s from jsonb_each(p_stand) where key in ('bilanz', 'training', 'tag') and jsonb_typeof(value) = 'object';
   if octet_length(s::text) > 60000 then return -2; end if;
   select geaendert into alt from public.laggylegs_spieler where kennung = p_kennung for update;
   if found then

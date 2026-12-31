@@ -5,8 +5,8 @@ declare a text := repeat('a', 64); b text := repeat('b', 64); c text := repeat('
 begin
   begin perform 1 from public.laggylegs_spieler; raise exception 'Tabelle offen'; exception when insufficient_privilege then null; end;
   begin perform public.laggylegs_wer(a); raise exception 'Hilfsfunktion offen'; exception when insufficient_privilege then null; end;
-  z := public.laggylegs_profil_sichern(a, ' Ole ', av, '{"bilanz":{},"boese":1}', 0); assert z > 0;
-  assert public.laggylegs_profil_holen(a) ->> 'name' = 'Ole' and public.laggylegs_profil_holen(a) -> 'stand' = '{"bilanz":{}}';
+  z := public.laggylegs_profil_sichern(a, ' Ole ', av, '{"bilanz":{},"boese":1,"tag":{"zaehler":27}}', 0); assert z > 0;
+  assert public.laggylegs_profil_holen(a) ->> 'name' = 'Ole' and public.laggylegs_profil_holen(a) -> 'stand' = '{"bilanz":{},"tag":{"zaehler":27}}';
   assert public.laggylegs_profil_sichern(a, 'X', av, '{}', 0) = -1, 'neuerer Stand';
   y := public.laggylegs_profil_sichern(a, 'Ole', '{"art":"avatar","haut":3}', '{}', z); assert y >= z;
   assert public.laggylegs_profil_sichern(b, 'Kai', '{"art":"foto","daten":"data:image/jpeg;base64,/9j/AAAA"}', '{}', 0) = -2, 'Foto';

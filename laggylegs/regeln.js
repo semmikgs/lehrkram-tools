@@ -85,12 +85,16 @@
     const s = FELDER[Math.round((Math.atan2(x, y) * 180 / Math.PI + 360) / 18) % 20];
     return { s, m: r >= 99 && r <= 107 ? 3 : r >= 162 ? 2 : 1 };
   }
-  function wurf(st, sigma, rnd) {
-    const rest = st.rest[st.p] - st.d.reduce((x, d) => x + wert(d), 0), n = 3 - st.d.length;
-    const z = (weg(rest, n) || weg(rest, 3) || [{ s: 20, m: 3 }])[0];
+  /* Wurf auf ein Feld z = { s, m } mit Streuung sigma */
+  function aufZiel(z, sigma, rnd) {
     const w = FELDER.indexOf(z.s) * Math.PI / 10, r = z.s === 25 ? (z.m === 2 ? 0 : 11) : z.m === 3 ? 103 : z.m === 2 ? 166 : 134;
     const q = sigma * Math.sqrt(-2 * Math.log(1 - rnd())), t = rnd() * 2 * Math.PI;
     return treffer((z.s === 25 ? 0 : Math.sin(w) * r) + q * Math.cos(t), (z.s === 25 ? r : Math.cos(w) * r) + q * Math.sin(t));
+  }
+  function wurf(st, sigma, rnd) {
+    const rest = st.rest[st.p] - st.d.reduce((x, d) => x + wert(d), 0), n = 3 - st.d.length;
+    const z = (weg(rest, n) || weg(rest, 3) || [{ s: 20, m: 3 }])[0];
+    return aufZiel(z, sigma, rnd);
   }
   function botAllein(avg, punkte, bo, rnd, sigma) {
     const st = neu({ punkte, bo, spieler: 1 }), ev = []; sigma = sigma || streuung(avg);
@@ -157,5 +161,5 @@
       return o;
     } catch (e) { return null; }
   }
-  g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, streuung, botAllein, zusammen, statistik, packen, auspacken, evText, evLesen, kurz, lang };
+  g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, aufZiel, streuung, botAllein, zusammen, statistik, packen, auspacken, evText, evLesen, kurz, lang };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -5,7 +5,7 @@
   const komma = (x, n = 1) => x.toFixed(n).replace('.', ',');
   const heute = () => Date.now();
   let ich = { name: '', eingabe: 'tasten', avg: 45, punkte: 501, bo: 3 };
-  let duelle = {}, spiele = {}, werte = {}, offenesTraining = null, bilanz = {};
+  let duelle = {}, spiele = {}, werte = {}, offenesTraining = null, bilanz = {}, tag = Tag.leer();
   let uhr = 0, sicht = null; // laufende Ansicht (Spiel oder Re-Live)
 
   const merkeIch = () => Speicher.speichern('geraet', 'ich', ich);
@@ -40,8 +40,9 @@
   /* ---------- Abgleich mit dem Server ---------- */
   let ort = '', netzText = '', laeuft = false, nochmal = false, geholt = false, warteUhr = 0, einladung = '';
   function geaendert() { if (!ich.code) return; ich.neu = (ich.neu || 0) + 1; merkeIch(); clearTimeout(warteUhr); warteUhr = setTimeout(abgleich, 1200); }
-  const stand = () => ({ bilanz, training: werte });
+  const stand = () => ({ bilanz, training: werte, tag: Tag.senden(tag) });
   function mische(s) {
+    if (s && s.tag) { Tag.mische(tag, s.tag); tagMerke(); }
     const b = s && s.bilanz || {}, t = s && s.training || {}, z = x => Number.isFinite(x);
     for (const k in b) if (!bilanz[k] && Array.isArray(b[k]) && b[k].length === 7 && b[k].every(z)) bilanz[k] = b[k];
     kappen(); Speicher.speichern('geraet', 'bilanz', bilanz);
@@ -72,7 +73,7 @@
       if (Netz.online) { await duelleAbgleichen(p, code); for (const o of Object.values(spiele)) if (o.live && !o.weg && !(sicht && sicht.o === o) && (!o.zu || liveOffen(o))) { await liveAustausch(o); if (ich.code !== code) return; } }
       netzText = '';
     } catch (e) { netzText = 'Kein Netz. Alles bleibt gespeichert und wird später gesendet.'; }
-    finally { laeuft = false; if (ort === 'start') start(true); if (nochmal) { nochmal = false; abgleich(); } }
+    finally { laeuft = false; if (ort === 'start') start(true); else if (ort === 'tag') tagSeite(true); if (nochmal) { nochmal = false; abgleich(); } }
   }
   async function duelleAbgleichen(p, code) {
     for (const d of Object.values(duelle).filter(d => d.online)) {
@@ -113,7 +114,7 @@
     const l = Object.values(duelle).sort((a, b) => b.zeit - a.zeit);
     app.innerHTML = `<header class="held">${Scheibe.svg()}<h1>Laggy Legs</h1><p>Wirf, wann du willst. Das Duell schaut ihr danach.</p></header>
       <div class="inhalt"><button class="ichkarte" data-a="profil">${Profil.kopf(ich.bild, ich.name)}<span><strong>${ich.name ? esc(ich.name) : 'Neu hier?'}</strong><span class="leise">${ich.code ? 'Profil ansehen' : 'Profil anlegen oder mit Code öffnen'}</span></span></button>
-      ${netzText ? `<p class="fehler" role="status">${esc(netzText)}</p>` : ''}<div class="start"><button class="rot" data-a="neuduell">Fernduell starten</button><button data-a="neuzuzweit">Zu zweit vor Ort</button><button data-a="neucomputer">Gegen den Computer</button><button data-a="training">Training</button>${Netz.online ? '<button data-a="beitreten">Code eingeben</button>' : '<button data-a="einfuegen">Spielpaket einfügen</button>'}</div>
+      ${netzText ? `<p class="fehler" role="status">${esc(netzText)}</p>` : ''}${tagKarte()}<div class="start"><button class="rot" data-a="neuduell">Fernduell starten</button><button data-a="neuzuzweit">Zu zweit vor Ort</button><button data-a="neucomputer">Gegen den Computer</button><button data-a="training">Training</button>${Netz.online ? '<button data-a="beitreten">Code eingeben</button>' : '<button data-a="einfuegen">Spielpaket einfügen</button>'}</div>
       ${live.map(s => `<article class="duell"><div class="mitbild">${s.dabei ? Profil.kopf(s.gbild, gegnerVon(s)) : ''}<div><h3>${s.dabei ? 'Live gegen ' + esc(gegnerVon(s)) : 'Live-Duell, Gegner fehlt noch'}</h3><p class="leise">${s.punkte}, Best of ${s.bo}, Code ${s.id}</p></div></div><div class="zeile"><button class="sisal" data-a="liveauf" data-id="${s.id}">${s.dabei ? 'Weiterspielen' : 'Einladen und warten'}</button><button data-a="liveweg" data-id="${s.id}">Beenden</button></div></article>`).join('')}
       ${offen ? `<article class="duell"><h3>Offenes Spiel: ${esc(offen.name)} gegen ${esc(offen.gegner)}</h3><div class="zeile"><button class="sisal" data-a="computerweiter" data-id="${offen.id}">Weiterspielen</button><button data-a="computerweg" data-id="${offen.id}">Verwerfen</button></div></article>` : ''}
       ${w ? `<section><h2>Deine Werte</h2><div class="werte leise"><div><b>${komma(w.avg)}</b>Average</div><div><b>${w.dv ? Math.round(w.dt / w.dv * 100) + ' %' : '–'}</b>Doppel</div><div><b>${w.check || '–'}</b>Finish</div><div><b>${w.h180}</b>180er</div></div></section>` : ''}
@@ -294,7 +295,7 @@
   const ungesendet = () => Object.values(duelle).some(d => d.online && d[d.ich].ab && !d.hoch);
   async function leeren() {
     for (const [art, l] of [['duell', duelle], ['computer', spiele], ['trainingswerte', werte]]) for (const id of Object.keys(l)) { delete l[id]; await Speicher.loeschen(art, id); }
-    for (const id of Object.keys(bilanz)) delete bilanz[id]; await Speicher.loeschen('geraet', 'bilanz'); offenesTraining = null; await Speicher.loeschen('training', 'offen');
+    for (const id of Object.keys(bilanz)) delete bilanz[id]; await Speicher.loeschen('geraet', 'bilanz'); offenesTraining = null; await Speicher.loeschen('training', 'offen'); tag = Tag.leer(); await Speicher.loeschen('geraet', 'tag');
     for (const k of ['code', 'codeZeit', 'neu', 'profilNeu', 'fort', 'bild']) delete ich[k]; ich.name = ''; geholt = false; netzText = ''; clearTimeout(warteUhr);
   }
   async function profilSichern() {
@@ -306,7 +307,7 @@
   }
   async function profilOeffnen(b) {
     const e = document.getElementById('codefehler'), i = document.getElementById('spielercode'), c = Profil.codeLies(i.value), t = i.value; if (!c) { e.textContent = 'Der Code ist nicht vollständig. Er sieht so aus: DART-7K3M-Q9TX-4HDP'; return; }
-    const daten = Object.keys(bilanz).length || Object.keys(werte).length || Object.values(duelle).some(d => !d.beispiel) || Object.keys(spiele).length;
+    const daten = Object.keys(bilanz).length || Object.keys(tag.tage).length || Object.keys(werte).length || Object.values(duelle).some(d => !d.beispiel) || Object.keys(spiele).length;
     if (daten && pf.frage !== 'auf') { pf.frage = 'auf'; profilZeichne(); document.getElementById('spielercode').value = t; document.getElementById('codefehler').textContent = 'Spiele und Werte, die ohne Profil auf diesem Gerät liegen, werden dabei gelöscht.'; return; }
     b.disabled = true; let s; try { s = await Netz.ruf('profil_holen', { p_kennung: await Profil.kennung(c) }); } catch (x) { e.textContent = 'Der Server ist gerade nicht erreichbar.'; b.disabled = false; return; }
     if (!s) { e.textContent = 'Zu diesem Code gibt es kein Profil.'; b.disabled = false; return; }
@@ -385,19 +386,24 @@
       e.innerHTML = tabs + `<div class="summe">${S.tipp || '–'}</div><div class="tasten s">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(z => kn('ziffer', z, '', `data-z="${z}" ${zu ? 'disabled' : ''}`)).join('')}${kn('loesch', 'Löschen')}${kn('ziffer', 0, '', `data-z="0" ${zu ? 'disabled' : ''}`)}${kn('summe', 'OK', 'rot', zu ? 'disabled' : '')}${kn('ueber', 'Überworfen', 'b2', zu ? 'disabled' : '')}${kn('zurueck', 'Zurück', '', S.ev.length ? '' : 'disabled')}${lang}</div>`; return;
     }
     if (modus === 'scheibe') { e.innerHTML = tabs + `<div class="zeile">${kn('daneben', 'Daneben')}${kn('zurueck', 'Zurück', '', S.ev.length ? '' : 'disabled')}${lang}</div>`; return; }
-    e.innerHTML = tabs + `<div class="tasten">${Array.from({ length: 20 }, (_, i) => kn('zahl', i + 1, 'sisal', `data-s="${i + 1}"`)).join('')}${kn('mal', 'Doppel', 'm2 b2', `data-m="2" aria-pressed="${S.m === 2}"`)}${kn('mal', 'Triple', 'm3 b2', `data-m="3" aria-pressed="${S.m === 3}"`)}${kn('zahl', S.m === 2 ? 'Bull' : '25', 'sisal', `data-s="25" ${S.m === 3 ? 'disabled' : ''}`)}${kn('daneben', 'Daneben', 'b3')}${back}${lang}</div>`;
+    e.innerHTML = tabs + zahlenfeld(S.m, back + lang);
+  }
+  function zahlenfeld(m, rest) {
+    const kn = (a, t, c = '', x = '') => `<button data-a="${a}" class="${c}" ${x}>${t}</button>`;
+    return `<div class="tasten">${Array.from({ length: 20 }, (_, i) => kn('zahl', i + 1, 'sisal', `data-s="${i + 1}"`)).join('')}${kn('mal', 'Doppel', 'm2 b2', `data-m="2" aria-pressed="${m === 2}"`)}${kn('mal', 'Triple', 'm3 b2', `data-m="3" aria-pressed="${m === 3}"`)}${kn('zahl', m === 2 ? 'Bull' : '25', 'sisal', `data-s="25" ${m === 3 ? 'disabled' : ''}`)}${kn('daneben', 'Daneben', 'b3')}${rest}</div>`;
   }
   function sichern() { const S = sicht; S.o.zeit = heute(); if (S.o.art === 'training') offenesTraining = S.o.ev.length ? S.o : null; merke(S.o); }
   function gib(e) {
     const S = sicht; if (!S || S.typ !== 'spiel' || !R.wende(S.st, e)) return false;
     if (S.o.live) { e = { ...e, w: S.o.ich }; liveTakt(S.o, 0); } S.ev.push(e); S.m = 1; S.tipp = ''; S.frage = 0; S.meldung = ''; sichern(); zeichne(!('summe' in e) && !e.auf); return true;
   }
-  const dart = e => { if (sicht.o.live ? sicht.st.p !== sicht.o.ich : !sicht.allein && !sicht.o.mensch && sicht.st.p === 1) return; if (gib(e)) computer(); };
+  const dart = e => { if (sicht.typ === 'tag') return tagDart(e); if (sicht.o.live ? sicht.st.p !== sicht.o.ich : !sicht.allein && !sicht.o.mensch && sicht.st.p === 1) return; if (gib(e)) computer(); };
   function computer() {
     const S = sicht; clearTimeout(uhr); if (!S || S.allein || S.o.mensch || S.o.live || S.st.ende || S.st.p !== 1) return;
     uhr = setTimeout(() => { if (sicht !== S) return; gib({ ...R.wurf(S.st, R.streuung(S.o.avg), Math.random), c: 1 }); computer(); }, S.st.d.length ? 750 : 1100);
   }
   function zurueck() {
+    if (sicht.typ === 'tag') return tagZurueck();
     const S = sicht; clearTimeout(uhr); if (S.o.live) { if (!meinLetzter(S.o)) return; liveTakt(S.o, 0); }
     while (S.ev.length && S.ev[S.ev.length - 1].c) S.ev.pop(); S.ev.pop();
     S.st = R.spiele(S.cfg, S.ev); S.m = 1; S.tipp = ''; S.frage = 0; S.meldung = ''; sichern(); zeichne(); computer();
@@ -462,6 +468,82 @@
       <p class="leise">Gezählt sind nur die Aufnahmen bis zur Entscheidung. Die Doppelquote braucht Eingaben pro Dart.</p>
       <div class="zeile"><button class="sisal" data-a="relive" data-id="${esc(o.id)}">Re-Live</button>${o.art === 'computer' && !o.live ? `<button data-a="revanche" data-id="${esc(o.id)}">Revanche</button>` : ''}<button data-a="start">Zum Start</button></div></div>`;
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- Tageschallenge ---------- */
+  let kal = 0; // gezeigter Monat, 0 = aktueller
+  const heuteTag = () => Tag.text(new Date()), tagMerke = () => Speicher.speichern('geraet', 'tag', tag);
+  const tausend = n => n.toLocaleString('de-DE'), viele = (n, a, b) => `${tausend(n)} ${n === 1 ? a : b}`;
+  /* Pfeile seit Beginn, samt der heute schon geworfenen */
+  const tagPfeile = () => tag.zaehler + (tag.heute && tag.heute.datum === heuteTag() && tag.tage[tag.heute.datum] === undefined ? Tag.pfeile(tag.heute) : 0);
+  function tagKarte() {
+    const l = Tag.lage(tag, heuteTag());
+    return `<button class="ichkarte tagkarte" data-a="tag"><span class="datum zahl">${l === 'fertig' ? '✓' : new Date().getDate()}</span><span><strong>Tageschallenge</strong><span class="leise">${l === 'fertig' ? `Heute erledigt, ${tag.tage[heuteTag()]} von 3 geschafft` : l === 'retten' ? `Rette deine ${viele(tag.zaehler, 'Pfeil', 'Pfeile')}!` : 'Drei Aufgaben warten auf dich'}</span></span><span class="pfeilzahl zahl">${tausend(tagPfeile())}<small>Pfeile</small></span></button>`;
+  }
+  function kalender(heute) {
+    const h = new Date(), m = new Date(h.getFullYear(), h.getMonth() + kal, 1), n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), leer = (m.getDay() + 6) % 7; let z = '';
+    for (let i = 0; i < leer; i++) z += '<span></span>';
+    for (let i = 1; i <= n; i++) {
+      const d = Tag.text(new Date(m.getFullYear(), m.getMonth(), i)), s = tag.tage[d], r = tag.gerettet[d];
+      z += `<span class="${s !== undefined ? 'erledigt' : r ? 'rettung' : ''} ${s === 3 ? 'voll' : ''} ${d === heute ? 'heute' : ''}" aria-label="${i}.${s !== undefined ? ` erledigt, ${s} von 3 geschafft` : r ? ' gerettet' : ''}"><i>${i}</i>${s !== undefined ? '<b>✓</b>' : r ? '<b>♥</b>' : ''}</span>`;
+    }
+    const frueh = Object.keys(tag.tage).sort()[0], mehr = frueh && frueh.slice(0, 7) < Tag.text(m).slice(0, 7);
+    return `<section class="kalender"><div class="oben"><button data-a="monat" data-z="-1" aria-label="Voriger Monat" ${mehr ? '' : 'disabled'}>‹</button><h2>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h2><button data-a="monat" data-z="1" aria-label="Nächster Monat" ${kal < 0 ? '' : 'disabled'}>›</button></div>
+      <div class="tage">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<em>${t}</em>`).join('')}${z}</div><p class="leise">✓ erledigt, gelb = alle drei geschafft, ♥ = gerettet</p></section>`;
+  }
+  const feldName = f => f.s === 25 ? 'das innere Bull' : `die ${['', '', 'Doppel', 'Triple'][f.m]}-${f.s}`;
+  function tagSeite(still) {
+    halt(); ort = 'tag'; if (still !== true) kal = 0; const heute = heuteTag(), l = Tag.lage(tag, heute), y = window.scrollY, marke = Tag.marke(tagPfeile()); let mitte;
+    if (l === 'retten') {
+      const f = Tag.fehlt(tag, heute), r = Tag.rettung(tag, heute);
+      mitte = `<article class="duell"><h2>Rette deine ${viele(tag.zaehler, 'Pfeil', 'Pfeile')}</h2><p>Du hast ${f === 1 ? 'einen Tag' : f + ' Tage'} ausgelassen. Triff ${feldName(r.feld)}, dann läuft dein Zähler weiter. Du hast ${r.darts} Darts, ein Treffer reicht.</p><button class="rot" data-a="tagretten">${r.ev.length ? 'Weiter retten' : 'Retten'}</button><button data-a="tagneu">Ohne Rettung bei 0 beginnen</button></article>`;
+    } else {
+      const h = Tag.stelle(tag, heute), fertig = l === 'fertig'; tagMerke();
+      mitte = `<article class="duell"><h2>${fertig ? `Heute ${tag.tage[heute]} von 3 geschafft` : 'Heute'}</h2><ol class="aufgaben">${h.aufgaben.map((a, i) => { const e = fertig && !h.ev[i].length ? '' : Tag.pruefe(a.a, h.ev[i]); return `<li class="${e === 'ok' ? 'ok' : e === 'nein' ? 'nein' : ''}"><b>${e === 'ok' ? '✓' : e === 'nein' ? '×' : i + 1}</b><div><strong>${a.stufe}: ${a.titel}</strong><p>${a.text}</p></div></li>`; }).join('')}</ol>
+        ${fertig ? '<p>Morgen gibt es drei neue Aufgaben.</p>' : `<button class="rot" data-a="tagauf">${Tag.pfeile(h) ? 'Weiterwerfen' : 'Loslegen'}</button>`}</article>`;
+    }
+    app.innerHTML = `<div class="blatt">${kopf('Tageschallenge')}${typeof still === 'string' ? `<p class="lob">${still}</p>` : ''}
+      <div class="zaehler"><b class="zahl">${tausend(tagPfeile())}</b><span>Challenge-Pfeile seit Beginn</span><p class="leise">${viele(tag.serie, 'Tag', 'Tage')} in Folge · Rekord ${tausend(Math.max(tag.rekord, tagPfeile()))} · Stufe ${Tag.stufe(tag)} von 10${marke ? `<br>Noch ${tausend(marke - tagPfeile())} bis zur ${tausend(marke)}` : ''}</p></div>
+      ${mitte}${kalender(heute)}<p class="leise">Ein Tag zählt, sobald du alle drei Aufgaben geworfen hast, auch wenn nicht alles gelingt. Lässt du einen Tag aus, musst du deinen Zähler retten. Die Aufgaben passen sich deinem Können an.</p></div>`;
+    window.scrollTo(0, still === true ? y : 0);
+  }
+  function tagAuf(retten) {
+    halt(); const t = heuteTag(), h = retten ? null : Tag.stelle(tag, t); sicht = { typ: 'tag', retten, h, heute: t, m: 1 };
+    app.innerHTML = `<div class="spiel allein"><div class="oben"><button class="still" data-a="tag">‹ Tageschallenge</button><span class="leise" id="legzeile"></span></div><div class="tafel" id="tafel"></div><div class="wurf" id="wurf"></div><div class="hinweis" id="hinweis" aria-live="polite"></div>
+      <div class="eingabe"><div class="brett">${Scheibe.svg()}</div><div class="pult"></div></div></div>`;
+    window.scrollTo(0, 0); tagZeichne();
+  }
+  /* aktueller Stand der laufenden Aufgabe oder Rettung */
+  function tagLage() {
+    const S = sicht; if (S.retten) { const r = Tag.rettung(tag, S.heute); return { r, d: r.ev, fertig: Tag.rettungStand(r) }; }
+    const a = S.h.aufgaben[S.h.nr], d = S.h.ev[S.h.nr]; return { a, d, fertig: Tag.pruefe(a.a, d) };
+  }
+  const LOB = ['Sitzt!', 'Stark!', 'Genau so!', 'Sauber!'], TROST = ['Knapp vorbei', 'Diesmal nicht', 'Weiter geht’s'];
+  function tagZeichne(neu) {
+    const S = sicht, { a, r, d, fertig } = tagLage(), svg = app.querySelector('.brett svg'), kn = (x, t, c = '', y = '') => `<button data-a="${x}" class="${c}" ${y}>${t}</button>`;
+    const modus = ich.eingabe === 'tasten' ? 'tasten' : 'scheibe', ab = r ? Math.max(0, Math.ceil(d.length / 3) - 1) * 3 : 0, zeig = d.slice(ab), t = Tag.summe(zeig);
+    app.querySelector('.spiel').className = `spiel allein m-${fertig ? 'scheibe' : modus}`;
+    document.getElementById('legzeile').textContent = viele(tagPfeile(), 'Pfeil', 'Pfeile');
+    document.getElementById('tafel').innerHTML = `<div class="seite aufgabe"><div class="wer"><span>${r ? 'Rettung' : a.stufe}</span><span>${r ? `${d.length} von ${r.darts} Darts` : `Aufgabe ${S.h.nr + 1} von 3`}</span></div><h2>${r ? 'Alles oder nichts' : a.titel}</h2><p>${r ? `Triff ${feldName(r.feld)}. Ein Treffer reicht.` : a.text}</p></div>`;
+    document.getElementById('wurf').innerHTML = felder(zeig, t);
+    Scheibe.ziel(svg, fertig ? [] : r ? [r.feld] : Tag.leuchtet(a.a, d)); Scheibe.pfeile(svg, zeig.map((x, i) => ({ d: x, p: 0, saat: saat(r ? 9 : S.h.nr, 0, ab + i) })), neu);
+    const rest = a && a.a.art === 'checkout' ? a.a.rest - t : 0, w = rest && !fertig ? R.weg(rest, 3 - d.length) : null;
+    document.getElementById('hinweis').textContent = fertig ? '' : rest ? `Rest ${rest}${w ? ': ' + w.map(R.name).join(', ') : ''}` : `Noch ${viele((r ? r.darts : 3) - d.length, 'Dart', 'Darts')}`;
+    const e = app.querySelector('.pult'), back = kn('zurueck', 'Zurück', modus === 'tasten' ? 'b2' : '', d.length ? '' : 'disabled');
+    if (fertig) {
+      const ok = fertig === 'ok', x = (d.length + S.heute.length + (S.h ? S.h.nr : 0) + t) % 3;
+      e.innerHTML = `<div class="ergebnis ${ok ? 'ok' : ''}"><strong class="zahl">${r ? (ok ? 'Gerettet!' : 'Leider verloren') : ok ? LOB[x] : TROST[x]}</strong><div class="zeile">${kn('zurueck', 'Letzten Wurf ändern')}${kn('tagweiter', r ? 'Weiter' : S.h.nr < 2 ? 'Nächste Aufgabe' : 'Tag abschließen', 'rot')}</div></div>`; return;
+    }
+    e.innerHTML = wahl('eingabe', [['tasten', 'Tasten'], ['scheibe', 'Scheibe']], modus) + (modus === 'tasten' ? zahlenfeld(S.m, back) : `<div class="zeile">${kn('daneben', 'Daneben')}${back}</div>`);
+  }
+  function tagDart(e) { const l = tagLage(); if (l.fertig) return; l.d.push(e); sicht.m = 1; tagMerke(); tagZeichne(true); }
+  function tagZurueck() { const l = tagLage(); if (!l.d.length) return; l.d.pop(); sicht.m = 1; tagMerke(); tagZeichne(); }
+  function tagWeiter() {
+    const S = sicht, l = tagLage(); if (!l.fertig) return;
+    if (S.retten) { const n = tag.zaehler, ok = l.fertig === 'ok'; Tag.rettungEnde(tag, S.heute, ok, Date.now()); tagMerke(); geaendert(); return tagSeite(ok ? `Gerettet! Deine ${viele(n, 'Pfeil', 'Pfeile')} bleiben.` : 'Der Zähler beginnt wieder bei 0. Dein Rekord bleibt.'); }
+    if (S.h.nr < 2) { S.h.nr++; S.m = 1; tagMerke(); return tagZeichne(); }
+    const vor = tag.zaehler, p = Tag.pfeile(S.h), ok = Tag.abschluss(tag, Date.now()), m = Tag.geschafft(vor, tag.zaehler); tagMerke(); geaendert();
+    tagSeite(`${['Geworfen ist geworfen!', 'Eine sitzt!', 'Zwei von drei, stark!', 'Alle drei geschafft!'][ok]} +${viele(p, 'Pfeil', 'Pfeile')}.${m ? ` Meilenstein erreicht: ${tausend(m)}!` : ''}`);
   }
 
   /* ---------- Training ---------- */
@@ -534,7 +616,9 @@
   /* ---------- Bedienung ---------- */
   const finde = id => duelle[id] || spiele[id];
   const tu = {
-    start, neuduell: neuDuell, neucomputer: neuComputer, neuzuzweit: neuZuZweit, training, beitreten, beitritt, profil: () => profil(), profilsichern: profilSichern, profiloeffnen: profilOeffnen, teilen: b => teilen(finde(b.dataset.id)),
+    start, neuduell: neuDuell, neucomputer: neuComputer, neuzuzweit: neuZuZweit, training, tag: () => tagSeite(), tagauf: () => tagAuf(false), tagretten: () => tagAuf(true), tagweiter: tagWeiter,
+    tagneu(b) { if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = `Wirklich bei 0 beginnen?`; return; } Tag.rettungEnde(tag, heuteTag(), false, Date.now()); tagMerke(); geaendert(); tagSeite(true); },
+    monat(b) { kal += +b.dataset.z; tagSeite(true); }, beitreten, beitritt, profil: () => profil(), profilsichern: profilSichern, profiloeffnen: profilOeffnen, teilen: b => teilen(finde(b.dataset.id)),
     merkmal(b) { const k = b.dataset.k, n = Profil.MERKMALE[k][1]; pf.bild[k] = (pf.bild[k] + +b.dataset.z + n) % n; app.querySelector('.gesicht').innerHTML = Profil.kopf(pf.bild, '', 'gross'); },
     zufallsavatar() { pf.bild = Profil.zufall(Math.random()); app.querySelector('.gesicht').innerHTML = Profil.kopf(pf.bild, '', 'gross'); },
     codezeigen() { pf.zeigen = !pf.zeigen; profilZeichne(); }, async codekopieren(b) { try { await navigator.clipboard.writeText(ich.code); b.textContent = 'Kopiert'; } catch (e) { pf.zeigen = true; profilZeichne(); } },
@@ -546,7 +630,7 @@
     tzurueck() { sicht.o.ev.pop(); sichern(); trainingZeichne(); }, tweg() { ich.weg = !ich.weg; merkeIch(); trainingZeichne(); }, tfertig: () => trainingFertig(sicht.o), einfuegen, anlegen, annehmen,
     wahl(b) {
       const f = b.dataset.f, w = b.dataset.w;
-      if (f === 'eingabe') { ich.eingabe = w; merkeIch(); sicht.tipp = ''; sicht.meldung = ''; return zeichne(); }
+      if (f === 'eingabe') { ich.eingabe = w; merkeIch(); if (sicht.typ === 'tag') return tagZeichne(); sicht.tipp = ''; sicht.meldung = ''; return zeichne(); }
       if (f.startsWith('opt-')) { ich.tr = { ...ich.tr, [f.slice(4)]: w }; merkeIch(); return training(); }
       if (f === 'gegner' || f === 'beginnt' || f === 'wann') form[f] = w; else { ich[f] = +w; merkeIch(); }
       b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); staerke();
@@ -568,7 +652,7 @@
     async kopieren() { const t = document.getElementById('pakettext'), e = app.querySelector('.fehler'); try { await navigator.clipboard.writeText(t.value); e.textContent = 'Kopiert. Jetzt in WhatsApp oder einen anderen Messenger einfügen.'; } catch (x) { t.focus(); t.select(); e.textContent = 'Kopieren ging nicht automatisch. Der Text ist markiert, bitte von Hand kopieren.'; } },
     testgegner(b) { const d = finde(b.dataset.id); d[er(d)].ev = R.botAllein(d.avg, d.punkte, d.bo, Math.random); d[er(d)].ab = true; d.zeit = heute(); merke(d); start(); },
     relive: b => relive(finde(b.dataset.id)), relivekurz: b => relive(finde(b.dataset.id), true), ergebnis: b => ergebnisAuf(finde(b.dataset.id)),
-    zahl: b => dart({ s: +b.dataset.s, m: sicht.m }), daneben: () => dart({ s: 0, m: 1 }), mal(b) { sicht.m = sicht.m === +b.dataset.m ? 1 : +b.dataset.m; pult(); },
+    zahl: b => dart({ s: +b.dataset.s, m: sicht.m }), daneben: () => dart({ s: 0, m: 1 }), mal(b) { sicht.m = sicht.m === +b.dataset.m ? 1 : +b.dataset.m; sicht.typ === 'tag' ? tagZeichne() : pult(); },
     zurueck, ziffer(b) { const S = sicht, t = (S.tipp + b.dataset.z).replace(/^0+(?=\d)/, ''); S.meldung = ''; if (+t <= 180) S.tipp = t; pult(); }, loesch() { sicht.tipp = ''; pult(); }, summe: summeOk, ueber: () => dart({ summe: 0, b: 1 }),
     check: b => dart({ summe: sicht.frage, n: +b.dataset.n }), nein() { sicht.frage = 0; sicht.tipp = ''; pult(); }, aufgeben: () => gib({ auf: 1 }),
     abgeben() { const S = sicht, o = S.o; if (o.modus) return trainingFertig(o); if (!S.allein) return ergebnisAuf(o); o[o.ich].ab = true; sichern(); if (buche(o)) geaendert(); if (o.online) { halt(); abgleich(); return o[er(o)].name ? start() : einladen(o); } o.freund && !fertig(o, er(o)) ? paket(o) : start(); },
@@ -578,7 +662,7 @@
   };
   app.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (b) { ort = ''; return tu[b.dataset.a](b); }
-    if (sicht && sicht.typ === 'spiel' && !sicht.st.ende && e.target.closest('.brett svg')) {
+    if (sicht && (sicht.typ === 'tag' ? !tagLage().fertig : sicht.typ === 'spiel' && !sicht.st.ende) && e.target.closest('.brett svg')) {
       const svg = e.target.closest('svg'), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()), f = e.target.dataset;
       const r = Math.hypot(p.x, p.y); if (r > 200) return; dart({ s: +(f.s || 0), m: +(f.m || 1), x: Math.round(p.x), y: Math.round(p.y) });
     }
@@ -606,11 +690,12 @@
     for (const { id } of await Speicher.liste('duell')) { const d = await Speicher.laden('duell', id); if (d && d.a && d.b && partie(d, 'a') && partie(d, 'b')) duelle[id] = d; }
     for (const { id } of await Speicher.liste('computer')) { const s = await Speicher.laden('computer', id); if (s && Array.isArray(s.ev)) spiele[id] = s; }
     for (const { id } of await Speicher.liste('trainingswerte')) { const w = await Speicher.laden('trainingswerte', id); if (w && Array.isArray(w.letzte)) werte[id] = w; }
+    { const g = await Speicher.laden('geraet', 'tag'); if (g && g.tage && g.gerettet) tag = { ...Tag.leer(), ...g }; }
     const t = await Speicher.laden('training', 'offen'); if (t && Training.MODI[t.modus] && Array.isArray(t.ev) && t.ev.length) offenesTraining = t;
     if (!await Speicher.laden('geraet', 'beispiele')) beispiele();
     for (const o of [...Object.values(duelle), ...Object.values(spiele)]) buche(o);
     if (einladung) beitreten(); else start();
-    abgleich(); addEventListener('online', abgleich); document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); });
+    abgleich(); addEventListener('online', abgleich); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ort === 'start') start(true); else if (ort === 'tag') tagSeite(true); abgleich(); });
     setInterval(() => { if (Netz.online && ort === 'start' && !document.hidden) abgleich(); }, 60000);
     if (Netz.online && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* dann eben ohne Offline-Start */ });
   })();
