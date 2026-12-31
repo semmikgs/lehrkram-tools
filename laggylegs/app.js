@@ -72,7 +72,7 @@
       }
       if (Netz.online) { await duelleAbgleichen(p, code); for (const o of Object.values(spiele)) if (o.live && !o.weg && !(sicht && sicht.o === o) && (!o.zu || liveOffen(o))) { await liveAustausch(o); if (ich.code !== code) return; } }
       netzText = '';
-    } catch (e) { netzText = 'Kein Netz. Alles bleibt gespeichert und wird später gesendet.'; }
+    } catch (e) { netzText = `${Netz.weg() ? 'Kein Netz.' : 'Der Server antwortet gerade nicht richtig.'} Alles bleibt gespeichert und wird später gesendet.`; }
     finally { laeuft = false; if (ort === 'start') start(true); else if (ort === 'tag') tagSeite(true); if (nochmal) { nochmal = false; abgleich(); } }
   }
   async function duelleAbgleichen(p, code) {
@@ -208,7 +208,7 @@
         if (r !== 'ok') { fehler(r === 'viele' ? 'Gerade gibt es zu viele Live-Duelle. Versuch es später noch einmal.' : 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.'); break; }
         spiele[o.id] = o; merke(o); return liveAuf(o);
       }
-    } catch (e) { fehler('Für ein Live-Duell brauchst du Netz.'); }
+    } catch (e) { fehler(Netz.weg() ? 'Für ein Live-Duell brauchst du Netz.' : 'Der Server antwortet gerade nicht richtig. Versuch es später noch einmal.'); }
     b.disabled = false;
   }
   async function liveBei(code) {
@@ -239,7 +239,7 @@
     liveLaeuft = true; let dann = document.hidden ? 8000 : 1500;
     try { await liveAustausch(o); o.netz = true; } catch (e) { o.netz = false; dann = 3000; }
     liveLaeuft = false; if (!sicht || sicht.o !== o || o.weg) return;
-    if (sicht.typ === 'warten') { if (o.dabei) return liveAuf(o); document.getElementById('wartet').textContent = o.netz ? 'Warte auf deinen Gegner' : 'Kein Netz. Ich versuche es weiter.'; }
+    if (sicht.typ === 'warten') { if (o.dabei) return liveAuf(o); document.getElementById('wartet').textContent = o.netz ? 'Warte auf deinen Gegner' : `${Netz.weg() ? 'Kein Netz' : 'Der Server antwortet gerade nicht'}. Ich versuche es weiter.`; }
     else if (sicht.typ === 'spiel') liveZeile();
     liveTakt(o, liveOffen(o) && o.netz ? 0 : dann);
   }
@@ -266,7 +266,7 @@
     zeigeLive(o);
   }
   function zeigeLive(o, neu) { if (!sicht || sicht.o !== o || sicht.typ !== 'spiel') return; const m = sicht.meldung; sicht.st = R.spiele(sicht.cfg, o.ev); zeichne(neu); if (neu && m) sicht.meldung = ''; }
-  function liveZeile() { const o = sicht.o, e = document.getElementById('livezeile'); if (e) e.textContent = !o.netz ? 'Kein Netz, wird nachgesendet' : o.da === null || o.da > 15 ? `${gegnerVon(o)} ist gerade nicht da` : `${gegnerVon(o)} ist dabei`; }
+  function liveZeile() { const o = sicht.o, e = document.getElementById('livezeile'); if (e) e.textContent = !o.netz ? (Netz.weg() ? 'Kein Netz' : 'Server antwortet nicht') + ', wird nachgesendet' : o.da === null || o.da > 15 ? `${gegnerVon(o)} ist gerade nicht da` : `${gegnerVon(o)} ist dabei`; }
   function liveVorbei(o) {
     if (sicht && sicht.o === o && sicht.typ === 'spiel' && sicht.st.ende) { o.weg = true; merke(o); return; }
     const offen = sicht && sicht.o === o, st = R.spiele({ punkte: o.punkte || 501, bo: o.bo || 1, spieler: 2 }, o.ev); o.weg = true;
@@ -643,10 +643,10 @@
     liveauf: b => liveAuf(finde(b.dataset.id)),
     async liveweg(b) {
       const o = finde(b.dataset.id); if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = o.dabei ? 'Für beide beenden?' : 'Wirklich?'; return; }
-      b.disabled = true; try { await Netz.ruf('live_weg', { p_kennung: await Profil.kennung(ich.code), p_code: o.id }); } catch (e) { b.disabled = false; b.textContent = 'Geht nur mit Netz'; return; } delete spiele[o.id]; await Speicher.loeschen('computer', o.id); start();
+      b.disabled = true; try { await Netz.ruf('live_weg', { p_kennung: await Profil.kennung(ich.code), p_code: o.id }); } catch (e) { b.disabled = false; b.textContent = Netz.weg() ? 'Geht nur mit Netz' : 'Server antwortet nicht'; return; } delete spiele[o.id]; await Speicher.loeschen('computer', o.id); start();
     },
     computerweg(b) { delete spiele[b.dataset.id]; Speicher.loeschen('computer', b.dataset.id); start(); },
-    weg(b) { if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Wirklich entfernen?'; return; } const d = duelle[b.dataset.id]; if (d.online && d.da) { b.disabled = true; Profil.kennung(ich.code).then(k => Netz.ruf('duell_weg', { p_kennung: k, p_code: d.id })).then(() => { delete duelle[d.id]; Speicher.loeschen('duell', d.id); start(); }).catch(() => { b.textContent = 'Geht nur mit Netz'; }); return; }
+    weg(b) { if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Wirklich entfernen?'; return; } const d = duelle[b.dataset.id]; if (d.online && d.da) { b.disabled = true; Profil.kennung(ich.code).then(k => Netz.ruf('duell_weg', { p_kennung: k, p_code: d.id })).then(() => { delete duelle[d.id]; Speicher.loeschen('duell', d.id); start(); }).catch(() => { b.textContent = Netz.weg() ? 'Geht nur mit Netz' : 'Server antwortet nicht'; }); return; }
       delete duelle[b.dataset.id]; Speicher.loeschen('duell', b.dataset.id); Speicher.speichern('geraet', 'beispiele', 1); start(); },
     paket: b => paket(finde(b.dataset.id)),
     async kopieren() { const t = document.getElementById('pakettext'), e = app.querySelector('.fehler'); try { await navigator.clipboard.writeText(t.value); e.textContent = 'Kopiert. Jetzt in WhatsApp oder einen anderen Messenger einfügen.'; } catch (x) { t.focus(); t.select(); e.textContent = 'Kopieren ging nicht automatisch. Der Text ist markiert, bitte von Hand kopieren.'; } },

@@ -14,5 +14,7 @@ window.Netz = (() => {
     async profil_sichern({ p_kennung, p_name, p_bild, p_stand }) { const zeit = Date.now(); await Speicher.speichern('demoserver', p_kennung, { name: p_name, bild: p_bild, stand: p_stand, zeit }); return zeit; },
     async profil_loeschen({ p_kennung }) { await Speicher.loeschen('demoserver', p_kennung); return true; }
   };
-  return { online, ruf: (fn, p) => online ? rpc(fn, p) : demo[fn](p) };
+  /* true = das Gerät ist offline; sonst liegt es am Server oder am Weg dorthin */
+  const weg = () => navigator.onLine === false;
+  return { online, weg, ruf: (fn, p) => online ? rpc(fn, p) : demo[fn](p) };
 })();
