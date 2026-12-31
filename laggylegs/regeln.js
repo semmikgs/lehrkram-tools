@@ -26,16 +26,16 @@
   const summeOk = p => Number.isInteger(p) && p >= 0 && p <= 180 && !UNMOEGLICH.has(p);
 
   /* ---------- Spielstand aus der Liste aller Eingaben ----------
-     cfg: { punkte, bo, spieler: 1 | 2 }. Allein (Fernduell) werden immer alle bo Legs gespielt.
-     Eingaben: { s, m } Dart, { summe, n } ganze Aufnahme, { auf: 1 } Leg aufgeben */
+     cfg: { punkte, bo, spieler: 1 bis 6 }. Allein (Laggy) werden immer alle bo Legs gespielt, sonst reihum, bis jemand mehr als bo / 2 Legs hat.
+     Eingaben: { s, m } Dart, { summe, n } ganze Aufnahme, { auf: 1 } Leg aufgeben, { raus: p } Spieler p steigt aus */
   function neu(cfg) {
-    const st = { cfg, legs: [], stand: [0, 0], ende: false, letzte: null };
+    const st = { cfg, legs: [], stand: Array(cfg.spieler).fill(0), raus: Array(cfg.spieler).fill(false), ende: false, letzte: null, uebrig: null };
     legAuf(st); return st;
   }
   function legAuf(st) {
-    const starter = st.cfg.spieler === 2 ? st.legs.length % 2 : 0;
-    st.legs.push({ starter, v: [[], []], sieger: null, auf: false });
-    st.rest = [st.cfg.punkte, st.cfg.punkte]; st.p = starter; st.d = [];
+    const n = st.cfg.spieler; let starter = st.legs.length % n; while (st.raus[starter]) starter = (starter + 1) % n;
+    st.legs.push({ starter, v: Array.from({ length: n }, () => []), sieger: null, auf: false });
+    st.rest = Array(n).fill(st.cfg.punkte); st.p = starter; st.d = [];
   }
   function legZu(st, sieger) {
     const L = st.legs[st.legs.length - 1]; L.sieger = sieger;
@@ -50,11 +50,17 @@
     st.rest[p] = a.r; L.v[p].push(a); st.d = []; st.letzte = { p, a, leg: st.legs.length - 1 };
     if (a.c) return legZu(st, p);
     if (st.cfg.aufnahmen && L.v[p].length >= st.cfg.aufnahmen) { st.ende = true; return; }
-    if (st.cfg.spieler === 2) st.p = 1 - p;
+    naechster(st);
   }
+  function naechster(st) { const n = st.cfg.spieler; if (n > 1) do st.p = (st.p + 1) % n; while (st.raus[st.p]); }
   function wende(st, e) {
     if (st.ende) return false;
     const rest = st.rest[st.p];
+    if ('raus' in e) {
+      const n = st.cfg.spieler, p = e.raus; if (n < 2 || !Number.isInteger(p) || p < 0 || p >= n || st.raus[p]) return false;
+      st.raus[p] = true; const da = st.raus.flatMap((r, i) => r ? [] : [i]); if (da.length < 2) { st.ende = true; st.uebrig = da[0]; st.d = []; return true; }
+      if (st.p === p) { st.d = []; naechster(st); } return true;
+    }
     if (e.auf) { if (st.cfg.spieler !== 1) return false; st.legs[st.legs.length - 1].auf = true; legZu(st, null); return true; }
     if ('summe' in e) {
       if (st.d.length) return false;
@@ -102,25 +108,30 @@
     return ev;
   }
 
-  /* ---------- Zwei Partien übereinanderlegen ----------
-     A beginnt Leg 1, danach im Wechsel. Wer zuerst checkt, gewinnt; so gewinnt bei gleich vielen Aufnahmen automatisch der Beginner. */
-  function zusammen(legsA, legsB, punkte, bo) {
-    const stand = [0, 0], folge = [], legs = [];
-    for (let i = 0; i < bo && Math.max(...stand) <= bo / 2; i++) {
-      const v = [legsA[i], legsB[i]]; if (!v[0] || !v[1]) break;
-      const starter = i % 2, rest = [punkte, punkte]; let sieger = null;
-      for (let k = 0; sieger === null && k < Math.max(v[0].length, v[1].length); k++)
-        for (const p of [starter, 1 - starter]) {
-          const a = v[p][k]; if (!a) continue;
-          const vor = [...rest]; rest[p] = a.r;
-          folge.push({ leg: i, starter, p, a, k, vor, rest: [...rest], stand: [...stand] });
-          if (a.c) { sieger = p; break; }
-        }
-      if (sieger === null) sieger = rest[0] === rest[1] ? starter : rest[0] < rest[1] ? 0 : 1;
+  /* ---------- Partien übereinanderlegen ----------
+     teile[p] = Legs von Spieler p, jedes Leg eine Liste von Aufnahmen. Leg 1 beginnt Spieler 0, danach im Wechsel. Wer zuerst checkt, gewinnt;
+     bei gleich vielen Aufnahmen also, wer im Leg früher dran war. Zu zweit ist Schluss, wenn es entschieden ist; ab drei Spielern zählen alle Legs.
+     live: { starter: [...], sieger } aus einem Live-Spiel; dort gewinnt niemand ein abgebrochenes Leg. */
+  function zusammen(teile, punkte, bo, live) {
+    const n = teile.length, stand = Array(n).fill(0), folge = [], legs = [], alle = live || n > 2, max = live ? live.starter.length : bo;
+    for (let i = 0; i < max && (alle || Math.max(...stand) <= bo / 2); i++) {
+      const v = teile.map(t => t[i]); if (v.some(x => !x)) break;
+      const starter = live ? live.starter[i] : i % n, reihe = v.map((_, q) => (starter + q) % n), rest = Array(n).fill(punkte), kmax = Math.max(...v.map(x => x.length)); let sieger = null;
+      for (let k = 0; sieger === null && k < kmax; k++) for (const p of reihe) {
+        const a = v[p][k]; if (!a) continue;
+        const vor = [...rest]; rest[p] = a.r; folge.push({ leg: i, starter, p, a, k, vor, rest: [...rest], stand: [...stand] });
+        if (a.c) { sieger = p; break; }
+      }
+      if (sieger === null && live) break;
+      if (sieger === null) sieger = reihe.reduce((x, p) => rest[p] < rest[x] ? p : x);
       stand[sieger]++; legs.push({ starter, sieger, rest });
       if (folge.length) Object.assign(folge[folge.length - 1], { legEnde: sieger, nachher: [...stand] });
     }
-    return { folge, legs, stand, sieger: stand[0] === stand[1] ? null : stand[0] > stand[1] ? 0 : 1 };
+    /* gleich viele Legs: weniger Darts über alle eigenen Legs, dann der frühere Platz */
+    const darts = teile.map(t => t.reduce((x, l) => x + l.reduce((y, a) => y + a.n, 0), 0));
+    const rang = stand.map((_, p) => p).sort((a, b) => stand[b] - stand[a] || darts[a] - darts[b] || a - b);
+    if (live && live.sieger != null) { rang.splice(rang.indexOf(live.sieger), 1); rang.unshift(live.sieger); }
+    return { folge, legs, stand, darts, rang, sieger: rang[0] };
   }
 
   /* ---------- Statistik über Aufnahmen: [{ a, k }] mit k = Nummer der Aufnahme im Leg ---------- */
@@ -135,10 +146,10 @@
     return { avg: n ? p / n * 3 : 0, erste9: n9 ? p9 / n9 * 3 : 0, h100: h, h140, h180, check, best, dv, dt, darts: n, summe: p };
   }
 
-  /* ---------- Spielpaket: eine Seite eines Fernduells als Text ---------- */
-  const kurz = e => e.auf ? 'g' : 'summe' in e ? (e.b ? 'b' : e.n ? 'c' + e.summe + '-' + e.n : 'o' + e.summe) : 'sdt'[e.m - 1] + e.s;
+  /* ---------- Würfe als Text: t20, s5, d16, o45 (Summe), c40-2 (Checksumme mit Darts), b (überworfen), g (Leg aufgegeben), x (ausgestiegen) ---------- */
+  const kurz = e => 'raus' in e ? 'x' : e.auf ? 'g' : 'summe' in e ? (e.b ? 'b' : e.n ? 'c' + e.summe + '-' + e.n : 'o' + e.summe) : 'sdt'[e.m - 1] + e.s;
   function lang(t) {
-    let m; if (t === 'g') return { auf: 1 }; if (t === 'b') return { summe: 0, b: 1 };
+    let m; if (t === 'g') return { auf: 1 }; if (t === 'x') return { raus: true }; if (t === 'b') return { summe: 0, b: 1 };
     if (m = /^([sdt])(\d{1,2})$/.exec(t)) return { s: +m[2], m: 'sdt'.indexOf(m[1]) + 1 };
     if (m = /^o(\d{1,3})$/.exec(t)) return { summe: +m[1] }; if (m = /^c(\d{1,3})-([123])$/.exec(t)) return { summe: +m[1], n: +m[2] };
     throw Error('Eingabe');
@@ -146,20 +157,5 @@
   const evText = ev => ev.map(kurz).join('.');
   /* Würfe einer Seite lesen und nachspielen; null, wenn sie kein vollständiges Spiel ergeben */
   function evLesen(t, punkte, bo) { try { const ev = t.split('.').map(lang), st = spiele({ punkte, bo, spieler: 1 }, ev); return st && st.ende ? ev : null; } catch (e) { return null; } }
-  function packen(o) {
-    const b = new TextEncoder().encode([1, o.code, o.seite, o.punkte, o.bo, encodeURIComponent(o.name), o.ev.map(kurz).join('.')].join('|'));
-    return 'LAGGY1:' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  /* liefert null, wenn das Paket beschädigt ist oder kein gültiges Spiel enthält */
-  function auspacken(text) {
-    try {
-      const m = /(?:LAGGY|OSKI)1:([\w-]+)/.exec(text); if (!m || m[1].length > 60000) return null;
-      const [v, code, seite, punkte, bo, n, ev] = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')).split('|');
-      const o = { code, seite, punkte: +punkte, bo: +bo, name: decodeURIComponent(n).slice(0, 16), ev: ev ? ev.split('.').map(lang) : [] };
-      if (v !== '1' || !/^[A-Z2-9]{6}$/.test(code) || !/^[ab]$/.test(seite) || ![301, 501].includes(o.punkte) || ![1, 3, 5].includes(o.bo) || !o.name.trim()) return null;
-      if (o.ev.length) { const st = spiele({ punkte: o.punkte, bo: o.bo, spieler: 1 }, o.ev); if (!st || !st.ende) return null; }
-      return o;
-    } catch (e) { return null; }
-  }
-  g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, aufZiel, streuung, botAllein, zusammen, statistik, packen, auspacken, evText, evLesen, kurz, lang };
+  g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, aufZiel, streuung, botAllein, zusammen, statistik, evText, evLesen, kurz, lang };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -96,3 +96,17 @@ input[type=range]{width:100%;height:44px;accent-color:var(--gelb);margin:0}
 .tage span{height:46px;border-radius:8px;background:var(--tief);display:grid;place-items:center;align-content:center;line-height:1.1}.tage span:empty{background:none}.tage i{font-style:normal;font-size:14px}.tage b{font-size:17px}.tage .erledigt{background:var(--hell)}.tage .voll{background:var(--gelb);color:var(--schwarz)}.tage .rettung b{color:#ff8f9b}.tage .heute{outline:3px solid var(--sisal);outline-offset:-1px}
 .allein .aufgabe{display:block;padding:12px 16px}.aufgabe h2{font:800 30px/1.1 var(--zahl);margin:2px 0 4px}.aufgabe p{font-size:18px;line-height:1.35}
 .ergebnis{display:grid;gap:10px;text-align:center}.ergebnis strong{font-size:34px;line-height:1.2}.ergebnis.ok strong{color:var(--gelb)}
+
+/* Mitspielen, Lobby, mehrere Spieler */
+.mitmachen{display:grid;gap:10px}.mitmachen label{font-weight:700;font-size:20px}.mitmachen .rot{min-height:60px;font-size:20px}.mitmachen .fehler:empty{display:none}
+.codezeile{display:flex;gap:8px}.codezeile input{flex:1}.codezeile button{flex:none}.mitmachen .codezeile input{min-height:60px;font:700 28px/1 var(--zahl);letter-spacing:.12em;text-transform:uppercase;text-align:center}.mitmachen .codezeile input::placeholder{opacity:.35}.mitmachen .codezeile button{font-size:18px}
+.start{grid-template-columns:repeat(3,1fr)}
+@media(min-width:760px){.start{grid-template-columns:repeat(3,1fr)}.mitmachen{grid-template-columns:1fr 1fr;align-items:end}.mitmachen label,.mitmachen .fehler{grid-column:1/-1}}
+.stapel{display:flex;flex:none}.stapel .kopf+.kopf{margin-left:-20px}.code.gross{font-size:clamp(38px,13vw,56px);letter-spacing:.1em}
+.leute{display:grid;gap:8px}.leute>div{display:flex;align-items:center;gap:12px}.leute>div>span:nth-child(2){flex:1}.leute span span{display:block}.leute b{color:var(--gelb);font-size:24px}#bereit button{width:100%}#bereit:empty,.fehler:empty{display:none}#zahl{font-weight:500;font-size:16px}
+.los{display:grid;gap:10px}.los>button{min-height:64px;font-size:22px}
+.chat{max-height:230px;overflow-y:auto;display:grid;gap:6px;align-content:start}.chat p{background:var(--hell);border-radius:10px;padding:6px 10px;justify-self:start;max-width:85%;overflow-wrap:anywhere}.chat p.ich{justify-self:end;background:var(--sisal);color:var(--schwarz)}.chat p.leise{background:none;padding:0}
+.tafel.viele{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tafel.n4{grid-template-columns:1fr 1fr}.viele .seite{padding:4px 9px;border-radius:10px}.viele .seite .wer{font-size:14px}.viele .seite .rest{font-size:40px}.viele .seite .leise{font-size:13px;line-height:1.2}.seite.raus{opacity:.4}.seite .leise{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:820px) and (min-height:520px){.tafel.viele{grid-template-columns:repeat(6,1fr)}.tafel.n3{grid-template-columns:repeat(3,1fr)}.tafel.n4{grid-template-columns:repeat(4,1fr)}.tafel.n5{grid-template-columns:repeat(5,1fr)}.viele .seite .rest{font-size:56px}}
+@media(max-height:680px){.viele .seite .rest{font-size:28px}}
+.rang{list-style:none;margin:0;padding:0;display:grid;gap:10px}.rang li{display:flex;align-items:center;gap:12px;background:var(--tief);border-radius:12px;padding:10px 12px}.rang b{font-size:34px;width:24px;text-align:center;color:var(--gelb)}

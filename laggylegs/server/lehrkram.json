@@ -7,5 +7,5 @@
   "sql": [
     "server/setup.sql"
   ],
-  "hinweis": "Tageschallenge: Die Funktion zum Speichern des Profils nimmt zusätzlich den Stand der Tageschallenge an (Pfeilzähler, erledigte Tage, geschätztes Können). Keine neue Tabelle, vorhandene Daten bleiben unverändert."
+  "hinweis": "Duelle jetzt für 2 bis 6 Spieler mit Lobby, Bereitschaft und Textchat. Neue Tabellen laggylegs_runde, laggylegs_platz und laggylegs_chat; die bisherigen Duelle werden übernommen, danach werden die alten Tabellen laggylegs_duell und laggylegs_live gelöscht. Profile bleiben unverändert."
 }

@@ -16,34 +16,52 @@ begin
   assert public.laggylegs_profil_sichern(b, 'Kai', av, jsonb_build_object('bilanz', jsonb_build_object('x', repeat('x', 61000))), 0) = -2;
   assert public.laggylegs_profil_sichern(b, 'Kai', av, '{}', 5) = -4, 'geloescht';
   perform public.laggylegs_profil_sichern(b, 'Kai', av, '{}', 0), public.laggylegs_profil_sichern(c, 'Mia', av, '{}', 0);
-  assert public.laggylegs_duell_anlegen(a, 'ABC234', 501, 3) = 'ok' and public.laggylegs_duell_anlegen(a, 'ABC234', 501, 3) = 'ok' and public.laggylegs_duell_anlegen(b, 'ABC234', 501, 3) = 'belegt';
-  assert public.laggylegs_duell_anlegen(a, 'ABC235', 701, 3) = 'format' and public.laggylegs_duell_anlegen(repeat('f', 64), 'ABC235', 501, 3) = 'profil';
-  assert public.laggylegs_duell_beitreten(a, 'ABC234') = 'eigen' and public.laggylegs_duell_beitreten(b, 'ABC234') = 'ok' and public.laggylegs_duell_beitreten(c, 'ABC234') = 'voll';
-  assert public.laggylegs_duell_abgeben(c, 'ABC234', 't20') = 'unbekannt' and public.laggylegs_duell_abgeben(a, 'ABC234', '<x>') = 'format';
-  assert public.laggylegs_duell_abgeben(a, 'ABC234', 't20.t20') = 'ok' and public.laggylegs_duell_abgeben(a, 'ABC234', 's1') = 'schon';
-  j := public.laggylegs_duelle(b); assert j -> 'duelle' -> 0 ->> 'seinda' = 'true' and j -> 'duelle' -> 0 ->> 'sein' is null, 'Wuerfe zu frueh sichtbar';
-  assert j::text not like '%aaaaaaaa%', 'Kennung sichtbar';
-  assert public.laggylegs_duell_abgeben(b, 'ABC234', 's20') = 'ok'; j := public.laggylegs_duelle(b); assert j -> 'duelle' -> 0 ->> 'sein' = 't20.t20' and j -> 'duelle' -> 0 ->> 'mein' = 's20';
-  assert public.laggylegs_duelle(b, array['ABC234']) -> 'duelle' -> 0 ->> 'sein' is null;
-  assert public.laggylegs_duelle(c) = '{"duelle":[],"spieler":{}}' and public.laggylegs_duelle(repeat('f', 64)) is null;
-  for i in 1..20 loop assert public.laggylegs_duell_beitreten(c, 'ZZZZZ' || (2 + i % 8)) = 'unbekannt'; end loop;
-  assert public.laggylegs_duell_beitreten(c, 'ZZZZZZ') = 'warte';
-  assert not public.laggylegs_duell_weg(c, 'ABC234') and public.laggylegs_duell_weg(a, 'ABC234');
-  assert jsonb_array_length(public.laggylegs_duelle(a) -> 'duelle') = 0 and jsonb_array_length(public.laggylegs_duelle(b) -> 'duelle') = 1;
+  -- Laggy
+  assert public.laggylegs_runde_anlegen(a, 'ABC234', false, 501, 3) = 'ok' and public.laggylegs_runde_anlegen(a, 'ABC234', false, 501, 3) = 'ok' and public.laggylegs_runde_anlegen(b, 'ABC234', true, 501, 3) = 'belegt';
+  assert public.laggylegs_runde_anlegen(a, 'ABC235', false, 701, 3) = 'format' and public.laggylegs_runde_anlegen(repeat('f', 64), 'ABC235', false, 501, 3) = 'profil';
+  assert public.laggylegs_runde_melden(a, 'ABC234', 2) and not public.laggylegs_runde_melden(b, 'ABC234', 2);
+  j := public.laggylegs_runde_vorschau(b, 'ABC234'); assert j -> 'spieler' -> 0 ->> 'leg' = '2' and j -> 'spieler' -> 0 ->> 'fertig' = 'false' and j ->> 'dabei' = 'false' and j ->> 'live' = 'false';
+  assert public.laggylegs_runde_stand(b, 'ABC234') is null, 'fremde Runde'; assert public.laggylegs_runde_chat(b, 'ABC234', 'hi') = 'unbekannt';
+  assert public.laggylegs_runde_beitreten(b, 'ABC234') = 'ok' and public.laggylegs_runde_beitreten(b, 'ABC234') = 'ok' and public.laggylegs_runde_beitreten(c, 'ABC234') = 'ok';
+  assert public.laggylegs_runde_abgeben(repeat('9', 64), 'ABC234', 't20') = 'profil' and public.laggylegs_runde_abgeben(a, 'ABC234', '<x>') = 'format' and public.laggylegs_runde_abgeben(a, 'ABC999', 't20') = 'unbekannt';
+  assert public.laggylegs_runde_abgeben(a, 'ABC234', 't20.t20') = 'ok' and public.laggylegs_runde_abgeben(a, 'ABC234', 's1') = 'schon';
+  j := public.laggylegs_runden(b); assert j -> 0 -> 'spieler' -> 0 ->> 'fertig' = 'true' and j::text not like '%t20%' and public.laggylegs_runde_stand(b, 'ABC234')::text not like '%t20%', 'Wuerfe zu frueh sichtbar';
+  assert j::text not like '%aaaaaaaa%' and public.laggylegs_runde_vorschau(b, 'ABC234')::text not like '%aaaaaaaa%', 'Kennung sichtbar';
+  assert public.laggylegs_runde_abgeben(b, 'ABC234', 's20') = 'ok'; j := public.laggylegs_runden(b); assert j -> 0 -> 'spieler' -> 0 ->> 'ev' = 't20.t20' and j -> 0 ->> 'mein' = 's20' and j -> 0 -> 'spieler' -> 2 ->> 'ev' is null;
+  assert public.laggylegs_runden(b, '{"ABC234":2}')::text not like '%t20%' and public.laggylegs_runden(b, '{"ABC234":1}')::text like '%t20%';
+  assert public.laggylegs_runden(c)::text not like '%t20%', 'Dritter hat noch nicht abgegeben'; assert public.laggylegs_runden(repeat('f', 64)) is null;
+  -- Chat
+  assert public.laggylegs_runde_chat(a, 'ABC234', E'  Gut\n Wurf!  ') = 'ok' and public.laggylegs_runde_chat(a, 'ABC234', '  ') = 'format' and public.laggylegs_runde_chat(a, 'ABC234', repeat('x', 201)) = 'format';
+  j := public.laggylegs_runde_stand(b, 'ABC234'); assert j -> 'chat' -> 0 ->> 'text' = 'Gut Wurf!' and j -> 'chat' -> 0 ->> 'von' = j -> 'spieler' -> 0 ->> 'id' and j ->> 'ich' = j -> 'spieler' -> 1 ->> 'id';
+  assert jsonb_array_length(public.laggylegs_runde_stand(b, 'ABC234', -1, (j -> 'chat' -> 0 ->> 'id')::bigint) -> 'chat') = 0;
+  for i in 1..14 loop assert public.laggylegs_runde_chat(a, 'ABC234', 'x') = 'ok'; end loop; assert public.laggylegs_runde_chat(a, 'ABC234', 'x') = 'viele';
+  -- Verlassen: mit Spiel bleibt es fuer andere, ohne wird der Platz frei
+  assert public.laggylegs_runde_weg(a, 'ABC234') and public.laggylegs_runde_weg(c, 'ABC234') and not public.laggylegs_runde_weg(c, 'ABC234');
+  assert public.laggylegs_runden(a) = '[]' and jsonb_array_length(public.laggylegs_runden(b) -> 0 -> 'spieler') = 2;
+  -- Falsche Codes
+  for i in 1..20 loop assert public.laggylegs_runde_vorschau(c, 'ZZZZZ' || (2 + i % 8)) = '{"fehler":"unbekannt"}'; end loop;
+  assert public.laggylegs_runde_vorschau(c, 'ABC234') = '{"fehler":"warte"}' and public.laggylegs_runde_beitreten(c, 'ABC234') = 'warte';
   -- Live
-  assert public.laggylegs_live_anlegen(a, 'LLLLL2', 501, 3) = 'ok' and public.laggylegs_live_anlegen(b, 'LLLLL2', 501, 3) = 'belegt' and public.laggylegs_duell_anlegen(b, 'LLLLL2', 501, 3) = 'belegt';
-  assert not (public.laggylegs_live_senden(a, 'LLLLL2', 0, 0, '{a:t20}') ->> 'ok')::boolean, 'ohne Gegner';
-  assert public.laggylegs_live_stand(b, 'LLLLL2') is null and public.laggylegs_duell_beitreten(b, 'LLLLL2') = 'live' and public.laggylegs_duell_beitreten(b, 'LLLLL2') = 'live';
-  assert public.laggylegs_live_senden(a, 'LLLLL2', 1, 0, '{a:t20,a:t20,a:s5}') = '{"ok":true,"version":2}';
-  j := public.laggylegs_live_senden(b, 'LLLLL2', 1, 0, '{b:t20}'); assert j ->> 'ok' = 'false' and j ->> 'version' = '2' and jsonb_array_length(j -> 'ev') = 3, 'veraltet';
-  assert (public.laggylegs_live_senden(b, 'LLLLL2', 2, 2, '{b:s1}') ->> 'ok') = 'false', 'fremden Wurf loeschen';
-  assert (public.laggylegs_live_senden(b, 'LLLLL2', 2, 3, '{a:s1}') ->> 'ok') = 'false' and (public.laggylegs_live_senden(b, 'LLLLL2', 2, 3, '{b:<x>}') ->> 'ok') = 'false' and (public.laggylegs_live_senden(b, 'LLLLL2', 2, 3, array[null]::text[]) ->> 'ok') = 'false';
-  assert (public.laggylegs_live_senden(a, 'LLLLL2', 2, 2, '{a:s20}') ->> 'ok') = 'true', 'Korrektur';
-  assert public.laggylegs_live_stand(b, 'LLLLL2', 2) -> 'ev' = '["a:t20","a:t20","a:s20"]' and public.laggylegs_live_stand(b, 'LLLLL2', 3) -> 'ev' is null and public.laggylegs_live_stand(b, 'LLLLL2') -> 'gegner' ->> 'name' = 'Ole';
-  assert public.laggylegs_live_stand(c, 'LLLLL2') is null and not public.laggylegs_live_weg(c, 'LLLLL2') and public.laggylegs_live_weg(b, 'LLLLL2') and public.laggylegs_live_stand(a, 'LLLLL2') is null;
-  assert public.laggylegs_profil_loeschen(a) and jsonb_array_length(public.laggylegs_duelle(b) -> 'duelle') = 0;
-  for i in 1..40 loop assert public.laggylegs_duell_anlegen(b, 'BBBB' || chr(65 + i % 8) || (2 + i / 8), 501, 1) = 'ok', i; end loop;
-  assert public.laggylegs_duell_anlegen(b, 'CCCCCC', 501, 1) = 'viele';
+  assert public.laggylegs_runde_anlegen(a, 'LLLLL2', true, 501, 3) = 'ok'; assert public.laggylegs_runde_bereit(a, 'LLLLL2', true); assert (public.laggylegs_runde_stand(a, 'LLLLL2') ->> 'gestartet') = 'false', 'allein startet nicht';
+  for i in 1..6 loop z := public.laggylegs_profil_sichern(lpad(i::text, 64, '7'), 'P' || i, av, '{}', 0); end loop;
+  for i in 1..5 loop assert public.laggylegs_runde_beitreten(lpad(i::text, 64, '7'), 'LLLLL2') = 'ok'; end loop; assert public.laggylegs_runde_beitreten(lpad('6', 64, '7'), 'LLLLL2') = 'voll';
+  assert public.laggylegs_runde_weg(lpad('1', 64, '7'), 'LLLLL2') and public.laggylegs_runde_weg(lpad('2', 64, '7'), 'LLLLL2') and public.laggylegs_runde_weg(lpad('3', 64, '7'), 'LLLLL2');
+  assert not (public.laggylegs_runde_senden(a, 'LLLLL2', 9, 0, '{0:t20}') ->> 'ok')::boolean, 'noch nicht gestartet';
+  assert public.laggylegs_runde_bereit(lpad('4', 64, '7'), 'LLLLL2', true) and (public.laggylegs_runde_stand(a, 'LLLLL2') ->> 'gestartet') = 'false'; assert public.laggylegs_runde_bereit(lpad('5', 64, '7'), 'LLLLL2', true);
+  j := public.laggylegs_runde_stand(a, 'LLLLL2'); assert j ->> 'gestartet' = 'true' and j ->> 'anzahl' = '3' and j -> 'spieler' -> 2 ->> 'platz' = '2' and j -> 'spieler' -> 1 ->> 'name' = 'P4', 'lueckenlos'; y := (j ->> 'version')::int;
+  assert public.laggylegs_runde_beitreten(b, 'LLLLL2') = 'gestartet' and public.laggylegs_runde_abgeben(a, 'LLLLL2', 't20') = 'unbekannt';
+  assert public.laggylegs_runde_senden(a, 'LLLLL2', y::int, 0, '{0:t20,0:t20,0:s5}') = jsonb_build_object('ok', true, 'version', y + 1);
+  j := public.laggylegs_runde_senden(lpad('4', 64, '7'), 'LLLLL2', y::int, 0, '{1:t20}'); assert j ->> 'ok' = 'false' and jsonb_array_length(j -> 'ev') = 3, 'veraltet'; y := y + 1;
+  assert (public.laggylegs_runde_senden(lpad('4', 64, '7'), 'LLLLL2', y::int, 2, '{1:s1}') ->> 'ok') = 'false', 'fremden Wurf loeschen';
+  assert (public.laggylegs_runde_senden(lpad('4', 64, '7'), 'LLLLL2', y::int, 3, '{0:s1}') ->> 'ok') = 'false' and (public.laggylegs_runde_senden(lpad('4', 64, '7'), 'LLLLL2', y::int, 3, '{1:x}') ->> 'ok') = 'false' and (public.laggylegs_runde_senden(a, 'LLLLL2', y::int, 3, array[null]::text[]) ->> 'ok') = 'false';
+  assert (public.laggylegs_runde_senden(a, 'LLLLL2', y::int, 2, '{0:s20}') ->> 'ok') = 'true', 'Korrektur'; y := y + 1;
+  assert public.laggylegs_runde_stand(a, 'LLLLL2', y::int) -> 'ev' is null and public.laggylegs_runde_stand(a, 'LLLLL2', 1) -> 'ev' = '["0:t20","0:t20","0:s20"]';
+  assert not public.laggylegs_runde_raus(a, 'LLLLL2', 1), 'noch da'; assert not public.laggylegs_runde_raus(b, 'LLLLL2', 0), 'fremd';
+  assert public.laggylegs_runde_weg(lpad('4', 64, '7'), 'LLLLL2'); j := public.laggylegs_runde_stand(a, 'LLLLL2'); assert j -> 'ev' ->> 3 = '1:x' and j -> 'spieler' -> 1 ->> 'raus' = 'true';
+  assert public.laggylegs_profil_loeschen(lpad('5', 64, '7')); j := public.laggylegs_runde_stand(a, 'LLLLL2'); assert j -> 'ev' ->> 4 = '2:x' and jsonb_array_length(j -> 'spieler') = 2;
+  assert public.laggylegs_profil_loeschen(a); assert jsonb_array_length(public.laggylegs_runden(b) -> 0 -> 'spieler') = 1;
+  for i in 1..40 loop assert public.laggylegs_runde_anlegen(b, 'BBBB' || chr(65 + i % 8) || (2 + i / 8), false, 501, 1) = 'ok', i; end loop;
+  assert public.laggylegs_runde_anlegen(b, 'CCCCCC', false, 501, 1) = 'viele';
   for i in 1..70 loop z := public.laggylegs_profil_sichern(lpad(i::text, 64, '0'), 'N', av, '{}', 0); end loop; assert z = -3, 'Bremse';
 end $$;
 reset role;
@@ -55,19 +73,19 @@ do $$ begin assert not exists (select 1 from public.laggylegs_spieler where kenn
 truncate public.laggylegs_spieler cascade;
 -- volle Ablagen: Profile
 insert into public.laggylegs_spieler (kennung, name, bild, angelegt, benutzt) select lpad(i::text, 64, '0'), 'N', '{"art":"avatar"}', now() - interval '3 hours' + i * interval '1 second', now() - interval '2 hours' from generate_series(1, 3000) i;
-insert into public.laggylegs_duell (code, punkte, bo, a, b) select 'AAAAAA', 501, 1, (select id from public.laggylegs_spieler where kennung = lpad('1', 64, '0')), (select id from public.laggylegs_spieler where kennung = lpad('2', 64, '0'));
+insert into public.laggylegs_runde (code, live, punkte, bo) values ('AAAAAA', false, 501, 1);
+insert into public.laggylegs_platz (code, spieler, platz) select 'AAAAAA', id, right(kennung, 1)::int from public.laggylegs_spieler where kennung in (lpad('1', 64, '0'), lpad('2', 64, '0'));
 do $$ declare e text := repeat('e', 64); begin
   assert public.laggylegs_profil_sichern(e, 'E', '{"art":"avatar"}', '{}', 0) > 0; assert (select count(*) from public.laggylegs_spieler) = 2901, 'Platz schaffen';
-  assert exists (select 1 from public.laggylegs_duell where code = 'AAAAAA'), 'echtes Duell bleibt';
+  assert (select count(*) from public.laggylegs_platz where code = 'AAAAAA') = 2, 'echtes Duell bleibt';
   update public.laggylegs_spieler set angelegt = now() - interval '9 days', benutzt = now() - interval '2 hours';
   insert into public.laggylegs_spieler (kennung, name, bild, angelegt) select lpad(i::text, 64, 'c'), 'N', '{"art":"avatar"}', now() - interval '9 days' from generate_series(1, 99) i;
   assert public.laggylegs_profil_sichern(repeat('f', 64), 'F', '{"art":"avatar"}', '{}', 0) = -3; assert (select count(*) from public.laggylegs_spieler) = 3000, 'nur echte Profile: nichts loeschen';
-  -- Duelle und Live
-  insert into public.laggylegs_duell (code, punkte, bo, a, angelegt, zeit) select translate(lpad(i::text, 6, 'Z'), '01', 'XY'), 501, 1, (select id from public.laggylegs_spieler where kennung = lpad('2005', 64, '0')), now() - interval '3 days', now() - interval '3 days' from generate_series(1, 9999) i;
-  assert public.laggylegs_duell_anlegen(e, 'BCDEFG', 501, 1) = 'ok'; assert (select count(*) from public.laggylegs_duell) = 9801, 'Duelle voll';
-  insert into public.laggylegs_live (code, punkte, bo, a, b, angelegt, zeit) select translate(lpad(i::text, 6, 'W'), '01', 'XY'), 501, 1, (select id from public.laggylegs_spieler where kennung = lpad('2005', 64, '0')), (select id from public.laggylegs_spieler where kennung = lpad('2006', 64, '0')), now() - interval '3 days', now() - interval '2 hours' from generate_series(1, 2000) i;
-  assert public.laggylegs_live_anlegen(e, 'BCDEFH', 501, 1) = 'viele'; update public.laggylegs_live set zeit = now() - interval '2 days';
-  assert public.laggylegs_live_anlegen(e, 'BCDEFH', 501, 1) = 'ok'; assert (select count(*) from public.laggylegs_live) = 1901, 'Live voll';
+  -- Runden
+  insert into public.laggylegs_runde (code, live, punkte, bo, angelegt, zeit) select translate(lpad(i::text, 6, 'Z'), '01', 'XY'), false, 501, 1, now() - interval '30 hours', now() - interval '30 hours' from generate_series(1, 9999) i;
+  insert into public.laggylegs_platz (code, spieler, platz) select code, s.id, 0 from public.laggylegs_runde, (select id from public.laggylegs_spieler limit 1) s where code <> 'AAAAAA';
+  assert public.laggylegs_runde_anlegen(e, 'BCDEFG', false, 501, 1) = 'ok'; assert (select count(*) from public.laggylegs_runde) = 9801 and exists (select 1 from public.laggylegs_runde where code = 'AAAAAA'), 'Runden voll';
+  insert into public.laggylegs_chat (code, spieler, text, zeit) select 'AAAAAA', id, 'alt', now() - interval '31 days' from public.laggylegs_spieler limit 1; perform public.laggylegs_putzen(); assert (select count(*) from public.laggylegs_chat) = 0, 'alter Chat';
 end $$;
 truncate public.laggylegs_spieler cascade;
 \echo 'SQL: alles ok'

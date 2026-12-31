@@ -12,16 +12,28 @@
   const merkeIch = () => Speicher.speichern('geraet', 'ich', ich);
   const merke = o => Speicher.speichern(o.art, o.id, o);
   const kennung = () => { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = crypto.getRandomValues(new Uint8Array(6)); return [...a].map(x => z[x % 32]).join(''); };
-  const partie = (d, s) => R.spiele({ punkte: d.punkte, bo: d.bo, spieler: 1 }, d[s].ev);
-  const fertig = (d, s) => { const p = d[s].ev.length ? partie(d, s) : null; return !!(p && p.ende && d[s].ab); };
-  const wer = (d, s) => s === d.ich && d.online ? { name: ich.name, bild: ich.bild } : { name: d[s].name, bild: s === d.ich && !d.beispiel ? ich.bild : d[s].bild };
-  const er = d => d.ich === 'a' ? 'b' : 'a';
-  const beide = d => fertig(d, 'a') && fertig(d, 'b');
-  /* Ergebnis eines Fernduells oder Computerspiels; Seite 0 beginnt Leg 1 */
+
+  /* ---------- Runden ----------
+     Ein Duell für 2 bis 6 Spieler. laggy: jeder spielt alle Legs für sich, d.ev sind die eigenen Eingaben, d.sp[i].ev die der anderen als Text.
+     live: d.ev ist die gemeinsame Liste (e.w = Platz), d.sv die vom Server bestätigte, d.v deren Version. d.sp ist nach Plätzen sortiert, d.ichId die eigene Kennung darin.
+     lokal: Beispiel oder altes Duell ohne Server. */
+  const mich = d => d.sp.findIndex(x => x.id === d.ichId);
+  const solo = (d, ev) => R.spiele({ punkte: d.punkte, bo: d.bo, spieler: 1 }, ev);
+  const spielerVon = (d, i) => i === mich(d) ? { name: ich.name || d.sp[i].name, bild: d.beispiel ? d.sp[i].bild : ich.bild } : d.sp[i];
+  const andere = d => d.sp.filter(x => x.id !== d.ichId);
+  /* Eingaben eines fertigen Laggy-Spiels oder null */
+  const evVon = (d, i) => i === mich(d) ? (d.ab ? d.ev : null) : d.sp[i].ev ? R.evLesen(d.sp[i].ev, d.punkte, d.bo) : null;
+  const fertige = d => d.sp.map((_, i) => i).filter(i => evVon(d, i));
+  const liveStand = d => d.anzahl ? R.spiele({ punkte: d.punkte, bo: d.bo, spieler: d.anzahl }, d.ev) : null;
+  const aufzaehlen = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1];
+  /* Ergebnis einer Runde oder eines Computerspiels: folge, stand, rang, namen, bilder, ich = eigener Platz in diesen Listen */
   function ergebnis(o) {
-    if (o.art === 'duell') return { ...R.zusammen(partie(o, 'a').legs.map(l => l.v[0]), partie(o, 'b').legs.map(l => l.v[0]), o.punkte, o.bo), namen: [wer(o, 'a').name, wer(o, 'b').name], bilder: [wer(o, 'a').bild, wer(o, 'b').bild] };
-    const s = R.spiele({ punkte: o.punkte, bo: o.bo, spieler: 2 }, o.ev);
-    return { ...R.zusammen(s.legs.map(l => l.v[0]), s.legs.map(l => l.v[1]), o.punkte, o.bo), namen: [o.name, o.gegner], bilder: [0, 1].map(i => i === (o.ich || 0) ? ich.bild : o.gbild || null) };
+    if (o.art === 'runde' && !o.live) {
+      const f = fertige(o), sp = f.map(i => spielerVon(o, i));
+      return { ...R.zusammen(f.map(i => solo(o, evVon(o, i)).legs.map(l => l.v[0])), o.punkte, o.bo), namen: sp.map(x => x.name), bilder: sp.map(x => x.bild), ich: f.indexOf(mich(o)) };
+    }
+    const n = o.art === 'runde' ? o.anzahl : 2, s = R.spiele({ punkte: o.punkte, bo: o.bo, spieler: n }, o.ev), sp = o.art === 'runde' ? o.sp.map((_, i) => spielerVon(o, i)) : [0, 1].map(i => ({ name: i ? o.gegner : o.name, bild: i === (o.ich || 0) ? ich.bild : null }));
+    return { ...R.zusammen(s.stand.map((_, p) => s.legs.map(l => l.v[p])), o.punkte, o.bo, { starter: s.legs.map(l => l.starter), sieger: s.uebrig }), uebrig: s.uebrig !== null, namen: sp.map(x => x.name), bilder: sp.map(x => x.bild), ich: o.art === 'runde' ? mich(o) : o.ich || 0 };
   }
 
   /* ---------- Start ---------- */
@@ -32,8 +44,8 @@
   /* Kurzwerte je beendetem Spiel: Punkte, Darts, Doppelversuche, -treffer, höchstes Finish, 180er, Zeit. Sie wandern mit dem Profil */
   function buche(o) {
     if (o.beispiel || bilanz[o.id]) return false; const l = [], dazu = (legs, p) => legs.forEach(L => L.v[p].forEach((a, k) => l.push({ a, k })));
-    if (o.art === 'duell') { if (!fertig(o, o.ich)) return false; dazu(partie(o, o.ich).legs, 0); }
-    else { const z = R.spiele({ punkte: o.punkte, bo: o.bo, spieler: 2 }, o.ev); if (!z || !z.ende) return false; dazu(z.legs, o.ich || 0); }
+    if (o.art === 'runde' && !o.live) { if (!o.ab) return false; dazu(solo(o, o.ev).legs, 0); }
+    else { const z = o.art === 'runde' ? liveStand(o) : R.spiele({ punkte: o.punkte, bo: o.bo, spieler: 2 }, o.ev); if (!z || !z.ende) return false; dazu(z.legs, o.art === 'runde' ? mich(o) : o.ich || 0); if (!l.length) return false; }
     const s = R.statistik(l); bilanz[o.id] = [s.summe, s.darts, s.dv, s.dt, s.check, s.h180, o.zeit]; kappen(); Speicher.speichern('geraet', 'bilanz', bilanz); return true;
   }
   const kappen = () => { const k = Object.keys(bilanz); if (k.length > 400) k.sort((a, b) => bilanz[a][6] - bilanz[b][6]).slice(0, k.length - 400).forEach(x => delete bilanz[x]); };
@@ -71,57 +83,78 @@
         else if (z === -1) { const s = await Netz.ruf('profil_holen', p); if (ich.code !== code) return; if (s) uebernimm(s, !ich.profilNeu); }
         else { netzText = z === -3 ? 'Gerade werden zu viele Profile angelegt. Versuch es später noch einmal.' : 'Dein Profil konnte nicht gespeichert werden.'; return; }
       }
-      if (Netz.online) { await duelleAbgleichen(p, code); for (const o of Object.values(spiele)) if (o.live && !o.weg && !(sicht && sicht.o === o) && (!o.zu || liveOffen(o))) { await liveAustausch(o); if (ich.code !== code) return; } }
+      await rundenAbgleichen(p, code);
       netzText = '';
     } catch (e) { netzText = `${Netz.weg() ? 'Kein Netz.' : 'Der Server antwortet gerade nicht richtig.'} Alles bleibt gespeichert und wird später gesendet.`; }
-    finally { laeuft = false; if (ort === 'start') start(true); else if (ort === 'tag') tagSeite(true); if (nochmal) { nochmal = false; abgleich(); } }
+    finally { laeuft = false; if (ort === 'start') start(true); else if (ort === 'tag') tagSeite(true); else if (sicht && sicht.typ === 'lobby') lobbyZeichne(); if (nochmal) { nochmal = false; abgleich(); } }
   }
-  async function duelleAbgleichen(p, code) {
-    for (const d of Object.values(duelle).filter(d => d.online)) {
+  /* Angaben vom Server übernehmen (aus runde_stand oder runden) */
+  function rundeKopf(d, s) {
+    d.live = !!s.live; d.punkte = s.punkte; d.bo = s.bo; d.gestartet = !!s.gestartet; d.anzahl = s.anzahl || null; d.ichId = s.ich; d.da = true;
+    const alt = Object.fromEntries((d.sp || []).map(x => [x.id, x]));
+    const l = s.spieler.map(x => { const name = String(x.name).slice(0, 16); return { id: x.id, platz: x.platz, name, bild: Profil.sauber(x.bild, name), bereit: !!x.bereit, leg: x.leg | 0, fertig: !!x.fertig, raus: !!x.raus, da: x.da | 0, ev: x.ev || (alt[x.id] && alt[x.id].ev) || null }; });
+    /* im laufenden Live-Duell bleibt die Nummer der Platz, auch wenn jemand sein Profil gelöscht hat */
+    d.sp = d.live && d.anzahl ? Array.from({ length: d.anzahl }, (_, i) => l.find(x => x.platz === i) || alt['weg' + i] || { id: 'weg' + i, platz: i, name: (d.sp && d.sp[i] && d.sp[i].name) || 'Weg', bild: null, raus: true, da: 99999 }) : l;
+    if (!d.live) { const m = d.sp[mich(d)]; if (m && m.fertig) d.hoch = true; }
+  }
+  const neueRunde = x => ({ art: 'runde', id: x.id, live: false, punkte: 501, bo: 3, sp: [], ichId: '', ev: [], sv: [], v: -1, chat: [], zeit: heute(), ...x });
+  async function rundenAbgleichen(p, code) {
+    for (const d of Object.values(duelle).filter(d => !d.lokal)) {
       if (!d.da) {
-        const r = await Netz.ruf('duell_anlegen', { ...p, p_code: d.id, p_punkte: d.punkte, p_bo: d.bo }); if (ich.code !== code) return;
-        if (r === 'ok') { d.da = true; merke(d); } else if (r === 'belegt') { delete duelle[d.id]; Speicher.loeschen('duell', d.id); d.id = kennung(); duelle[d.id] = d; merke(d); nochmal = true; continue; } else { d.fehler = 'Gerade gibt es zu viele Duelle. Entferne alte oder versuch es später noch einmal.'; continue; }
+        const r = await Netz.ruf('runde_anlegen', { ...p, p_code: d.id, p_live: false, p_punkte: d.punkte, p_bo: d.bo }); if (ich.code !== code) return;
+        if (r === 'ok') { d.da = true; d.fehler = ''; merke(d); } else if (r === 'belegt') { delete duelle[d.id]; Speicher.loeschen('runde', d.id); d.id = kennung(); duelle[d.id] = d; merke(d); nochmal = true; continue; } else { d.fehler = 'Gerade gibt es zu viele Duelle. Entferne alte oder versuch es später noch einmal.'; continue; }
       }
-      if (d[d.ich].ab && !d.hoch) { const r = await Netz.ruf('duell_abgeben', { ...p, p_code: d.id, p_ev: R.evText(d[d.ich].ev) }); if (ich.code !== code) return; if (r === 'ok' || r === 'schon') { d.hoch = true; merke(d); } }
+      if (!d.live && d.ab && !d.hoch) { const r = await Netz.ruf('runde_abgeben', { ...p, p_code: d.id, p_ev: R.evText(d.ev) }); if (ich.code !== code) return; if (r === 'ok' || r === 'schon') { d.hoch = true; merke(d); } }
+      if (d.live && d.gestartet && liveOffen(d) && !(sicht && sicht.o === d)) { await austausch(d); if (ich.code !== code) return; }
     }
-    const zu = Object.values(duelle).filter(d => d.online && d.hoch && beide(d)).map(d => d.id), l = await Netz.ruf('duelle', { ...p, p_fertig: zu }); if (ich.code !== code || !l) return;
-    const da = new Set();
-    for (const x of l.duelle) {
-      da.add(x.code); const g = x.ich === 'a' ? 'b' : 'a', s = l.spieler[x.er];
-      const d = duelle[x.code] || (duelle[x.code] = { art: 'duell', id: x.code, punkte: x.punkte, bo: x.bo, ich: x.ich, online: true, freund: true, da: true, a: { name: '', ev: [] }, b: { name: '', ev: [] } });
-      if (!d.online) continue;
-      if (s) { d[g].name = String(s.name).slice(0, 16); d[g].bild = Profil.sauber(s.bild, d[g].name); }
-      if (x.mein && !(sicht && sicht.o === d) && x.mein !== (d[d.ich].ab ? R.evText(d[d.ich].ev) : '')) { const ev = R.evLesen(x.mein, x.punkte, x.bo); if (ev) { d[d.ich].ev = ev; d[d.ich].ab = true; } }
-      if (x.meinda) d.hoch = true; d.wartet = x.seinda; d.zeit = Math.max(d.zeit || 0, x.zeit);
-      if (x.sein) { const ev = R.evLesen(x.sein, x.punkte, x.bo); if (ev) { d[g].ev = ev; d[g].ab = true; d.fehler = ''; } else d.fehler = 'Das Spiel deines Gegners ist nicht lesbar.'; }
-      buche(d) && geaendert(); merke(d);
+    const hat = {}; for (const d of Object.values(duelle)) if (!d.lokal && !d.live && d.hoch) hat[d.id] = fertige(d).length;
+    const l = await Netz.ruf('runden', { ...p, p_hat: hat }); if (ich.code !== code || !l) return; const da = new Set();
+    for (const x of l) {
+      da.add(x.code); let d = duelle[x.code]; if (d && d.lokal) continue; if (!d) d = duelle[x.code] = neueRunde({ id: x.code });
+      const offen = sicht && sicht.o === d; if (!(offen && d.live)) rundeKopf(d, x); d.zeit = Math.max(d.zeit || 0, x.zeit);
+      if (x.mein && !(offen && sicht.typ === 'spiel') && x.mein !== (d.ab ? R.evText(d.ev) : '')) { const ev = R.evLesen(x.mein, x.punkte, x.bo); if (ev) { d.ev = ev; d.ab = true; } }
+      if (d.live && d.gestartet && d.v !== x.version && !offen) { await austausch(d); if (ich.code !== code) return; }
+      if (buche(d)) geaendert(); merke(d);
     }
-    for (const d of Object.values(duelle)) if (d.online && d.da && !da.has(d.id) && !beide(d) && !(sicht && sicht.o === d) && l.duelle.length < 200) { delete duelle[d.id]; Speicher.loeschen('duell', d.id); }
+    for (const d of Object.values(duelle)) if (!d.lokal && d.da && !da.has(d.id) && !(sicht && sicht.o === d) && l.length < 100 && !beendet(d)) { delete duelle[d.id]; Speicher.loeschen('runde', d.id); }
   }
+  /* gibt es ein Ergebnis zu sehen? */
+  const beendet = d => d.live ? !!(d.gestartet && (z => z && z.ende)(liveStand(d))) : d.ab && fertige(d).length > 1;
+  /* Was macht ein Mitspieler gerade? */
+  function lageVon(d, x) {
+    const selbst = x.id === d.ichId, da = selbst ? 0 : x.da;
+    if (d.live) return x.raus ? 'ist ausgestiegen' : d.gestartet ? (da > 15 ? 'ist gerade nicht da' : 'spielt mit') : x.bereit ? 'ist bereit' : da > 15 ? 'ist gerade nicht da' : 'ist in der Lobby';
+    if (selbst ? d.ab : x.fertig || x.ev) return 'ist fertig'; const leg = selbst ? (d.ev.length ? solo(d, d.ev).legs.length : 0) : x.leg;
+    return leg ? (da < 90 && !selbst ? `spielt gerade, Leg ${leg} von ${d.bo}` : `ist in Leg ${leg} von ${d.bo}`) : x.bereit ? 'ist bereit' : da < 20 ? 'ist in der Lobby' : 'hat noch nicht angefangen';
+  }
+  const artText = d => `${d.live ? 'Live' : 'Laggy'}, ${d.punkte}, ${d.bo === 1 ? '1 Leg' : 'Best of ' + d.bo}`;
   function duellKarte(d) {
-    const g = esc(d[er(d)].name || 'Gegner'), meins = fertig(d, d.ich), voll = fertig(d, er(d)), seins = voll || !!d.wartet, los = d[d.ich].ev.length && !meins;
-    let text, k = '';
-    const b = (a, t, c = '') => `<button data-a="${a}" data-id="${esc(d.id)}" class="${c}">${t}</button>`;
-    if (meins && voll) {
-      if (d.gesehen) { const e = ergebnis(d), i = d.ich === 'a' ? 0 : 1; text = `${e.stand[i]} : ${e.stand[1 - i]}, ${e.sieger === i ? 'gewonnen' : 'verloren'}`; k = b('relive', 'Re-Live') + b('ergebnis', 'Ergebnis'); }
-      else { text = 'Beide haben gespielt. Wie willst du es sehen?'; k = b('relive', 'Re-Live komplett', 'sisal') + b('relivekurz', 'Kurzfassung') + b('ergebnis', 'Nur Ergebnis'); }
-      if (d.freund && !d.online) k += b('paket', 'Mein Spielpaket');
-    } else if (!meins) { text = seins ? `${g} hat schon gespielt. Du bist dran.` : 'Du bist dran, wann du willst.'; k = b('werfen', los ? 'Weiterspielen' : 'Jetzt spielen', 'sisal') + (d.freund && d.ich === 'a' && !d[er(d)].name ? b('paket', 'Einladen') : ''); }
-    else { text = d.online && !d.hoch ? 'Du bist fertig. Dein Spiel wird gesendet, sobald du Netz hast.' : d[er(d)].name ? `Du bist fertig, ${g} fehlt noch.` : 'Du bist fertig. Es fehlt noch ein Gegner.'; k = d.online ? (d[er(d)].name ? '' : b('paket', 'Einladen', 'sisal')) : d.freund ? b('paket', 'Spielpaket senden', 'sisal') : b('testgegner', 'Testgegner jetzt spielen lassen', 'sisal'); }
-    return `<article class="duell"><div class="mitbild">${d[er(d)].name ? Profil.kopf(wer(d, er(d)).bild, d[er(d)].name) : ''}<div><h3>${d[er(d)].name ? 'Gegen ' + g : 'Offenes Duell'}</h3><p class="leise">${d.punkte}, Best of ${d.bo}, Code ${esc(d.id)}${d.beispiel ? ', Beispiel' : ''}</p></div></div><p>${d.fehler ? esc(d.fehler) : text}</p><div class="zeile">${k}</div><div><button class="still" data-a="weg" data-id="${esc(d.id)}">Entfernen</button></div></article>`;
+    const b = (a, t, c = '') => `<button data-a="${a}" data-id="${esc(d.id)}" class="${c}">${t}</button>`, a = andere(d), n = fertige(d).length; let text, k = '';
+    const ansehen = () => b('relive', 'Re-Live komplett', 'sisal') + b('relivekurz', 'Kurzfassung') + b('ergebnis', 'Nur Ergebnis'), lob = d.lokal ? '' : b('lobby', 'Lobby');
+    const fehlen = d.live ? [] : a.filter(x => !x.ev && !x.fertig).map(x => x.name), warten = fehlen.length ? ` Es ${fehlen.length === 1 ? 'fehlt' : 'fehlen'} noch ${esc(aufzaehlen(fehlen))}.` : '';
+    if (beendet(d)) {
+      const m = d.live ? d.anzahl : n;
+      if (d.gesehen === m) { const e = ergebnis(d); text = (m === 2 ? `${e.stand[e.ich]} : ${e.stand[1 - e.ich]}, ${e.sieger === e.ich ? 'gewonnen' : 'verloren'}.` : `Platz ${e.rang.indexOf(e.ich) + 1} von ${m}.`) + warten; k = b('relive', 'Re-Live') + b('ergebnis', 'Ergebnis') + (fehlen.length ? lob : ''); }
+      else { text = `${m === 2 ? 'Beide haben' : m + ' Spieler haben'} gespielt.${warten} Wie willst du es sehen?`; k = ansehen(); }
+    } else if (d.live) { text = d.gestartet ? 'Das Spiel läuft.' : a.length ? 'In der Lobby. Es startet, sobald alle bereit sind.' : 'Lade deine Freunde ein.'; k = d.gestartet ? b('lobby', 'Weiterspielen', 'sisal') : b('lobby', 'Zur Lobby', 'sisal'); }
+    else if (!d.ab) { text = a.length ? a.map(x => `${esc(x.name)} ${lageVon(d, x)}`).join('. ') + '. Du bist dran, wann du willst.' : 'Du kannst schon spielen, auch bevor jemand dabei ist.'; k = b('werfen', d.ev.length ? 'Weiterspielen' : 'Jetzt spielen', 'sisal') + lob; }
+    else { text = !d.hoch && !d.lokal ? 'Du bist fertig. Dein Spiel wird gesendet, sobald es geht.' : a.length ? `Du bist fertig.${warten}` : 'Du bist fertig. Lade jetzt jemanden ein.'; k = lob; }
+    return `<article class="duell"><div class="mitbild">${a.length ? `<span class="stapel">${a.map(x => Profil.kopf(x.bild, x.name)).join('')}</span>` : ''}<div><h3>${a.length ? 'Mit ' + esc(aufzaehlen(a.map(x => x.name))) : 'Offenes Duell'}</h3><p class="leise">${artText(d)}${d.beispiel ? ', Beispiel' : `, Code ${esc(d.id)}`}</p></div></div><p>${d.fehler ? esc(d.fehler) : text}</p><div class="zeile">${k}</div><div><button class="still" data-a="weg" data-id="${esc(d.id)}">${d.live && d.gestartet && !beendet(d) ? 'Aussteigen' : 'Entfernen'}</button></div></article>`;
   }
   function start(still) {
-    halt(); ort = 'start'; const oben = window.scrollY; const w = meineWerte(), live = Object.values(spiele).filter(s => s.live && !s.zu).sort((a, b) => b.zeit - a.zeit), offen = Object.values(spiele).filter(s => s.ev.length && !s.zu && !s.live).sort((a, b) => b.zeit - a.zeit)[0];
+    const feld = document.getElementById('duellcode'), tippt = still === true && feld && document.activeElement === feld; if (tippt) { ort = 'start'; return; } // beim Tippen nicht stören
+    const code = still === true && feld ? feld.value : '';
+    halt(); ort = 'start'; const oben = window.scrollY; const w = meineWerte(), offen = Object.values(spiele).filter(s => s.ev.length && !s.zu).sort((a, b) => b.zeit - a.zeit)[0];
     const l = Object.values(duelle).sort((a, b) => b.zeit - a.zeit);
     app.innerHTML = `<header class="held">${Scheibe.svg()}<h1>Laggy Legs</h1><p>Wirf, wann du willst. Das Duell schaut ihr danach.</p></header>
-      <div class="inhalt"><button class="ichkarte" data-a="profil">${Profil.kopf(ich.bild, ich.name)}<span><strong>${ich.name ? esc(ich.name) : 'Neu hier?'}</strong><span class="leise">${ich.code ? 'Profil ansehen' : 'Profil anlegen oder mit Code öffnen'}</span></span></button>
-      ${netzText ? `<p class="fehler" role="status">${esc(netzText)}</p>` : ''}${tagKarte()}<div class="start"><button class="rot" data-a="neuduell">Fernduell starten</button><button data-a="neuzuzweit">Zu zweit vor Ort</button><button data-a="neucomputer">Gegen den Computer</button><button data-a="training">Training</button>${Netz.online ? '<button data-a="beitreten">Code eingeben</button>' : '<button data-a="einfuegen">Spielpaket einfügen</button>'}</div>
-      ${live.map(s => `<article class="duell"><div class="mitbild">${s.dabei ? Profil.kopf(s.gbild, gegnerVon(s)) : ''}<div><h3>${s.dabei ? 'Live gegen ' + esc(gegnerVon(s)) : 'Live-Duell, Gegner fehlt noch'}</h3><p class="leise">${s.punkte}, Best of ${s.bo}, Code ${s.id}</p></div></div><div class="zeile"><button class="sisal" data-a="liveauf" data-id="${s.id}">${s.dabei ? 'Weiterspielen' : 'Einladen und warten'}</button><button data-a="liveweg" data-id="${s.id}">Beenden</button></div></article>`).join('')}
+      <div class="inhalt"><section class="mitmachen"><label for="duellcode">Du hast einen Code?</label><div class="codezeile"><input type="text" id="duellcode" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M3QX" enterkeyhint="go" value="${esc(code)}"><button class="sisal" data-a="mitspielen">Mitspielen</button></div><p id="mitfehler" class="fehler" role="alert"></p>
+        <button class="rot" data-a="neuduell">Neues Duell erstellen</button></section>
+      ${l.length ? `<section><h2>Deine Duelle</h2><div class="liste">${l.map(duellKarte).join('')}</div></section>` : ''}<button class="ichkarte" data-a="profil">${Profil.kopf(ich.bild, ich.name)}<span><strong>${ich.name ? esc(ich.name) : 'Neu hier?'}</strong><span class="leise">${ich.code ? 'Profil ansehen' : 'Profil anlegen oder mit Code öffnen'}</span></span></button>
+      ${netzText ? `<p class="fehler" role="status">${esc(netzText)}</p>` : ''}${tagKarte()}<div class="start"><button data-a="neuzuzweit">Zu zweit vor Ort</button><button data-a="neucomputer">Gegen den Computer</button><button data-a="training">Training</button></div>
       ${offen ? `<article class="duell"><h3>Offenes Spiel: ${esc(offen.name)} gegen ${esc(offen.gegner)}</h3><div class="zeile"><button class="sisal" data-a="computerweiter" data-id="${offen.id}">Weiterspielen</button><button data-a="computerweg" data-id="${offen.id}">Verwerfen</button></div></article>` : ''}
       ${w ? `<section><h2>Deine Werte</h2><div class="werte leise"><div><b>${komma(w.avg)}</b>Average</div><div><b>${w.dv ? Math.round(w.dt / w.dv * 100) + ' %' : '–'}</b>Doppel</div><div><b>${w.check || '–'}</b>Finish</div><div><b>${w.h180}</b>180er</div></div></section>` : ''}
-      <section><h2>Fernduelle</h2><div class="liste">${l.map(duellKarte).join('') || '<p class="leise">Noch keins. Starte eins und lade jemanden ein.</p>'}</div></section>
       <div class="feld">Aussehen${wahl('design', [['klassisch', 'Klassisch'], ['comic', 'Comic']], ich.design || 'klassisch')}</div>
-      <p class="leise">${Netz.online ? '<a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a>' : 'Demo ohne Server: Alles bleibt auf diesem Gerät. Mit Freunden tauschst du Spielpakete per Nachricht.'}</p></div>`;
+      <p class="leise">${Netz.online ? '<a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a>' : 'Demo ohne Server: Deine Mitspieler Kai und Mia sind simuliert. Probier auch den Code DEMQ22.'}</p></div>`;
     window.scrollTo(0, still === true ? oben : 0);
   }
 
@@ -130,14 +163,13 @@
   const kopf = t => `<div class="oben"><button class="still" data-a="start">‹ Start</button></div><h1>${t}</h1>`;
   const namensfeld = () => ich.code ? '' : `<label for="name">Dein Name<input type="text" id="name" maxlength="16" autocomplete="nickname" value="${esc(ich.name)}"></label>`;
   let form = {};
-  const REGEL = { versetzt: 'Jeder spielt alle Legs bis zum Check. Wer weniger Aufnahmen braucht, gewinnt das Leg, bei Gleichstand wer es begonnen hat. Du beginnst Leg 1, danach im Wechsel.',
-    live: 'Ihr werft abwechselnd, jeder an seiner Scheibe, und seht jeden Dart des anderen ein, zwei Sekunden später. Du beginnst Leg 1, danach im Wechsel.' };
+  const REGEL = { laggy: 'Jeder spielt alle Legs für sich, wann er will. Ein Leg gewinnt, wer am wenigsten Aufnahmen braucht, bei Gleichstand wer in dem Leg früher dran war. Zu zweit gewinnt, wer zuerst die Mehrheit der Legs hat. Ab drei Spielern zählen alle Legs, bei Gleichstand die wenigsten Darts.',
+    live: 'Alle werfen reihum, jeder an seiner Scheibe. Die Darts der anderen siehst du ein, zwei Sekunden später. Es gewinnt, wer zuerst genug Legs hat.' };
   function neuDuell() {
-    form = { was: 'duell', gegner: 'freund', wann: 'versetzt' };
-    app.innerHTML = `<div class="blatt">${kopf('Fernduell')}${namensfeld()}
-      <div class="feld">Gegner${wahl('gegner', [['freund', 'Freund'], ['test', 'Testgegner']], 'freund')}</div>${Netz.online ? `<div class="feld" id="wannfeld">Wann?${wahl('wann', [['versetzt', 'Jeder, wann er will'], ['live', 'Live gleichzeitig']], 'versetzt')}</div>` : ''}${einstellungen()}
-      <p class="leise" id="regeltext">${REGEL.versetzt}</p>
-      <p class="fehler" role="alert"></p><button class="rot" data-a="anlegen">Duell anlegen</button></div>`; staerke();
+    if (!ich.code) return profil('Für Duelle mit Freunden brauchst du ein Profil. Das dauert nur einen Moment.', neuDuell);
+    form = { was: 'duell', gegner: 'freund', wann: 'laggy' };
+    app.innerHTML = `<div class="blatt">${kopf('Neues Duell')}<div class="feld">Wann spielt ihr?${wahl('wann', [['laggy', 'Laggy: jeder, wann er will'], ['live', 'Live: alle gleichzeitig']], 'laggy')}</div>${einstellungen()}
+      <p class="leise" id="regeltext">${REGEL.laggy}</p><p class="fehler" role="alert"></p><button class="rot" data-a="anlegen">Duell erstellen</button><p class="leise">Danach bekommst du einen Code für bis zu fünf Freunde.</p></div>`; staerke();
   }
   function neuComputer() {
     form = { was: 'computer', gegner: 'test' };
@@ -152,7 +184,7 @@
   const zweier = (namen, i, punkte, bo) => { const s = { art: 'computer', mensch: true, id: kennung(), name: namen[0], gegner: namen[1], ich: i, punkte, bo, ev: [], zeit: heute() }; spiele[s.id] = s; spielAuf(s); };
   const einstellungen = () => `<label for="avg" id="staerke"><span>Stärke: Average etwa <output>${ich.avg}</output></span><input type="range" id="avg" min="20" max="95" step="5" value="${ich.avg}"></label>
     <div class="feld">Punkte${wahl('punkte', [[301, '301'], [501, '501']], ich.punkte)}</div><div class="feld">Legs${wahl('bo', [[1, '1 Leg'], [3, 'Best of 3'], [5, 'Best of 5']], ich.bo)}</div>`;
-  const staerke = () => { const e = document.getElementById('staerke'); if (e) e.hidden = form.gegner !== 'test', e.style.display = e.hidden ? 'none' : ''; const w = document.getElementById('wannfeld'), t = document.getElementById('regeltext'); if (w) w.style.display = form.gegner === 'freund' ? '' : 'none'; if (t) t.textContent = REGEL[form.gegner === 'freund' && form.wann || 'versetzt']; };
+  const staerke = () => { const e = document.getElementById('staerke'); if (e) e.hidden = form.gegner !== 'test', e.style.display = e.hidden ? 'none' : ''; const t = document.getElementById('regeltext'); if (t) t.textContent = REGEL[form.wann]; };
   const fehler = t => { const e = app.querySelector('.fehler'); if (e) e.textContent = t; };
   const nameLesen = () => { if (ich.code) return true; const n = document.getElementById('name').value.trim(); if (!n) { fehler('Bitte gib deinen Namen ein.'); return false; } ich.name = n; merkeIch(); return true; };
   function anlegen() {
@@ -163,149 +195,172 @@
       ich.mit = m; merkeIch(); return form.beginnt === 'ich' ? zweier([ich.name, m], 0, ich.punkte, ich.bo) : zweier([m, ich.name], 1, ich.punkte, ich.bo);
     }
     if (form.was === 'computer') { const s = { art: 'computer', id: kennung(), name: ich.name, gegner: 'Computer ' + ich.avg, avg: ich.avg, punkte: ich.punkte, bo: ich.bo, ev: [], zeit: heute() }; spiele[s.id] = s; return spielAuf(s); }
-    const f = form.gegner === 'freund'; if (f && Netz.online && !ich.code) return profil('Für Fernduelle mit Freunden brauchst du ein Profil.');
-    if (f && form.wann === 'live') return liveNeu();
-    const d = { art: 'duell', id: kennung(), punkte: ich.punkte, bo: ich.bo, ich: 'a', freund: f, online: f && Netz.online, avg: ich.avg, zeit: heute(), a: { name: ich.name, ev: [] }, b: { name: f ? '' : 'Testgegner ' + ich.avg, ev: [] } };
-    duelle[d.id] = d; merke(d); if (d.online) abgleich(); f ? paket(d) : start();
+    rundeNeu(form.wann === 'live');
   }
 
-  /* ---------- Spielpakete ---------- */
-  const link = d => location.origin + location.pathname + '#' + d.id;
-  function einladen(d) {
-    halt(); app.innerHTML = `<div class="blatt">${kopf('Freund einladen')}<p>Schick deinem Freund diesen Code oder den Link. Wer zuerst beitritt, ist dein Gegner.</p><div class="code zahl">${d.id}</div><p class="leise umbruch">${esc(link(d))}</p>
-      <p class="fehler" role="status"></p><button class="rot" data-a="teilen" data-id="${d.id}">${navigator.share ? 'Einladung teilen' : 'Einladung kopieren'}</button>${fertig(d, d.ich) ? '' : `<button data-a="werfen" data-id="${d.id}">Jetzt spielen</button>`}</div>`;
+  /* ---------- Duell erstellen, Code eingeben ---------- */
+  const NICHT = () => Netz.weg() ? 'Dafür brauchst du gerade Netz.' : 'Der Server antwortet gerade nicht richtig. Versuch es später noch einmal.';
+  async function rundeNeu(live) {
+    const b = app.querySelector('[data-a=anlegen]'), punkte = ich.punkte, bo = ich.bo; b.disabled = true; let r = 'netz', id;
+    try { if (!ich.codeZeit) await abgleich(); const k = await Profil.kennung(ich.code); for (let i = 0; i < 3; i++) { id = kennung(); r = await Netz.ruf('runde_anlegen', { p_kennung: k, p_code: id, p_live: live, p_punkte: punkte, p_bo: bo }); if (r !== 'belegt') break; } } catch (e) { r = 'netz'; }
+    if (!b.isConnected) return; b.disabled = false;
+    if (r !== 'ok' && (live || r !== 'netz')) return fehler(r === 'viele' ? 'Gerade gibt es zu viele Duelle. Entferne alte oder versuch es später noch einmal.' : r === 'profil' ? 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.' : NICHT());
+    const d = neueRunde({ id: r === 'ok' ? id : kennung(), live, punkte, bo, da: r === 'ok', ichId: 'ich', sp: [{ id: 'ich', platz: 0, name: ich.name, bild: ich.bild, da: 0, leg: 0 }] }); duelle[d.id] = d; merke(d); lobby(d);
   }
+  const link = d => location.origin + location.pathname + '#' + d.id;
   async function teilen(d) {
-    const text = `Ich fordere dich zum Dart-Fernduell heraus: ${d.punkte}, Best of ${d.bo}. Wirf, wann du willst. Code: ${d.id}`;
-    try { if (navigator.share) await navigator.share({ title: 'Laggy Legs', text, url: link(d) }); else { await navigator.clipboard.writeText(text + '\n' + link(d)); fehler('Kopiert. Jetzt in WhatsApp oder einen anderen Messenger einfügen.'); } }
+    const text = `Ich fordere dich zum Dart-Duell heraus: ${artText(d)}. ${d.live ? 'Komm in die Lobby!' : 'Wirf, wann du willst.'} Code: ${d.id}`;
+    try { if (navigator.share) await navigator.share({ title: 'Laggy Legs', text, url: link(d) }); else { await navigator.clipboard.writeText(text + '\n' + link(d)); fehler('Einladung kopiert. Jetzt in WhatsApp oder einen anderen Messenger einfügen.'); } }
     catch (e) { if (e.name !== 'AbortError') fehler('Das ging nicht automatisch. Bitte gib den Code von Hand weiter.'); }
   }
-  function beitreten() {
-    if (!ich.code) return profil('Leg zuerst ein Profil an, dann kannst du dem Duell beitreten.');
-    app.innerHTML = `<div class="blatt">${kopf('Duell beitreten')}<label for="duellcode">Code deines Gegners<input type="text" id="duellcode" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(einladung)}"></label><p class="fehler" role="alert"></p><button class="rot" data-a="beitritt">Beitreten</button></div>`;
+  /* Zeigt, was hinter einem Code steckt, bevor man beitritt */
+  async function vorschau(code, b) {
+    const melde = t => { const e = document.getElementById('mitfehler'); if (e) e.textContent = t; else { start(); document.getElementById('mitfehler').textContent = t; } };
+    if (!ich.code) { einladung = code; return profil('Leg kurz ein Profil an, dann bist du beim Duell dabei.'); }
+    if (b) b.disabled = true; let v;
+    try { if (!ich.codeZeit) await abgleich(); v = await Netz.ruf('runde_vorschau', { p_kennung: await Profil.kennung(ich.code), p_code: code }); } catch (e) { if (b) b.disabled = false; return melde(NICHT()); }
+    if (b) { if (!b.isConnected) return; b.disabled = false; } einladung = '';
+    if (v.fehler) return melde({ unbekannt: 'Diesen Code gibt es nicht. Schau noch einmal genau hin.', warte: 'Zu viele falsche Codes. Versuch es in einer Stunde noch einmal.', profil: 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.' }[v.fehler] || NICHT());
+    if (v.dabei) return dabei(code);
+    halt(); const d = neueRunde({ id: code }); rundeKopf(d, { ...v, ich: '' }); const zu = d.gestartet ? 'Dieses Live-Duell läuft schon, du kannst nicht mehr einsteigen.' : d.sp.length >= 6 ? 'Hier sind schon sechs Spieler dabei.' : '';
+    app.innerHTML = `<div class="blatt">${kopf('Duell ' + code)}<p>${artText(d)}. ${d.live ? 'Ihr spielt gleichzeitig.' : 'Jeder spielt, wann er will.'}</p><section class="duell"><h2>Schon dabei</h2>${leute(d)}</section><p class="fehler" role="alert">${zu}</p>
+      ${zu ? '<button data-a="start">Zum Start</button>' : `<button class="rot" data-a="beitritt" data-id="${code}">Mitspielen</button>`}<p class="leise">${REGEL[d.live ? 'live' : 'laggy']}</p></div>`; window.scrollTo(0, 0);
   }
   async function beitritt(b) {
-    const m = /([A-HJ-NP-Z2-9]{6})\s*$/.exec(document.getElementById('duellcode').value.toUpperCase()), c = m && m[1]; if (!c) return fehler('Der Code hat sechs Zeichen, zum Beispiel K7M3QX.');
-    b.disabled = true; let r;
-    try { if (!ich.codeZeit) await abgleich(); r = await Netz.ruf('duell_beitreten', { p_kennung: await Profil.kennung(ich.code), p_code: c }); } catch (e) { r = 'netz'; }
+    b.disabled = true; let r; try { r = await Netz.ruf('runde_beitreten', { p_kennung: await Profil.kennung(ich.code), p_code: b.dataset.id }); } catch (e) { r = 'netz'; }
     if (!b.isConnected) return; b.disabled = false;
-    if (r === 'live') { einladung = ''; return liveBei(c); }
-    if (r !== 'ok') return fehler({ unbekannt: 'Diesen Code gibt es nicht.', eigen: 'Das ist dein eigenes Duell.', voll: 'In diesem Duell sind schon zwei Spieler.', warte: 'Zu viele falsche Codes. Versuch es in einer Stunde noch einmal.', profil: 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.' }[r] || 'Der Server ist gerade nicht erreichbar.');
-    einladung = ''; await abgleich(); start();
+    if (r !== 'ok') return fehler({ unbekannt: 'Dieses Duell gibt es nicht mehr.', voll: 'Gerade ist der sechste Spieler beigetreten.', gestartet: 'Das Duell hat gerade begonnen.', warte: 'Zu viele falsche Codes. Versuch es in einer Stunde noch einmal.' }[r] || NICHT());
+    dabei(b.dataset.id);
+  }
+  async function dabei(code) {
+    const d = duelle[code] || neueRunde({ id: code }); d.da = true;
+    try { const s = await Netz.ruf('runde_stand', { p_kennung: await Profil.kennung(ich.code), p_code: code, p_version: -1, p_chat: 0 }); if (s) rundeKopf(d, s); } catch (e) { /* die Lobby versucht es weiter */ }
+    duelle[code] = d; merke(d); lobby(d);
   }
 
-  /* ---------- Live auf Distanz ----------
-     Eigene Würfe gelten sofort im Gerät und werden gesendet; die des Gegners kommen per Abfrage. o.sv = Liste, wie sie der Server zuletzt bestätigt hat.
-     Gespeichert wird wie ein Spiel gegen den Computer, Seite 0 (a) beginnt Leg 1. */
-  const gegnerVon = o => (o.ich ? o.name : o.gegner) || 'Gegner', evListe = o => o.ev.map(e => 'ab'[e.w] + ':' + R.kurz(e));
-  const vorne = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
-  let liveUhr = 0;
-  async function liveNeu() {
-    const b = app.querySelector('[data-a=anlegen]'), k = await Profil.kennung(ich.code); b.disabled = true;
-    try {
-      if (!ich.codeZeit) await abgleich();
-      for (let i = 0; i < 3; i++) {
-        const o = { art: 'computer', live: true, id: kennung(), name: ich.name, gegner: '', ich: 0, punkte: ich.punkte, bo: ich.bo, ev: [], sv: [], v: 0, zeit: heute() };
-        const r = await Netz.ruf('live_anlegen', { p_kennung: k, p_code: o.id, p_punkte: o.punkte, p_bo: o.bo }); if (r === 'belegt') continue;
-        if (r !== 'ok') { fehler(r === 'viele' ? 'Gerade gibt es zu viele Live-Duelle. Versuch es später noch einmal.' : 'Dein Profil ist noch nicht auf dem Server. Versuch es gleich noch einmal.'); break; }
-        spiele[o.id] = o; merke(o); return liveAuf(o);
-      }
-    } catch (e) { fehler(Netz.weg() ? 'Für ein Live-Duell brauchst du Netz.' : 'Der Server antwortet gerade nicht richtig. Versuch es später noch einmal.'); }
-    b.disabled = false;
+  /* ---------- Lobby: Spieler, Bereitschaft, Chat ---------- */
+  const leute = d => `<div class="leute">${d.sp.map((x, i) => { const s = spielerVon(d, i), l = lageVon(d, x), gut = l === 'ist fertig' || l === 'ist bereit'; return `<div class="${gut ? 'gut' : ''}">${Profil.kopf(s.bild, s.name)}<span><strong>${esc(s.name)}${x.id === d.ichId ? ' (du)' : ''}</strong><span class="leise">${l}</span></span>${gut ? '<b>✓</b>' : ''}</div>`; }).join('')}</div>`;
+  function lobby(d, gruss) {
+    if (d.live && d.gestartet && !beendet(d)) { spielAuf(d); return takt(d); }
+    halt(); sicht = { typ: 'lobby', o: d, chat: -1 };
+    app.innerHTML = `<div class="blatt lobby">${kopf(d.live ? 'Live-Lobby' : 'Laggy-Lobby')}${gruss ? `<p class="lob">${esc(gruss)}</p>` : ''}
+      <section class="duell"><p>${artText(d)}. Mit diesem Code sind bis zu sechs Spieler dabei:</p><div class="code zahl gross">${d.id}</div><div class="zeile"><button class="sisal" data-a="codeweiter" data-id="${d.id}">Code kopieren</button><button data-a="teilen" data-id="${d.id}">${navigator.share ? 'Einladung teilen' : 'Einladung kopieren'}</button></div><p class="fehler" role="status"></p></section>
+      <div id="los" class="los"></div><section class="duell"><h2>Spieler <span id="zahl"></span></h2><div id="leute"></div><div id="bereit"></div></section>
+      <section class="duell"><h2>Chat</h2><div id="chat" class="chat" role="log" aria-live="polite"></div><div class="codezeile"><input type="text" id="nachricht" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Nachricht" aria-label="Nachricht"><button data-a="senden">Senden</button></div><p id="chatfehler" class="leise" role="status"></p></section>
+      <button data-a="weg" data-id="${d.id}">Duell verlassen</button></div>`;
+    window.scrollTo(0, 0); lobbyZeichne(); takt(d);
   }
-  async function liveBei(code) {
-    const o = spiele[code] || { art: 'computer', live: true, id: code, ich: 1, name: '', gegner: ich.name, ev: [], sv: [], v: -1, zeit: heute() };
-    try { const s = await Netz.ruf('live_stand', { p_kennung: await Profil.kennung(ich.code), p_code: code, p_version: -1 }); if (!s) throw 0; liveKopf(o, s); if (!liveListe(o, s)) throw 0; } catch (e) { return fehler('Der Server ist gerade nicht erreichbar.'); }
-    delete o.zu; spiele[code] = o; merke(o); liveAuf(o);
+  function lobbyZeichne() {
+    const S = sicht, d = S.o, m = d.sp[mich(d)], setz = (id, t) => { const e = document.getElementById(id); if (e && e.dataset.t !== t) { e.innerHTML = t; e.dataset.t = t; } }, n = d.sp.length, bereit = d.sp.filter(x => x.bereit).length;
+    setz('zahl', `${n} von 6`); setz('leute', leute(d));
+    const kn = (a, t, c = '') => `<button data-a="${a}" data-id="${d.id}" class="${c}">${t}</button>`;
+    setz('los', d.live && !beendet(d) ? `<p class="wartet">${S.netz === false ? 'Keine Verbindung. Ich versuche es weiter.' : n < 2 ? 'Warte auf Mitspieler' : bereit === n ? 'Es geht los!' : `${bereit} von ${n} sind bereit. Es startet, sobald alle bereit sind.`}</p>`
+      : beendet(d) ? `<div class="zeile">${kn('relive', 'Re-Live komplett', 'rot')}${kn('relivekurz', 'Kurzfassung')}${kn('ergebnis', 'Nur Ergebnis')}</div>` : d.ab ? `<p class="lob">Dein Spiel ist ${d.hoch ? 'abgegeben' : 'fertig und wird gesendet, sobald es geht'}. Das Ergebnis gibt es, sobald jemand anderes fertig ist.</p>` : kn('werfen', d.ev.length ? 'Weiterspielen' : 'Direkt spielen', 'rot'));
+    setz('bereit', d.ab || !m || !d.da || beendet(d) ? '' : `<button data-a="bereit" class="${m.bereit ? 'sisal' : d.live ? 'rot' : ''}" aria-pressed="${m.bereit}">${m.bereit ? 'Du bist bereit ✓ (antippen zum Zurücknehmen)' : 'Ich bin bereit'}</button>`);
+    if (S.chat !== d.chat.length) {
+      S.chat = d.chat.length; const c = document.getElementById('chat'), wer = Object.fromEntries(d.sp.map(x => [x.id, x.name]));
+      c.innerHTML = d.chat.map(x => `<p class="${x.von === d.ichId ? 'ich' : ''}"><strong>${x.von === d.ichId ? 'Du' : esc(wer[x.von] || 'Weg')}</strong> ${esc(x.text)}</p>`).join('') || '<p class="leise">Noch keine Nachrichten. Sag Hallo!</p>'; c.scrollTop = c.scrollHeight;
+    }
   }
-  function liveKopf(o, s) {
-    if (s.punkte) { o.punkte = s.punkte; o.bo = s.bo; o.ich = s.ich === 'a' ? 0 : 1; o[o.ich ? 'gegner' : 'name'] = ich.name; }
-    if (s.gegner) { const n = String(s.gegner.name).slice(0, 16); o[o.ich ? 'name' : 'gegner'] = n; o.gbild = Profil.sauber(s.gegner.bild, n); o.dabei = true; }
-    o.da = s.da;
+  async function chatSenden() {
+    const d = sicht.o, i = document.getElementById('nachricht'), t = i.value.trim(), m = x => { const e = document.getElementById('chatfehler'); if (e) e.textContent = x; }; if (!t) return;
+    if (!d.da) return m('Das Duell ist noch nicht auf dem Server.'); i.value = ''; m('');
+    let r; try { r = await Netz.ruf('runde_chat', { p_kennung: await Profil.kennung(ich.code), p_code: d.id, p_text: t }); } catch (e) { r = 'netz'; }
+    if (r !== 'ok') { if (i.isConnected && !i.value) i.value = t; return m(r === 'viele' ? 'Nicht so schnell. Warte kurz.' : NICHT()); } takt(d);
+  }
+  async function bereitSetzen() {
+    const d = sicht.o, m = d.sp[mich(d)], neu = !m.bereit; m.bereit = neu; lobbyZeichne();
+    try { await Netz.ruf('runde_bereit', { p_kennung: await Profil.kennung(ich.code), p_code: d.id, p_ja: neu }); } catch (e) { m.bereit = !neu; const f = app.querySelector('.fehler'); if (f) f.textContent = NICHT(); if (sicht && sicht.typ === 'lobby') lobbyZeichne(); } takt(d);
+  }
+
+  /* ---------- Verbindung zu einer Runde ----------
+     Eigene Würfe gelten sofort im Gerät und werden gesendet; die der anderen kommen per Abfrage. */
+  const evListe = o => o.ev.map(e => e.w + ':' + R.kurz(e)), vorne = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+  const liveOffen = o => { const l = evListe(o); return l.length !== o.sv.length || vorne(l, o.sv) !== l.length; };
+  let liveUhr = 0, liveLaeuft = false;
+  function takt(o, in_ = 0) { clearTimeout(liveUhr); if (!o.lokal) liveUhr = setTimeout(() => schritt(o), in_); }
+  async function schritt(o) {
+    if (!sicht || sicht.o !== o) return; if (liveLaeuft) return takt(o, 300);
+    liveLaeuft = true; const vorher = o.sp.map(x => x.id); let dann = document.hidden ? 8000 : sicht.typ === 'spiel' && !o.live ? 5000 : 1500, ok = true, gibts;
+    try { if (!o.da) await abgleich(); gibts = o.da ? await austausch(o) : true; } catch (e) { ok = false; dann = 3000; }
+    liveLaeuft = false; const S = sicht; if (!S || S.o !== o) return; S.netz = ok; if (gibts === false) return vorbei(o);
+    if (S.typ === 'lobby') { if (o.live && o.gestartet && !beendet(o)) return lobby(o); lobbyZeichne(); }
+    else if (S.typ === 'spiel' && o.live) { liveZeile(); if (!S.st.ende && S.st.p !== mich(o)) pult(true); }
+    else if (S.typ === 'spiel' && ok) {
+      const neu = o.sp.filter(x => x.id !== o.ichId && !vorher.includes(x.id)).map(x => x.name);
+      if (neu.length && vorher.length) { const t = `${aufzaehlen(neu)} ${neu.length === 1 ? 'ist' : 'sind'} dabei`; if (!o.ev.length) return lobby(o, t + '!'); S.meldung = t; zeichne(); }
+    }
+    takt(o, ok && o.live && o.gestartet && liveOffen(o) ? 0 : dann);
+  }
+  /* Eigenes senden, sonst nach Neuem fragen. false = die Runde gibt es nicht mehr */
+  async function austausch(o) {
+    const basis = { p_kennung: await Profil.kennung(ich.code), p_code: o.id }, chatNr = o.chat.length ? o.chat[o.chat.length - 1].id : 0; let s = null;
+    if (o.live && o.gestartet) {
+      const l = evListe(o), n = vorne(l, o.sv);
+      if (l.length !== n || o.sv.length !== n) { s = await Netz.ruf('runde_senden', { ...basis, p_version: o.v, p_behalten: n, p_neu: l.slice(n) }); if (s && s.ok) { o.sv = l; o.v = s.version; merke(o); return true; } if (!s) return false; }
+    } else if (!o.live && sicht && sicht.o === o && sicht.typ === 'spiel') { const leg = sicht.st.legs.length; if (o.ev.length && o.gemeldet !== leg) { await Netz.ruf('runde_melden', { ...basis, p_leg: leg }); o.gemeldet = leg; } }
+    if (!s) s = await Netz.ruf('runde_stand', { ...basis, p_version: o.v, p_chat: chatNr });
+    if (duelle[o.id] !== o) return true; if (!s) return false;
+    rundeKopf(o, s); for (const c of s.chat || []) if (!o.chat.some(x => x.id === c.id)) o.chat.push({ id: c.id, von: c.von, text: String(c.text).slice(0, 200) }); if (o.chat.length > 200) o.chat.splice(0, o.chat.length - 200);
+    if (s.ev) await liveNeues(o, s); merke(o);
+    if (!o.live && o.hoch && o.sp.some(x => x.fertig && !x.ev && x.id !== o.ichId)) abgleich();
+    return true;
   }
   /* Serverliste lesen und prüfen; liefert die Eingaben oder null */
-  function liveLesen(o, l) { try { const ev = l.map(t => ({ ...R.lang(t.slice(2)), w: t[0] === 'a' ? 0 : 1 })), st = R.neu({ punkte: o.punkte, bo: o.bo, spieler: 2 }); for (const e of ev) { if (st.p !== e.w || !R.wende(st, e)) return null; } return ev; } catch (e) { return null; } }
-  function liveListe(o, s) { if (!s.ev) return true; const ev = liveLesen(o, s.ev); if (!ev) return false; o.ev.splice(0, o.ev.length, ...ev); o.sv = s.ev; o.v = s.version; return true; }
-  function liveAuf(o) {
-    if (o.dabei) { spielAuf(o); liveTakt(o); return; }
-    halt(); sicht = { typ: 'warten', o };
-    app.innerHTML = `<div class="blatt">${kopf('Live-Duell')}<p>Schick deinem Freund diesen Code oder den Link. Sobald er beitritt, geht es los.</p><div class="code zahl">${o.id}</div><p class="leise umbruch">${esc(link(o))}</p>
-      <p class="fehler" role="status"></p><button class="rot" data-a="teilen" data-id="${o.id}">${navigator.share ? 'Einladung teilen' : 'Einladung kopieren'}</button><p class="wartet" id="wartet" role="status">Warte auf deinen Gegner</p></div>`;
-    liveTakt(o);
+  function liveLesen(o, l) {
+    try {
+      const st = R.neu({ punkte: o.punkte, bo: o.bo, spieler: o.anzahl }), ev = l.map(t => { const w = +t.split(':')[0], e = R.lang(t.slice(t.indexOf(':') + 1)); return 'raus' in e ? { raus: w, w } : { ...e, w }; });
+      for (const e of ev) { if (st.ende && 'raus' in e) continue; if (!('raus' in e) && st.p !== e.w || !R.wende(st, e)) return null; } return ev;
+    } catch (e) { return null; }
   }
-  function liveTakt(o, in_ = 0) { clearTimeout(liveUhr); liveUhr = setTimeout(() => liveSchritt(o), in_); }
-  /* Eine Runde: Eigenes senden, sonst nach Neuem fragen. Läuft nur, solange das Spiel offen ist */
-  let liveLaeuft = false;
-  async function liveSchritt(o) {
-    if (!sicht || sicht.o !== o) return; if (liveLaeuft) return liveTakt(o, 300);
-    liveLaeuft = true; let dann = document.hidden ? 8000 : 1500;
-    try { await liveAustausch(o); o.netz = true; } catch (e) { o.netz = false; dann = 3000; }
-    liveLaeuft = false; if (!sicht || sicht.o !== o || o.weg) return;
-    if (sicht.typ === 'warten') { if (o.dabei) return liveAuf(o); document.getElementById('wartet').textContent = o.netz ? 'Warte auf deinen Gegner' : `${Netz.weg() ? 'Kein Netz' : 'Der Server antwortet gerade nicht'}. Ich versuche es weiter.`; }
-    else if (sicht.typ === 'spiel') liveZeile();
-    liveTakt(o, liveOffen(o) && o.netz ? 0 : dann);
-  }
-  const liveOffen = o => { const l = evListe(o); return l.length !== o.sv.length || vorne(l, o.sv) !== l.length; };
-  async function liveAustausch(o) {
-    const k = await Profil.kennung(ich.code), l = evListe(o), n = vorne(l, o.sv), basis = { p_kennung: k, p_code: o.id }; let s;
-    if (l.length !== n || o.sv.length !== n) {
-      s = await Netz.ruf('live_senden', { ...basis, p_version: o.v, p_behalten: n, p_neu: l.slice(n) });
-      if (s && s.ok) { o.sv = l; o.v = s.version; merke(o); return; }
-    } else s = await Netz.ruf('live_stand', { ...basis, p_version: o.v });
-    if (spiele[o.id] !== o) return;
-    if (!s) return liveVorbei(o);
-    liveKopf(o, s); if (s.ev) await liveNeues(o, s); merke(o);
-  }
-  /* Der Server hat einen anderen Stand: Fehlt dort nur Eigenes, wird es noch einmal gesendet, sonst gilt der Server */
+  /* Der Server hat einen anderen Stand: Eigenes, das dort noch fehlt, wird angehängt und gesendet, wenn es noch passt. Sonst gilt der Server */
   async function liveNeues(o, s) {
-    const l = evListe(o), alt = o.sv, n = vorne(l, s.ev); o.v = s.version; o.sv = s.ev;
-    /* gleich, oder eigene Würfe sind dort noch nicht angekommen (der Server hat dabei nichts zurückgenommen) */
-    if (n === s.ev.length && (l.length === n || s.ev.length >= alt.length && l.slice(n).every(t => t[0] === 'ab'[o.ich]))) return zeigeLive(o);
-    const ev = liveLesen(o, s.ev); if (!ev) { if (sicht && sicht.o === o && sicht.typ === 'spiel') sicht.meldung = 'Der Stand ist nicht lesbar'; return zeigeLive(o); }
-    const auf = () => sicht && sicht.o === o && sicht.typ === 'spiel';
-    if (n < l.length) { o.ev.splice(0, o.ev.length, ...ev); if (auf()) { sicht.meldung = `${gegnerVon(o)} hat korrigiert`; sicht.frage = 0; sicht.tipp = ''; } return zeigeLive(o); }
-    for (let i = n; i < ev.length; i++) { o.ev.push(ev[i]); if (auf() && !document.hidden) { zeigeLive(o, true); if (i < ev.length - 1) await new Promise(r => setTimeout(r, 450)); } }
+    const l = evListe(o), alt = o.sv, meins = vorne(l, alt) === alt.length ? l.slice(alt.length) : []; o.v = s.version; o.sv = s.ev; if (!o.anzahl) return;
+    const ziel = meins.length && vorne(alt, s.ev) === alt.length && vorne(l, s.ev) < s.ev.length && liveLesen(o, [...s.ev, ...meins]) ? [...s.ev, ...meins] : meins.length && vorne(l, s.ev) === s.ev.length && s.ev.length >= alt.length ? l : s.ev;
+    const n = vorne(l, ziel), ev = liveLesen(o, ziel), auf = () => sicht && sicht.o === o && sicht.typ === 'spiel'; if (!ev) { if (auf()) sicht.meldung = 'Der Stand ist nicht lesbar'; return zeigeLive(o); }
+    if (n < l.length) { o.ev.splice(0, o.ev.length, ...ev); if (auf()) { const x = ev[n]; sicht.meldung = x && 'raus' in x ? `${o.sp[x.raus].name} ist ausgestiegen` : 'Ein Wurf wurde korrigiert'; sicht.frage = 0; sicht.tipp = ''; } return zeigeLive(o); }
+    for (let i = n; i < ev.length; i++) { o.ev.push(ev[i]); if (auf() && !document.hidden) { if ('raus' in ev[i]) sicht.meldung = `${o.sp[ev[i].raus].name} ist ausgestiegen`; zeigeLive(o, true); if (i < ev.length - 1) await new Promise(r => setTimeout(r, 450)); } }
     zeigeLive(o);
   }
-  function zeigeLive(o, neu) { if (!sicht || sicht.o !== o || sicht.typ !== 'spiel') return; const m = sicht.meldung; sicht.st = R.spiele(sicht.cfg, o.ev); zeichne(neu); if (neu && m) sicht.meldung = ''; }
-  function liveZeile() { const o = sicht.o, e = document.getElementById('livezeile'); if (e) e.textContent = !o.netz ? (Netz.weg() ? 'Kein Netz' : 'Server antwortet nicht') + ', wird nachgesendet' : o.da === null || o.da > 15 ? `${gegnerVon(o)} ist gerade nicht da` : `${gegnerVon(o)} ist dabei`; }
-  function liveVorbei(o) {
-    if (sicht && sicht.o === o && sicht.typ === 'spiel' && sicht.st.ende) { o.weg = true; merke(o); return; }
-    const offen = sicht && sicht.o === o, st = R.spiele({ punkte: o.punkte || 501, bo: o.bo || 1, spieler: 2 }, o.ev); o.weg = true;
-    if (st && st.ende) { merke(o); return; }
-    delete spiele[o.id]; Speicher.loeschen('computer', o.id); if (!offen) return;
-    halt(); app.innerHTML = `<div class="blatt">${kopf('Live-Duell beendet')}<p>${esc(gegnerVon(o))} hat das Duell beendet, oder es ist abgelaufen.</p><button class="rot" data-a="start">Zum Start</button></div>`;
+  function zeigeLive(o, neu) { if (!sicht || sicht.o !== o || sicht.typ !== 'spiel') return; const m = sicht.meldung, st = liveStand(o); if (!st) return; sicht.st = st; zeichne(neu); if (neu && m) sicht.meldung = ''; }
+  function liveZeile() {
+    const S = sicht, o = S.o, e = document.getElementById('livezeile'); if (!e) return; const weg = andere(o).filter(x => !x.raus && x.da > 15).map(x => x.name);
+    e.textContent = S.netz === false ? (Netz.weg() ? 'Kein Netz' : 'Server antwortet nicht') + ', wird nachgesendet' : weg.length ? `Gerade nicht da: ${weg.join(', ')}` : 'Alle sind dabei';
+  }
+  function vorbei(o) {
+    if (beendet(o)) { o.lokal = true; merke(o); return; } delete duelle[o.id]; Speicher.loeschen('runde', o.id);
+    halt(); app.innerHTML = `<div class="blatt">${kopf('Duell beendet')}<p>Dieses Duell gibt es nicht mehr.</p><button class="rot" data-a="start">Zum Start</button></div>`;
   }
 
   /* ---------- Profil ---------- */
   let pf = null;
-  function profil(grund) {
-    halt(); pf = { name: ich.name, bild: ich.bild ? { ...ich.bild } : Profil.zufall(Math.random()), avatar: null, zeigen: !!(typeof grund === 'object' && grund.neu), frage: '', grund: typeof grund === 'string' ? grund : '' }; profilZeichne(); window.scrollTo(0, 0);
+  function profil(grund, danach) {
+    halt(); pf = { danach, name: ich.name, bild: ich.bild ? { ...ich.bild } : Profil.zufall(Math.random()), avatar: null, zeigen: !!(typeof grund === 'object' && grund.neu), frage: '', grund: typeof grund === 'string' ? grund : '' }; profilZeichne(); window.scrollTo(0, 0);
   }
   function profilZeichne() {
     const n = document.getElementById('name'); if (n && app.querySelector('.profil')) pf.name = n.value; const c = ich.code, y = window.scrollY;
     app.innerHTML = `<div class="blatt profil">${kopf(c ? 'Dein Profil' : 'Profil anlegen')}${pf.grund ? `<p>${esc(pf.grund)}</p>` : ''}
       <div class="gesicht">${Profil.kopf(pf.bild, pf.name, 'gross')}</div><label for="name">Spielname<input type="text" id="name" maxlength="16" autocomplete="nickname" value="${esc(pf.name)}"></label>
       <div class="merkmale">${Object.entries(Profil.MERKMALE).map(([k, [t]]) => `<div><button data-a="merkmal" data-k="${k}" data-z="-1" aria-label="${t} zurück">‹</button><span>${t}</span><button data-a="merkmal" data-k="${k}" data-z="1" aria-label="${t} weiter">›</button></div>`).join('')}</div><button data-a="zufallsavatar">Zufällig</button>
-      <p class="fehler" role="alert"></p><button class="rot" data-a="profilsichern">${c ? 'Speichern' : 'Profil anlegen'}</button><p class="leise">Name und Avatar sehen nur Spieler, mit denen du ein Duell hast. Ein Spitzname reicht.</p>
+      <p class="fehler" role="alert"></p><button class="rot" data-a="profilsichern">${c ? 'Speichern' : 'Profil anlegen'}</button><p class="leise">Name und Avatar sehen nur deine Mitspieler und wer einen Code von euch hat. Ein Spitzname reicht.</p>
       ${c ? `<section class="duell"><h2>Dein Spielercode</h2><p>Damit öffnest du dein Profil auf jedem Gerät. Schreib ihn auf und gib ihn niemandem. Ohne ihn kommst du nach dem Leeren des Browsers nicht mehr an dein Profil.</p><div class="code zahl">${pf.zeigen ? c : c.replace(/-.*/, '-••••-••••-••••')}</div>
         <div class="zeile"><button data-a="codezeigen">${pf.zeigen ? 'Verdecken' : 'Code zeigen'}</button><button data-a="codekopieren">Kopieren</button></div>${ich.fort ? '<p>Dieses Profil gibt es auf dem Server nicht mehr.</p><button class="sisal" data-a="profilneu">Unter demselben Code neu anlegen</button>' : ''}</section>
-        <div class="zeile"><button data-a="abmelden">${pf.frage === 'ab' ? 'Wirklich abmelden?' : 'Auf diesem Gerät abmelden'}</button><button data-a="profilweg">${pf.frage === 'weg' ? 'Endgültig löschen?' : 'Profil löschen'}</button></div>${pf.frage ? `<p>${pf.frage === 'weg' ? 'Profil, Werte und alle Duelle werden gelöscht, auch für deine Gegner.' : (ich.neu || ungesendet() ? 'Achtung: Es ist noch nicht alles gesendet und ginge verloren. ' : '') + 'Mit deinem Spielercode kommst du wieder hinein. Offene Spiele auf diesem Gerät werden gelöscht.'}</p>` : ''}`
+        <div class="zeile"><button data-a="abmelden">${pf.frage === 'ab' ? 'Wirklich abmelden?' : 'Auf diesem Gerät abmelden'}</button><button data-a="profilweg">${pf.frage === 'weg' ? 'Endgültig löschen?' : 'Profil löschen'}</button></div>${pf.frage ? `<p>${pf.frage === 'weg' ? 'Profil, Werte, Würfe und Nachrichten werden gelöscht, auch bei deinen Mitspielern.' : (ich.neu || ungesendet() ? 'Achtung: Es ist noch nicht alles gesendet und ginge verloren. ' : '') + 'Mit deinem Spielercode kommst du wieder hinein. Offene Spiele auf diesem Gerät werden gelöscht.'}</p>` : ''}`
       : `<section class="duell"><h2>Schon ein Profil?</h2><label for="spielercode">Spielercode<input type="text" id="spielercode" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DART-7K3M-Q9TX-4HDP"></label><p id="codefehler" class="fehler" role="alert"></p><button class="sisal" data-a="profiloeffnen">${pf.frage === 'auf' ? 'Ja, Profil öffnen' : 'Profil öffnen'}</button></section>`}
-      ${Netz.online ? '' : '<p class="leise">Demo: Das Profil liegt nur in diesem Browser. Andere Geräte gehen, sobald die App auf lehrkram.de läuft.</p>'}</div>`; window.scrollTo(0, y);
+      ${Netz.online ? '' : '<p class="leise">Demo: Das Profil liegt nur in diesem Browser. Mehrere Geräte gehen auf lehrkram.de.</p>'}</div>`; window.scrollTo(0, y);
   }
-  const ungesendet = () => Object.values(duelle).some(d => d.online && d[d.ich].ab && !d.hoch);
+  const ungesendet = () => Object.values(duelle).some(d => !d.lokal && (d.live ? d.gestartet && liveOffen(d) : d.ab && !d.hoch));
   async function leeren() {
-    for (const [art, l] of [['duell', duelle], ['computer', spiele], ['trainingswerte', werte]]) for (const id of Object.keys(l)) { delete l[id]; await Speicher.loeschen(art, id); }
+    for (const [art, l] of [['runde', duelle], ['computer', spiele], ['trainingswerte', werte]]) for (const id of Object.keys(l)) { delete l[id]; await Speicher.loeschen(art, id); }
     for (const id of Object.keys(bilanz)) delete bilanz[id]; await Speicher.loeschen('geraet', 'bilanz'); offenesTraining = null; await Speicher.loeschen('training', 'offen'); tag = Tag.leer(); await Speicher.loeschen('geraet', 'tag');
     for (const k of ['code', 'codeZeit', 'neu', 'profilNeu', 'fort', 'bild']) delete ich[k]; ich.name = ''; geholt = false; netzText = ''; clearTimeout(warteUhr);
   }
   async function profilSichern() {
     const n = document.getElementById('name').value.trim().replace(/\s+/g, ' '); if (!n) return fehler('Bitte gib einen Spielnamen ein.');
     ich.name = n; ich.bild = Profil.sauber(pf.bild, n); ich.profilNeu = true; const neu = !ich.code; if (neu) { ich.code = Profil.codeNeu(); ich.codeZeit = 0; }
-    geaendert(); clearTimeout(warteUhr); abgleich(); if (!neu) return einladung ? beitreten() : start();
-    profil({ neu: true }); pf.grund = 'Dein Profil ist angelegt. Schreib dir jetzt den Spielercode auf.'; profilZeichne(); app.querySelector('section.duell').scrollIntoView({ block: 'center' });
-    if (einladung) app.querySelector('section.duell').insertAdjacentHTML('beforeend', '<button class="rot" data-a="beitreten">Weiter zum Duell</button>');
+    geaendert(); clearTimeout(warteUhr); abgleich(); if (!neu) return einladung ? vorschau(einladung) : start(); const danach = pf.danach;
+    profil({ neu: true }, danach); pf.grund = 'Dein Profil ist angelegt. Schreib dir jetzt den Spielercode auf.'; profilZeichne(); app.querySelector('section.duell').scrollIntoView({ block: 'center' });
+    if (einladung || danach) app.querySelector('section.duell').insertAdjacentHTML('beforeend', '<button class="rot" data-a="profilfertig">Weiter zum Duell</button>');
   }
   async function profilOeffnen(b) {
     const e = document.getElementById('codefehler'), i = document.getElementById('spielercode'), c = Profil.codeLies(i.value), t = i.value; if (!c) { e.textContent = 'Der Code ist nicht vollständig. Er sieht so aus: DART-7K3M-Q9TX-4HDP'; return; }
@@ -313,73 +368,52 @@
     if (daten && pf.frage !== 'auf') { pf.frage = 'auf'; profilZeichne(); document.getElementById('spielercode').value = t; document.getElementById('codefehler').textContent = 'Spiele und Werte, die ohne Profil auf diesem Gerät liegen, werden dabei gelöscht.'; return; }
     b.disabled = true; let s; try { s = await Netz.ruf('profil_holen', { p_kennung: await Profil.kennung(c) }); } catch (x) { e.textContent = 'Der Server ist gerade nicht erreichbar.'; b.disabled = false; return; }
     if (!s) { e.textContent = 'Zu diesem Code gibt es kein Profil.'; b.disabled = false; return; }
-    await leeren(); ich.code = c; uebernimm(s, true); geholt = true; if (einladung) beitreten(); else start(); abgleich();
-  }
-
-  function paket(d) {
-    if (d.online) return einladen(d);
-    halt(); const f = fertig(d, d.ich), t = R.packen({ code: d.id, seite: d.ich, punkte: d.punkte, bo: d.bo, name: d[d.ich].name, ev: f ? d[d.ich].ev : [] });
-    const text = `${f ? 'Laggy Legs: Ich habe unser Duell gespielt.' : 'Laggy Legs: Ich fordere dich zum Fernduell!'} Kopiere diese Nachricht und füge sie in der App unter „Spielpaket einfügen“ ein.\n${t}`;
-    app.innerHTML = `<div class="blatt">${kopf(f ? 'Spielpaket senden' : 'Freund einladen')}<p>${f ? 'Schick diese Nachricht deinem Gegner. Dein Ergebnis zeigt ihm die App erst, wenn er selbst fertig ist.' : 'Schick diese Einladung ab. Du kannst auch erst spielen und dann alles zusammen schicken.'}</p>
-      <label for="pakettext">Nachricht<textarea id="pakettext" readonly rows="6">${esc(text)}</textarea></label><p class="fehler" role="status"></p><button class="rot" data-a="kopieren">Nachricht kopieren</button>${f ? '' : `<button data-a="werfen" data-id="${d.id}">Jetzt spielen</button>`}</div>`;
-  }
-  function einfuegen() {
-    app.innerHTML = `<div class="blatt">${kopf('Spielpaket einfügen')}${namensfeld()}<label for="pakettext">Nachricht deines Gegners<textarea id="pakettext" rows="6" placeholder="LAGGY1:…"></textarea></label><p class="fehler" role="alert"></p><button class="rot" data-a="annehmen">Übernehmen</button></div>`;
-  }
-  function annehmen() {
-    if (!nameLesen()) return;
-    const o = R.auspacken(document.getElementById('pakettext').value); if (!o) return fehler('Das ist kein vollständiges Spielpaket. Kopiere die ganze Nachricht.');
-    let d = duelle[o.code];
-    if (d && d.ich === o.seite) return fehler('Das ist dein eigenes Paket. Du brauchst das von deinem Gegner.');
-    if (d && (d.punkte !== o.punkte || d.bo !== o.bo)) return fehler('Das Paket passt nicht zu diesem Duell.');
-    if (d && fertig(d, o.seite)) return fehler('Dieses Spiel hast du schon übernommen.');
-    if (!d) { const i = o.seite === 'a' ? 'b' : 'a'; d = { art: 'duell', id: o.code, punkte: o.punkte, bo: o.bo, ich: i, freund: true, a: { name: '', ev: [] }, b: { name: '', ev: [] } }; d[i].name = ich.name; duelle[d.id] = d; }
-    d[o.seite] = { name: o.name, ev: o.ev, ab: o.ev.length > 0 }; d.zeit = heute(); merke(d); start();
+    await leeren(); ich.code = c; uebernimm(s, true); geholt = true; if (einladung) vorschau(einladung); else start(); abgleich();
   }
 
   /* ---------- Spiel ---------- */
   function halt() { document.querySelectorAll('.knall').forEach(e => e.remove()); clearTimeout(uhr); clearTimeout(liveUhr); sicht = null; ort = ''; }
   function spielAuf(o) {
-    halt(); const allein = o.art !== 'computer', ev = o.art === 'duell' ? o[o.ich].ev : o.ev;
-    const cfg = o.art === 'training' ? Training.MODI[o.modus].zaehler : { punkte: o.punkte, bo: o.bo, spieler: allein ? 1 : 2 };
-    sicht = { typ: 'spiel', o, allein, ev, cfg, st: R.spiele(cfg, ev), m: 1, tipp: '', frage: 0, meldung: '' };
+    halt(); const allein = o.art === 'training' || o.art === 'runde' && !o.live, ev = o.ev, live = o.art === 'runde' && o.live;
+    const cfg = o.art === 'training' ? Training.MODI[o.modus].zaehler : { punkte: o.punkte, bo: o.bo, spieler: allein ? 1 : live ? o.anzahl : 2 };
+    sicht = { live, namen: allein ? null : live ? o.sp.map((_, i) => spielerVon(o, i).name) : [o.name, o.gegner], bilder: live ? o.sp.map((_, i) => spielerVon(o, i).bild) : null, ichp: live ? mich(o) : 0, typ: 'spiel', o, allein, ev, cfg, st: R.spiele(cfg, ev), m: 1, tipp: '', frage: 0, meldung: '' };
     if (!sicht.st) { ev.length = 0; sicht.st = R.neu(cfg); }
-    app.innerHTML = `<div class="spiel ${allein ? 'allein' : ''}"><div class="oben"><button class="still" data-a="start">‹ Start</button><span class="leise"><span id="legzeile"></span>${o.live ? '<br><span id="livezeile">Verbinde …</span>' : ''}</span></div>
+    app.innerHTML = `<div class="spiel ${allein ? 'allein' : ''}"><div class="oben"><button class="still" data-a="start">‹ Start</button><span class="leise"><span id="legzeile"></span>${live ? '<br><span id="livezeile">Verbinde …</span>' : ''}</span></div>
       <div class="tafel" id="tafel"></div><div class="wurf" id="wurf"></div><div class="hinweis" id="hinweis" aria-live="polite"></div><div class="eingabe"><div class="brett">${Scheibe.svg()}</div><div class="pult"></div></div></div>`;
-    zeichne(); computer();
+    zeichne(); computer(); if (o.art === 'runde') takt(o);
   }
-  const seite = (p, name, rest, legs, dran, extra, bild) => `<div class="seite p${p} ${dran ? 'dran' : ''}"><div class="wer"><span>${bild === undefined ? '' : Profil.kopf(bild, name, 'klein')}${esc(name)}</span><span>${legs}</span></div><div class="rest">${rest}</div><div class="leise">${extra}</div></div>`;
+  const seite = (p, name, rest, legs, dran, extra, bild, raus) => `<div class="seite p${p} ${dran ? 'dran' : ''} ${raus ? 'raus' : ''}"><div class="wer"><span>${bild === undefined ? '' : Profil.kopf(bild, name, 'klein')}${esc(name)}</span><span>${legs}</span></div><div class="rest">${rest}</div><div class="leise">${extra}</div></div>`;
   const felder = (d, summe) => [0, 1, 2].map(i => `<span class="${d && d[i] ? '' : 'leer'}">${d && d[i] ? R.name(d[i]) : '·'}</span>`).join('') + `<span>${summe}</span>`;
   const avgVon = (legs, p) => { const l = []; legs.forEach(L => L.v[p].forEach((a, k) => l.push({ a, k }))); return 'Ø ' + komma(R.statistik(l).avg); };
   const saat = (leg, k, i) => leg * 1000 + k * 3 + i;
 
   function zeichne(neu) {
-    const S = sicht, st = S.st, o = S.o, leg = st.legs.length - 1, wurzel = app.querySelector('.spiel'), bot = !S.allein && !o.mensch && !st.ende && st.p === (o.live ? 1 - o.ich : 1), dran = o.mensch ? `${st.p ? o.gegner : o.name} ist dran` : 'Du bist dran';
+    const S = sicht, st = S.st, o = S.o, leg = st.legs.length - 1, wurzel = app.querySelector('.spiel'), N = S.namen, bot = !S.allein && !o.mensch && !st.ende && st.p !== S.ichp, dran = o.mensch ? `${N[st.p]} ist dran` : 'Du bist dran', vieleSp = N && N.length > 2;
     const offen = st.d.reduce((x, d) => x + R.wert(d), 0), rest = p => st.rest[p] - (p === st.p ? offen : 0);
     wurzel.className = `spiel ${S.allein ? 'allein' : ''} m-${ich.eingabe} ${bot ? 'nurbrett' : ''}`;
-    document.getElementById('legzeile').textContent = o.art === 'training' ? Training.MODI[o.modus].name : S.allein ? `${o[er(o)].name ? 'Gegen ' + o[er(o)].name : 'Fernduell'}, Leg ${leg + 1} von ${o.bo}` : `Leg ${leg + 1}, Best of ${o.bo}`;
+    document.getElementById('legzeile').textContent = o.art === 'training' ? Training.MODI[o.modus].name : S.allein ? `${andere(o).length ? 'Mit ' + aufzaehlen(andere(o).map(x => x.name)) : 'Laggy'}, Leg ${leg + 1} von ${o.bo}` : `Leg ${leg + 1}, Best of ${o.bo}`;
     const darts = p => st.legs[leg].v[p].reduce((x, a) => x + a.n, 0) + (st.p === p ? st.d.length : 0);
-    document.getElementById('tafel').innerHTML = S.allein
-      ? seite(0, o.modus === 'scoring' ? 'Punkte' : o.modus ? 'Rest' : wer(o, o.ich).name, S.cfg.aufnahmen ? S.cfg.punkte - rest(0) : rest(0), '', false, `${avgVon(st.legs, 0)}<br>Aufnahme ${st.legs[leg].v[0].length + (st.ende ? 0 : 1)}${S.cfg.aufnahmen ? ' von ' + S.cfg.aufnahmen : ''}<br>${darts(0)} Darts im Leg`)
-      : [0, 1].map(p => seite(p, p ? o.gegner : o.name, rest(p), `Legs ${st.stand[p]}`, !st.ende && st.p === p, `${avgVon(st.legs, p)}, ${darts(p)} Darts`)).join('');
+    document.getElementById('tafel').className = 'tafel' + (vieleSp ? ' viele n' + N.length : ''); document.getElementById('tafel').innerHTML = S.allein
+      ? seite(0, o.modus === 'scoring' ? 'Punkte' : o.modus ? 'Rest' : ich.name || 'Du', S.cfg.aufnahmen ? S.cfg.punkte - rest(0) : rest(0), '', false, `${avgVon(st.legs, 0)}<br>Aufnahme ${st.legs[leg].v[0].length + (st.ende ? 0 : 1)}${S.cfg.aufnahmen ? ' von ' + S.cfg.aufnahmen : ''}<br>${darts(0)} Darts im Leg`)
+      : N.map((n, p) => seite(p, n, st.raus[p] ? '–' : rest(p), vieleSp ? st.stand[p] : `Legs ${st.stand[p]}`, !st.ende && st.p === p, vieleSp ? avgVon(st.legs, p) : `${avgVon(st.legs, p)}, ${darts(p)} Darts`, S.bilder && !vieleSp ? S.bilder[p] || null : undefined, st.raus[p])).join('');
     /* laufende Aufnahme oder, solange nichts geworfen ist, die letzte */
     const L = st.letzte, zeig = st.d.length ? { d: st.d, p: st.p, leg, k: st.legs[leg].v[st.p].length, t: offen } : L ? { d: L.a.d, p: L.p, leg: L.leg, k: st.legs[L.leg].v[L.p].length - 1, t: L.a.b ? 'Über' : L.a.p } : { d: null, t: 0, p: 0, leg: 0, k: 0 };
     document.getElementById('wurf').innerHTML = felder(zeig.d, zeig.t);
     Scheibe.pfeile(app.querySelector('.brett svg'), (zeig.d || []).map((d, i) => ({ d, p: zeig.p, saat: saat(zeig.leg, zeig.k, i) })), neu);
     const w = !st.ende && R.weg(rest(st.p), 3 - st.d.length), h = document.getElementById('hinweis');
-    h.textContent = S.meldung || (st.ende ? '' : o.live && L && L.a.c && !st.d.length && !st.legs[leg].v[st.p].length ? `Leg für ${L.p ? o.gegner : o.name}! ${st.p === o.ich ? 'Du bist dran' : gegnerVon(o) + ' wirft'}` : bot ? `${o.live ? gegnerVon(o) : o.gegner} wirft` : w ? (o.mensch ? (st.p ? o.gegner : o.name) + ': ' : 'Checkout: ') + w.map(R.name).join(', ') : L && L.a.c && !st.d.length && !st.legs[leg].v[st.p].length ? `Leg beendet. ${dran}` : !st.d.length && L && L.a.b ? (o.mensch ? `Überworfen. ${dran}` : 'Überworfen') : dran);
+    h.textContent = S.meldung || (st.ende ? '' : S.live && L && L.a.c && !st.d.length && !st.legs[leg].v[st.p].length ? `Leg für ${N[L.p]}! ${st.p === S.ichp ? 'Du bist dran' : N[st.p] + ' wirft'}` : bot ? `${N[st.p]} wirft` : w ? (o.mensch ? N[st.p] + ': ' : 'Checkout: ') + w.map(R.name).join(', ') : L && L.a.c && !st.d.length && !st.legs[leg].v[st.p].length ? `Leg beendet. ${dran}` : !st.d.length && L && L.a.b ? (o.mensch ? `Überworfen. ${dran}` : 'Überworfen') : dran);
     pult(bot);
   }
-  const meinLetzter = o => o.ev.length > 0 && o.ev[o.ev.length - 1].w === o.ich;
+  const meinLetzter = o => { const e = o.ev[o.ev.length - 1]; return !!e && e.w === mich(o) && !('raus' in e); };
   function pult(bot) {
     const S = sicht, st = S.st, e = app.querySelector('.pult'), modus = ich.eingabe, zu = st.d.length > 0;
     const kn = (a, t, c = '', x = '') => `<button data-a="${a}" class="${c}" ${x}>${t}</button>`;
     if (st.ende) {
       app.querySelector('.spiel').classList.add('m-tasten'); app.querySelector('.spiel').classList.remove('m-scheibe', 'nurbrett');
-      const t = S.o.modus ? 'Fertig' : S.allein ? 'Alle Legs gespielt' : S.o.mensch || S.o.live ? esc(st.stand[0] > st.stand[1] ? S.o.name : S.o.gegner) + ' gewinnt!' : st.stand[0] > st.stand[1] ? 'Gewonnen!' : 'Verloren';
-      e.innerHTML = `<div class="fertig"><h2>${t}</h2><p>${S.o.modus ? 'Stimmt alles?' : S.allein ? 'Nach dem Abgeben kannst du nichts mehr ändern.' : `${st.stand[0]} : ${st.stand[1]} Legs`}</p>${kn('abgeben', S.allein && !S.o.modus ? 'Spiel abgeben' : 'Zum Ergebnis', 'rot')}${S.o.live && !meinLetzter(S.o) ? '' : kn('zurueck', 'Letzten Wurf ändern')}</div>`; return;
+      const t = S.o.modus ? 'Fertig' : S.allein ? 'Alle Legs gespielt' : S.o.mensch || S.live ? esc(S.namen[st.uebrig ?? st.stand.indexOf(Math.max(...st.stand))]) + ' gewinnt!' : st.stand[0] > st.stand[1] ? 'Gewonnen!' : 'Verloren';
+      e.innerHTML = `<div class="fertig"><h2>${t}</h2><p>${S.o.modus ? 'Stimmt alles?' : S.allein ? 'Nach dem Abgeben kannst du nichts mehr ändern.' : st.uebrig !== null ? 'Alle anderen sind ausgestiegen.' : `${st.stand.join(' : ')} Legs`}</p>${kn('abgeben', S.allein && !S.o.modus ? 'Spiel abgeben' : 'Zum Ergebnis', 'rot')}${S.live && !meinLetzter(S.o) ? '' : kn('zurueck', 'Letzten Wurf ändern')}</div>`; return;
     }
-    if (S.o.live && bot) { e.innerHTML = meinLetzter(S.o) ? `<div class="zeile">${kn('zurueck', 'Meinen letzten Wurf ändern')}</div>` : ''; return; }
+    if (S.live && bot) { const x = S.o.sp[st.p], t = (meinLetzter(S.o) ? kn('zurueck', 'Meinen letzten Wurf ändern') : '') + (x.da > 60 ? kn('ohne', `Ohne ${esc(x.name)} weiterspielen`, '', `data-p="${st.p}"`) : ''); e.innerHTML = t ? `<div class="zeile">${t}</div>` : ''; return; }
     const tabs = wahl('eingabe', [['tasten', 'Tasten'], ['scheibe', 'Scheibe'], ['summe', 'Summe']], modus);
     const lang = S.allein && st.legs[st.legs.length - 1].v[0].length >= 25 ? kn('aufgeben', 'Leg aufgeben', 'b3') : '';
     const back = kn('zurueck', 'Zurück', 'b2', S.ev.length ? '' : 'disabled');
@@ -397,16 +431,16 @@
   function sichern() { const S = sicht; S.o.zeit = heute(); if (S.o.art === 'training') offenesTraining = S.o.ev.length ? S.o : null; merke(S.o); }
   function gib(e) {
     const S = sicht; if (!S || S.typ !== 'spiel' || !R.wende(S.st, e)) return false;
-    if (S.o.live) { e = { ...e, w: S.o.ich }; liveTakt(S.o, 0); } S.ev.push(e); S.m = 1; S.tipp = ''; S.frage = 0; S.meldung = ''; sichern(); zeichne(!('summe' in e) && !e.auf); return true;
+    if (S.live) { e = { ...e, w: S.ichp }; takt(S.o); } S.ev.push(e); S.m = 1; S.tipp = ''; S.frage = 0; S.meldung = ''; sichern(); zeichne(!('summe' in e) && !e.auf); return true;
   }
-  const dart = e => { if (sicht.typ === 'tag') return tagDart(e); if (sicht.o.live ? sicht.st.p !== sicht.o.ich : !sicht.allein && !sicht.o.mensch && sicht.st.p === 1) return; if (gib(e)) computer(); };
+  const dart = e => { if (sicht.typ === 'tag') return tagDart(e); if (sicht.live ? sicht.st.p !== sicht.ichp : !sicht.allein && !sicht.o.mensch && sicht.st.p === 1) return; if (gib(e)) computer(); };
   function computer() {
-    const S = sicht; clearTimeout(uhr); if (!S || S.allein || S.o.mensch || S.o.live || S.st.ende || S.st.p !== 1) return;
+    const S = sicht; clearTimeout(uhr); if (!S || S.allein || S.o.mensch || S.live || S.st.ende || S.st.p !== 1) return;
     uhr = setTimeout(() => { if (sicht !== S) return; gib({ ...R.wurf(S.st, R.streuung(S.o.avg), Math.random), c: 1 }); computer(); }, S.st.d.length ? 750 : 1100);
   }
   function zurueck() {
     if (sicht.typ === 'tag') return tagZurueck();
-    const S = sicht; clearTimeout(uhr); if (S.o.live) { if (!meinLetzter(S.o)) return; liveTakt(S.o, 0); }
+    const S = sicht; clearTimeout(uhr); if (S.live) { if (!meinLetzter(S.o)) return; takt(S.o); }
     while (S.ev.length && S.ev[S.ev.length - 1].c) S.ev.pop(); S.ev.pop();
     S.st = R.spiele(S.cfg, S.ev); S.m = 1; S.tipp = ''; S.frage = 0; S.meldung = ''; sichern(); zeichne(); computer();
   }
@@ -421,7 +455,7 @@
 
   /* ---------- Re-Live ---------- */
   function relive(o, kurz) {
-    halt(); const e = ergebnis(o); sicht = { typ: 'relive', o, e, kurz: !!kurz, tempo: 1, lauf: true, i: 0 };
+    const e = ergebnis(o); if (!e.folge.length) return ergebnisAuf(o); halt(); sicht = { typ: 'relive', o, e, kurz: !!kurz, tempo: 1, lauf: true, i: 0 };
     const S = sicht;
     app.innerHTML = `<div class="spiel m-scheibe"><div class="oben"><button class="still" data-a="start">‹ Start</button><span class="leise" id="legzeile"></span></div><div class="tafel" id="tafel"></div><div class="wurf" id="wurf"></div><div class="banner" id="banner" aria-live="polite"></div>
       <div class="eingabe"><div class="brett">${Scheibe.svg()}</div><div class="pult regler"><input type="range" id="lauf" min="0" value="0" aria-label="Stelle im Spiel"><div class="zeile" id="steuer"></div><div class="wahl" id="art"></div><button data-a="ergebnis" data-id="${esc(o.id)}">Zum Ergebnis</button></div></div></div>`;
@@ -438,8 +472,8 @@
     const S = sicht, b = S.b[S.i], f = S.e.folge[b.n], d = f.a.d ? f.a.d.slice(0, b.j) : null, teil = d ? d.reduce((x, y) => x + R.wert(y), 0) : f.a.p;
     const rest = b.voll ? f.rest : f.vor.map((r, p) => p === f.p ? r - teil : r), stand = b.voll && f.nachher || f.stand;
     document.getElementById('legzeile').textContent = `Leg ${f.leg + 1}, Best of ${S.o.bo}, Aufnahme ${f.k + 1}`;
-    const bis = [[], []]; S.e.folge.slice(0, b.n + (b.voll ? 1 : 0)).forEach(x => bis[x.p].push(x));
-    document.getElementById('tafel').innerHTML = [0, 1].map(p => seite(p, S.e.namen[p], rest[p], `Legs ${stand[p]}`, p === f.p, 'Ø ' + komma(R.statistik(bis[p]).avg), S.e.bilder[p] || null)).join('');
+    const N = S.e.namen, vieleSp = N.length > 2, bis = N.map(() => []), T = document.getElementById('tafel'); T.className = 'tafel' + (vieleSp ? ' viele n' + N.length : ''); S.e.folge.slice(0, b.n + (b.voll ? 1 : 0)).forEach(x => bis[x.p].push(x));
+    T.innerHTML = N.map((n, p) => seite(p, n, rest[p], vieleSp ? stand[p] : `Legs ${stand[p]}`, p === f.p, 'Ø ' + komma(R.statistik(bis[p]).avg), vieleSp ? undefined : S.e.bilder[p] || null)).join('');
     document.getElementById('wurf').innerHTML = felder(d, b.voll && f.a.b ? 'Über' : teil);
     Scheibe.pfeile(app.querySelector('.brett svg'), (d || []).map((x, i) => ({ d: x, p: f.p, saat: saat(f.leg, f.k, i) + f.p * 500 })), neu);
     const t = !b.voll ? '' : f.nachher ? `Leg für ${S.e.namen[f.legEnde]}${f.a.c ? `, ${f.a.p} Finish` : ''}` : f.a.p === 180 ? '180!' : f.a.p >= 100 ? `${f.a.p} Punkte` : f.a.b ? 'Überworfen' : '';
@@ -453,22 +487,22 @@
   }
   function weiter() {
     const S = sicht; clearTimeout(uhr); if (!S || S.typ !== 'relive' || !S.lauf) return;
-    const b = S.b[S.i], f = S.e.folge[b.n]; if (S.i >= S.b.length - 1) { S.lauf = false; S.o.gesehen = true; merke(S.o); return steuer(); }
+    const b = S.b[S.i], f = S.e.folge[b.n]; if (S.i >= S.b.length - 1) { S.lauf = false; S.o.gesehen = S.e.namen.length; merke(S.o); return steuer(); }
     uhr = setTimeout(() => { if (sicht !== S) return; S.i++; zeigBild(true); weiter(); }, (b.voll ? f.nachher ? 2800 : f.a.p >= 100 ? 1900 : 1300 : 700) / S.tempo);
   }
   function springe(z) { const S = sicht; let i = S.i; do i += z; while (i > 0 && i < S.b.length - 1 && !S.b[i].voll); S.i = Math.max(0, Math.min(S.b.length - 1, i)); zeigBild(); weiter(); }
 
   /* ---------- Ergebnis ---------- */
   function ergebnisAuf(o) {
-    halt(); const e = ergebnis(o), s = [0, 1].map(p => R.statistik(e.folge.filter(f => f.p === p)));
-    o.gesehen = true; o.zu = true; merke(o); if (buche(o)) geaendert();
+    halt(); const e = ergebnis(o), s = e.namen.map((_, p) => R.statistik(e.folge.filter(f => f.p === p))), n = e.namen.length;
+    o.gesehen = n; o.zu = true; merke(o); if (buche(o)) geaendert();
     const q = x => x.dv ? x.dt / x.dv * 100 : NaN, z = [['Average', 'avg', 1], ['Erste 9 Darts', 'erste9', 1], ['Doppelquote', q, 0, ' %'], ['Höchstes Finish', 'check', 0], ['Beste Aufnahme', 'best', 0], ['180er', 'h180', 0], ['140 bis 179', 'h140', 0], ['100 bis 139', 'h100', 0]];
     const wert = (x, f) => typeof f === 'function' ? f(x) : x[f], txt = (x, n, t = '') => Number.isNaN(x) ? '–' : komma(x, n) + t;
-    app.innerHTML = `<div class="sieg">${Profil.kopf(e.bilder[e.sieger], e.namen[e.sieger], 'gross')}<h1>${esc(e.namen[e.sieger])} gewinnt</h1><div class="stand">${e.stand[0]} : ${e.stand[1]}</div></div><div class="blatt">
-      <div class="vergleich"><div><strong>${esc(e.namen[0])}</strong><span></span><strong style="text-align:right">${esc(e.namen[1])}</strong></div>${z.map(([t, f, n, u]) => { const [a, b] = s.map(x => wert(x, f)); return `<div><b class="${a > b ? 'plus' : ''}">${txt(a, n, u)}</b><span class="leise">${t}</span><b class="${b > a ? 'plus' : ''}">${txt(b, n, u)}</b></div>`; }).join('')}</div>
+    app.innerHTML = `<div class="sieg">${Profil.kopf(e.bilder[e.sieger], e.namen[e.sieger], 'gross')}<h1>${esc(e.namen[e.sieger])} gewinnt</h1>${n === 2 ? `<div class="stand">${e.stand[0]} : ${e.stand[1]}</div>` : `<p><strong>${e.stand[e.sieger]} von ${e.legs.length} Legs</strong></p>`}${e.uebrig ? '<p>Alle anderen sind ausgestiegen.</p>' : ''}</div><div class="blatt">
+      ${n > 2 ? `<ol class="rang">${e.rang.map((p, i) => `<li><b class="zahl">${i + 1}</b>${Profil.kopf(e.bilder[p], e.namen[p])}<div><strong>${esc(e.namen[p])}</strong><p class="leise">${e.stand[p]} ${e.stand[p] === 1 ? 'Leg' : 'Legs'}, Ø ${komma(s[p].avg)}, Doppel ${txt(q(s[p]), 0, ' %')}<br>Finish ${s[p].check || '–'}, beste Aufnahme ${s[p].best}, 180er ${s[p].h180}</p></div></li>`).join('')}</ol>` : `<div class="vergleich"><div><strong>${esc(e.namen[0])}</strong><span></span><strong style="text-align:right">${esc(e.namen[1])}</strong></div>${z.map(([t, f, n, u]) => { const [a, b] = s.map(x => wert(x, f)); return `<div><b class="${a > b ? 'plus' : ''}">${txt(a, n, u)}</b><span class="leise">${t}</span><b class="${b > a ? 'plus' : ''}">${txt(b, n, u)}</b></div>`; }).join('')}</div>`}
       <div class="legs"><h2>Legs</h2>${e.legs.map((l, i) => { const f = e.folge.filter(x => x.leg === i), g = f.filter(x => x.p === l.sieger), c = g[g.length - 1]; return `<div><span>Leg ${i + 1}: ${esc(e.namen[l.sieger])}</span><span>${g.reduce((x, y) => x + y.a.n, 0)} Darts${c && c.a.c ? `, ${c.a.p} aus` : ''}</span></div>`; }).join('')}</div>
       <p class="leise">Gezählt sind nur die Aufnahmen bis zur Entscheidung. Die Doppelquote braucht Eingaben pro Dart.</p>
-      <div class="zeile"><button class="sisal" data-a="relive" data-id="${esc(o.id)}">Re-Live</button>${o.art === 'computer' && !o.live ? `<button data-a="revanche" data-id="${esc(o.id)}">Revanche</button>` : ''}<button data-a="start">Zum Start</button></div></div>`;
+      <div class="zeile"><button class="sisal" data-a="relive" data-id="${esc(o.id)}">Re-Live</button>${o.art === 'computer' ? `<button data-a="revanche" data-id="${esc(o.id)}">Revanche</button>` : ''}${o.art === 'runde' && !o.lokal ? `<button data-a="lobby" data-id="${esc(o.id)}">Lobby und Chat</button>` : ''}<button data-a="start">Zum Start</button></div></div>`;
     window.scrollTo(0, 0);
   }
 
@@ -620,16 +654,20 @@
   const tu = {
     start, neuduell: neuDuell, neucomputer: neuComputer, neuzuzweit: neuZuZweit, training, tag: () => tagSeite(), tagauf: () => tagAuf(false), tagretten: () => tagAuf(true), tagweiter: tagWeiter,
     tagneu(b) { if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = `Wirklich bei 0 beginnen?`; return; } Tag.rettungEnde(tag, heuteTag(), false, Date.now()); tagMerke(); geaendert(); tagSeite(true); },
-    monat(b) { kal += +b.dataset.z; tagSeite(true); }, beitreten, beitritt, profil: () => profil(), profilsichern: profilSichern, profiloeffnen: profilOeffnen, teilen: b => teilen(finde(b.dataset.id)),
+    monat(b) { kal += +b.dataset.z; tagSeite(true); }, beitritt, profil: () => profil(), lobby: b => lobby(finde(b.dataset.id)), senden: chatSenden, bereit: bereitSetzen,
+    mitspielen(b) { const m = /([A-HJ-NP-Z2-9]{6})\s*$/.exec(document.getElementById('duellcode').value.toUpperCase()); if (!m) { document.getElementById('mitfehler').textContent = 'Der Code hat sechs Zeichen, zum Beispiel K7M3QX.'; return; } vorschau(m[1], b); },
+    profilfertig() { const f = pf.danach; if (einladung) vorschau(einladung); else if (f) f(); else start(); },
+    async codeweiter(b) { try { await navigator.clipboard.writeText(b.dataset.id); b.textContent = 'Kopiert ✓'; setTimeout(() => { if (b.isConnected) b.textContent = 'Code kopieren'; }, 1800); } catch (e) { fehler('Kopieren ging nicht. Halte den Code gedrückt und kopiere ihn von Hand.'); } },
+    async ohne(b) { const o = sicht.o; b.disabled = true; try { await Netz.ruf('runde_raus', { p_kennung: await Profil.kennung(ich.code), p_code: o.id, p_platz: +b.dataset.p }); } catch (e) { /* der nächste Takt zeigt den Knopf wieder */ } takt(o); }, profilsichern: profilSichern, profiloeffnen: profilOeffnen, teilen: b => teilen(finde(b.dataset.id)),
     merkmal(b) { const k = b.dataset.k, n = Profil.MERKMALE[k][1]; pf.bild[k] = (pf.bild[k] + +b.dataset.z + n) % n; app.querySelector('.gesicht').innerHTML = Profil.kopf(pf.bild, '', 'gross'); },
     zufallsavatar() { pf.bild = Profil.zufall(Math.random()); app.querySelector('.gesicht').innerHTML = Profil.kopf(pf.bild, '', 'gross'); },
     codezeigen() { pf.zeigen = !pf.zeigen; profilZeichne(); }, async codekopieren(b) { try { await navigator.clipboard.writeText(ich.code); b.textContent = 'Kopiert'; } catch (e) { pf.zeigen = true; profilZeichne(); } },
-    profilneu() { delete ich.fort; ich.codeZeit = 0; Object.values(duelle).forEach(d => { if (d.online && !beide(d)) { delete duelle[d.id]; Speicher.loeschen('duell', d.id); } }); geaendert(); start(); },
+    profilneu() { delete ich.fort; ich.codeZeit = 0; Object.values(duelle).forEach(d => { if (d.lokal) return; if (beendet(d)) { d.lokal = true; merke(d); } else { delete duelle[d.id]; Speicher.loeschen('runde', d.id); } }); geaendert(); start(); },
     async abmelden() { if (pf.frage !== 'ab') { pf.frage = 'ab'; return profilZeichne(); } await leeren(); await merkeIch(); start(); },
     async profilweg(b) { if (pf.frage !== 'weg') { pf.frage = 'weg'; return profilZeichne(); } b.disabled = true; try { await Netz.ruf('profil_loeschen', { p_kennung: await Profil.kennung(ich.code) }); } catch (e) { b.disabled = false; return fehler('Der Server ist gerade nicht erreichbar. Es wurde nichts gelöscht.'); } await leeren(); await merkeIch(); start(); },
     trainieren: b => trainieren(b.dataset.id, optVon(b.dataset.id)), trainingweiter: () => trainingAuf(offenesTraining), trainingweg() { offenesTraining = null; Speicher.loeschen('training', 'offen'); training(); },
     tgib(b) { const o = sicht.o; if (Training.stand(o.modus, o.opt, o.ev, o.saat).ende) return; o.ev.push(+b.dataset.n); sichern(); trainingZeichne(); },
-    tzurueck() { sicht.o.ev.pop(); sichern(); trainingZeichne(); }, tweg() { ich.weg = !ich.weg; merkeIch(); trainingZeichne(); }, tfertig: () => trainingFertig(sicht.o), einfuegen, anlegen, annehmen,
+    tzurueck() { sicht.o.ev.pop(); sichern(); trainingZeichne(); }, tweg() { ich.weg = !ich.weg; merkeIch(); trainingZeichne(); }, tfertig: () => trainingFertig(sicht.o), anlegen,
     wahl(b) {
       const f = b.dataset.f, w = b.dataset.w;
       if (f === 'eingabe') { ich.eingabe = w; merkeIch(); if (sicht.typ === 'tag') return tagZeichne(); sicht.tipp = ''; sicht.meldung = ''; return zeichne(); }
@@ -643,22 +681,17 @@
       const s = { ...o, id: kennung(), ev: [], zu: false, gesehen: false, zeit: heute() }; spiele[s.id] = s; spielAuf(s);
     },
     werfen: b => spielAuf(finde(b.dataset.id)), computerweiter: b => spielAuf(finde(b.dataset.id)),
-    liveauf: b => liveAuf(finde(b.dataset.id)),
-    async liveweg(b) {
-      const o = finde(b.dataset.id); if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = o.dabei ? 'Für beide beenden?' : 'Wirklich?'; return; }
-      b.disabled = true; try { await Netz.ruf('live_weg', { p_kennung: await Profil.kennung(ich.code), p_code: o.id }); } catch (e) { b.disabled = false; b.textContent = Netz.weg() ? 'Geht nur mit Netz' : 'Server antwortet nicht'; return; } delete spiele[o.id]; await Speicher.loeschen('computer', o.id); start();
-    },
     computerweg(b) { delete spiele[b.dataset.id]; Speicher.loeschen('computer', b.dataset.id); start(); },
-    weg(b) { if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Wirklich entfernen?'; return; } const d = duelle[b.dataset.id]; if (d.online && d.da) { b.disabled = true; Profil.kennung(ich.code).then(k => Netz.ruf('duell_weg', { p_kennung: k, p_code: d.id })).then(() => { delete duelle[d.id]; Speicher.loeschen('duell', d.id); start(); }).catch(() => { b.textContent = Netz.weg() ? 'Geht nur mit Netz' : 'Server antwortet nicht'; }); return; }
-      delete duelle[b.dataset.id]; Speicher.loeschen('duell', b.dataset.id); Speicher.speichern('geraet', 'beispiele', 1); start(); },
-    paket: b => paket(finde(b.dataset.id)),
-    async kopieren() { const t = document.getElementById('pakettext'), e = app.querySelector('.fehler'); try { await navigator.clipboard.writeText(t.value); e.textContent = 'Kopiert. Jetzt in WhatsApp oder einen anderen Messenger einfügen.'; } catch (x) { t.focus(); t.select(); e.textContent = 'Kopieren ging nicht automatisch. Der Text ist markiert, bitte von Hand kopieren.'; } },
-    testgegner(b) { const d = finde(b.dataset.id); d[er(d)].ev = R.botAllein(d.avg, d.punkte, d.bo, Math.random); d[er(d)].ab = true; d.zeit = heute(); merke(d); start(); },
+    async weg(b) {
+      if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Wirklich?'; return; } const d = duelle[b.dataset.id]; b.disabled = true;
+      if (!d.lokal && d.da) try { await Netz.ruf('runde_weg', { p_kennung: await Profil.kennung(ich.code), p_code: d.id }); } catch (e) { b.disabled = false; b.textContent = Netz.weg() ? 'Geht nur mit Netz' : 'Server antwortet nicht'; return; }
+      delete duelle[d.id]; await Speicher.loeschen('runde', d.id); start();
+    },
     relive: b => relive(finde(b.dataset.id)), relivekurz: b => relive(finde(b.dataset.id), true), ergebnis: b => ergebnisAuf(finde(b.dataset.id)),
     zahl: b => dart({ s: +b.dataset.s, m: sicht.m }), daneben: () => dart({ s: 0, m: 1 }), mal(b) { sicht.m = sicht.m === +b.dataset.m ? 1 : +b.dataset.m; sicht.typ === 'tag' ? tagZeichne() : pult(); },
     zurueck, ziffer(b) { const S = sicht, t = (S.tipp + b.dataset.z).replace(/^0+(?=\d)/, ''); S.meldung = ''; if (+t <= 180) S.tipp = t; pult(); }, loesch() { sicht.tipp = ''; pult(); }, summe: summeOk, ueber: () => dart({ summe: 0, b: 1 }),
     check: b => dart({ summe: sicht.frage, n: +b.dataset.n }), nein() { sicht.frage = 0; sicht.tipp = ''; pult(); }, aufgeben: () => gib({ auf: 1 }),
-    abgeben() { const S = sicht, o = S.o; if (o.modus) return trainingFertig(o); if (!S.allein) return ergebnisAuf(o); o[o.ich].ab = true; sichern(); if (buche(o)) geaendert(); if (o.online) { halt(); abgleich(); return o[er(o)].name ? start() : einladen(o); } o.freund && !fertig(o, er(o)) ? paket(o) : start(); },
+    abgeben() { const S = sicht, o = S.o; if (o.modus) return trainingFertig(o); if (!S.allein) return ergebnisAuf(o); o.ab = true; sichern(); if (buche(o)) geaendert(); if (o.lokal) return start(); halt(); abgleich(); lobby(o); },
     pause() { const S = sicht; if (S.i >= S.b.length - 1) { S.i = 0; S.lauf = true; zeigBild(true); } else S.lauf = !S.lauf; steuer(); weiter(); },
     vorher: () => springe(-1), nachher: () => springe(1), tempo() { sicht.tempo = { 1: 2, 2: 4, 4: 1 }[sicht.tempo]; steuer(); weiter(); },
     art(b) { const S = sicht, n = S.b[S.i].n; S.kurz = !!+b.dataset.w; bilder(); S.i = Math.max(0, S.b.findIndex(x => x.n >= n)); zeigBild(); weiter(); }
@@ -674,6 +707,7 @@
     if (e.target.id === 'avg') { ich.avg = +e.target.value; app.querySelector('output').textContent = ich.avg; merkeIch(); }
     if (e.target.id === 'lauf' && sicht) { sicht.lauf = false; clearTimeout(uhr); sicht.i = +e.target.value; zeigBild(); }
   });
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const a = { duellcode: 'mitspielen', nachricht: 'senden' }[e.target.id]; if (a) { e.preventDefault(); app.querySelector(`[data-a=${a}]`).click(); } });
   document.addEventListener('keydown', e => { /* Tastatur am Rechner: Summe tippen */
     if (!sicht || sicht.typ !== 'spiel' || ich.eingabe !== 'summe' || sicht.st.ende || sicht.frage || sicht.st.d.length) return;
     if (/^\d$/.test(e.key)) tu.ziffer({ dataset: { z: e.key } }); else if (e.key === 'Enter') { e.preventDefault(); summeOk(); } else if (e.key === 'Backspace') { sicht.tipp = sicht.tipp.slice(0, -1); pult(); }
@@ -681,25 +715,36 @@
 
   /* ---------- Beispiele beim ersten Öffnen ---------- */
   function beispiele() {
-    const s = (n, avg, saat) => ({ name: n, ev: R.botAllein(avg, 501, 3, R.zufall(saat)), ab: true }), t = heute();
+    const s = (id, name, avg, saat) => ({ id, name, bild: Profil.zufall(name), ev: R.evText(R.botAllein(avg, 501, 3, R.zufall(saat))), fertig: true }), t = heute(), du = { id: 'ich', name: 'Du', bild: Profil.zufall('Du') };
     for (const d of [
-      { id: 'MAXMTN', a: s('Du', 58, 11), b: s('Mia', 56, 23), zeit: t - 1 }, { id: 'KAFFEE', a: s('Jonas', 45, 5), b: { name: 'Du', ev: [] }, zeit: t - 2, ich: 'b' }
-    ]) { const x = { art: 'duell', punkte: 501, bo: 3, ich: 'a', beispiel: true, avg: 45, ...d }; duelle[x.id] = x; merke(x); }
+      { id: 'MAXMTN', sp: [du, s('b', 'Mia', 56, 23), s('c', 'Kai', 52, 41)], ev: R.botAllein(58, 501, 3, R.zufall(11)), ab: true, zeit: t - 1 }, { id: 'KAFFEE', sp: [s('b', 'Jonas', 45, 5), du], zeit: t - 2 }
+    ]) { const x = neueRunde({ ichId: 'ich', beispiel: true, lokal: true, ...d }); duelle[x.id] = x; merke(x); }
     Speicher.speichern('geraet', 'beispiele', 1);
+  }
+  /* Duelle der ersten Fassung (genau zwei Spieler) in Runden umwandeln */
+  function umziehen(d) {
+    if (d.art === 'duell') {
+      const x = { a: { ...d.a }, b: { ...d.b } }, er = d.ich === 'a' ? 'b' : 'a'; if (!d.online && !d.freund && !x[er].ev.length) x[er].ev = R.botAllein(d.avg || 45, d.punkte, d.bo, Math.random);
+      const sp = ['a', 'b'].filter(k => k === d.ich || x[k].name).map(k => ({ id: k === d.ich ? 'ich' : 'er', name: x[k].name || 'Du', bild: x[k].bild ? Profil.sauber(x[k].bild, x[k].name) : Profil.zufall(x[k].name), ev: k !== d.ich && x[k].ev.length ? R.evText(x[k].ev) : null, fertig: !!x[k].ev.length }));
+      return neueRunde({ id: d.id, punkte: d.punkte, bo: d.bo, sp, ichId: 'ich', ev: x[d.ich].ev, ab: !!d[d.ich].ab, hoch: !!d.hoch, da: !!d.da, lokal: !d.online, beispiel: !!d.beispiel, zeit: d.zeit, gesehen: d.gesehen ? 2 : 0 });
+    }
+    return neueRunde({ id: d.id, live: true, punkte: d.punkte, bo: d.bo, sp: [d.name, d.gegner].map((n, i) => ({ id: i === d.ich ? 'ich' : 'er', platz: i, name: n || 'Gegner', bild: i === d.ich ? null : d.gbild || Profil.zufall(n || 'x'), da: 999 })).slice(0, d.dabei ? 2 : 1), ichId: 'ich', ev: d.ev, sv: (d.sv || []).map(t => (t[0] === 'a' ? 0 : 1) + t.slice(1)), v: d.v,
+      gestartet: !!d.dabei, anzahl: d.dabei ? 2 : null, da: true, zeit: d.zeit, gesehen: d.gesehen ? 2 : 0 });
   }
   (async () => {
     Object.assign(ich, await Speicher.laden('geraet', 'ich') || {}); design(); Object.assign(bilanz, await Speicher.laden('geraet', 'bilanz') || {}); if (ich.bild) ich.bild = Profil.sauber(ich.bild, ich.name);
-    const h = /^#([A-HJ-NP-Z2-9]{6})$/i.exec(location.hash); if (h && Netz.online) { einladung = h[1].toUpperCase(); history.replaceState(null, '', location.pathname); }
-    for (const { id } of await Speicher.liste('duell')) { const d = await Speicher.laden('duell', id); if (d && d.a && d.b && partie(d, 'a') && partie(d, 'b')) duelle[id] = d; }
+    const h = /^#([A-HJ-NP-Z2-9]{6})$/i.exec(location.hash); if (h) { einladung = h[1].toUpperCase(); history.replaceState(null, '', location.pathname); }
+    for (const { id } of await Speicher.liste('runde')) { const d = await Speicher.laden('runde', id); if (d && Array.isArray(d.sp) && Array.isArray(d.ev) && (d.live ? !d.anzahl || liveStand(d) : solo(d, d.ev))) duelle[id] = d; }
+    for (const art of ['duell', 'computer']) for (const { id } of await Speicher.liste(art)) { const d = await Speicher.laden(art, id); if (!d || art === 'computer' && !d.live) continue; try { if (!duelle[id]) { duelle[id] = umziehen(d); await merke(duelle[id]); } } catch (e) { /* unlesbar */ } await Speicher.loeschen(art, id); }
     for (const { id } of await Speicher.liste('computer')) { const s = await Speicher.laden('computer', id); if (s && Array.isArray(s.ev)) spiele[id] = s; }
     for (const { id } of await Speicher.liste('trainingswerte')) { const w = await Speicher.laden('trainingswerte', id); if (w && Array.isArray(w.letzte)) werte[id] = w; }
     { const g = await Speicher.laden('geraet', 'tag'); if (g && g.tage && g.gerettet) tag = { ...Tag.leer(), ...g }; }
     const t = await Speicher.laden('training', 'offen'); if (t && Training.MODI[t.modus] && Array.isArray(t.ev) && t.ev.length) offenesTraining = t;
     if (!await Speicher.laden('geraet', 'beispiele')) beispiele();
     for (const o of [...Object.values(duelle), ...Object.values(spiele)]) buche(o);
-    if (einladung) beitreten(); else start();
+    start(); if (einladung) vorschau(einladung);
     abgleich(); addEventListener('online', abgleich); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ort === 'start') start(true); else if (ort === 'tag') tagSeite(true); abgleich(); });
-    setInterval(() => { if (Netz.online && ort === 'start' && !document.hidden) abgleich(); }, 60000);
+    setInterval(() => { if (ort === 'start' && !document.hidden) abgleich(); }, 30000);
     if (Netz.online && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* dann eben ohne Offline-Start */ });
   })();
 })();
