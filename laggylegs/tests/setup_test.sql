@@ -41,6 +41,22 @@ begin
   -- Falsche Codes
   for i in 1..20 loop assert public.laggylegs_runde_vorschau(c, 'ZZZZZ' || (2 + i % 8)) = '{"fehler":"unbekannt"}'; end loop;
   assert public.laggylegs_runde_vorschau(c, 'ABC234') = '{"fehler":"warte"}' and public.laggylegs_runde_beitreten(c, 'ABC234') = 'warte';
+  -- Gast am selben Geraet
+  begin perform 1 from public.laggylegs_gast; raise exception 'Tabelle offen'; exception when insufficient_privilege then null; end;
+  assert public.laggylegs_gast_zeigen(repeat('9', 64), 'GASTAAA2') = 'profil' and public.laggylegs_gast_zeigen(b, 'gast') = 'format';
+  assert public.laggylegs_gast_zeigen(b, 'GASTAAA2') = 'ok' and public.laggylegs_gast_zeigen(b, 'GASTAAA3') = 'ok' and public.laggylegs_gast_zeigen(a, 'GASTAAA3') = 'belegt';
+  assert public.laggylegs_gast_holen(a, 'GASTAAA2') = '{"fehler":"unbekannt"}', 'alter Code verfaellt'; assert public.laggylegs_gast_holen(b, 'GASTAAA3') = '{"fehler":"selbst"}';
+  assert public.laggylegs_gast_abgeben(a, 'GASTAAA3', 501, 1, 1, 't20') = 'unbekannt', 'nicht eingeloest';
+  j := public.laggylegs_gast_holen(a, 'GASTAAA3'); assert j ->> 'name' = 'Kai' and (select count(*) from jsonb_object_keys(j)) = 2, 'nur Name und Bild';
+  assert public.laggylegs_gast_holen(a, 'GASTAAA3') = j, 'wiederholbar'; assert public.laggylegs_gast_spiele(b, 'GASTAAA3') = '{"bei":"Ole","spiele":[]}'; assert public.laggylegs_gast_spiele(a, 'GASTAAA3') ->> 'bei' is null;
+  assert public.laggylegs_gast_abgeben(b, 'GASTAAA3', 501, 1, 1, 't20') = 'unbekannt' and public.laggylegs_gast_abgeben(a, 'GASTAAA3', 501, 1, 2, 't20') = 'format' and public.laggylegs_gast_abgeben(a, 'GASTAAA3', 501, 1, 1, '<b>') = 'format';
+  assert public.laggylegs_gast_abgeben(a, 'GASTAAA3', 501, 1, 1, 't20.s5') = 'ok' and public.laggylegs_gast_abgeben(a, 'GASTAAA3', 501, 1, 1, 's1') = 'schon'; assert public.laggylegs_gast_holen(a, 'GASTAAA3') = '{"fehler":"alt"}', 'nur ein Spiel';
+  j := public.laggylegs_gast_spiele(b) -> 'spiele' -> 0; assert j ->> 'ev' = 't20.s5' and j ->> 'name' = 'Ole' and j ->> 'platz' = '1'; assert public.laggylegs_gast_spiele(b, null, '{GASTAAA3}') -> 'spiele' = '[{"code":"GASTAAA3"}]';
+  assert not public.laggylegs_gast_weg(a, 'GASTAAA3') and public.laggylegs_gast_weg(b, 'GASTAAA3') and jsonb_array_length(public.laggylegs_gast_spiele(b) -> 'spiele') = 0;
+  assert public.laggylegs_gast_zeigen(c, 'GASTCCC2') = 'ok' and public.laggylegs_gast_zeigen(b, 'GASTAAA4') = 'ok' and public.laggylegs_gast_holen(a, 'GASTAAA4') ->> 'name' = 'Kai';
+  reset role; update public.laggylegs_gast set angelegt = now() - interval '121 seconds'; set role anon;
+  assert public.laggylegs_gast_holen(a, 'GASTCCC2') = '{"fehler":"alt"}', 'zwei Minuten'; assert public.laggylegs_gast_abgeben(a, 'GASTAAA4', 301, 3, 0, 't20') = 'ok', 'Spiel darf laenger dauern';
+  reset role; update public.laggylegs_gast set zeit = zeit - interval '91 days', angelegt = now() - interval '2 hours'; perform public.laggylegs_putzen(); assert (select count(*) from public.laggylegs_gast) = 0, 'Gast aufraeumen'; set role anon;
   -- Live
   assert public.laggylegs_runde_anlegen(a, 'LLLLL2', true, 501, 3) = 'ok'; assert public.laggylegs_runde_bereit(a, 'LLLLL2', true); assert (public.laggylegs_runde_stand(a, 'LLLLL2') ->> 'gestartet') = 'false', 'allein startet nicht';
   for i in 1..6 loop z := public.laggylegs_profil_sichern(lpad(i::text, 64, '7'), 'P' || i, av, '{}', 0); end loop;

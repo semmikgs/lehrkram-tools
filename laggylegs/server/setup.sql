@@ -72,6 +72,22 @@ create table if not exists public.laggylegs_chat (
 create index if not exists laggylegs_chat_code on public.laggylegs_chat (code, id);
 create index if not exists laggylegs_chat_spieler on public.laggylegs_chat (spieler, zeit);
 
+-- Gastkarte: Mitspieler am Geraet eines anderen. Sein Handy zeigt den Code als QR, er gilt 2 Minuten, fuer genau ein Geraet (bei) und genau ein Spiel.
+-- Wer den Code einloest, sieht nur Name und Avatar und darf einmal ein Ergebnis hinterlegen; das Profil selbst bleibt zu.
+create table if not exists public.laggylegs_gast (
+  code     text primary key,
+  spieler  uuid not null references public.laggylegs_spieler (id) on delete cascade,
+  angelegt timestamptz not null default now(),
+  bei      uuid references public.laggylegs_spieler (id) on delete cascade,
+  geholt   timestamptz,
+  punkte   int, bo int, platz int, ev text,    -- das fertige Spiel; platz = Seite des Gastes
+  zeit     timestamptz,
+  constraint laggylegs_gast_code check (code ~ '^[A-HJ-NP-Z2-9]{8}$'),
+  constraint laggylegs_gast_ev check (octet_length(ev) <= 12000)
+);
+create index if not exists laggylegs_gast_spieler on public.laggylegs_gast (spieler);
+create index if not exists laggylegs_gast_bei on public.laggylegs_gast (bei, geholt);
+
 -- Einmalig: Duelle der ersten Fassung (genau zwei Spieler) uebernehmen, danach alte Tabellen und Funktionen entfernen
 do $$
 begin
@@ -98,7 +114,8 @@ alter table public.laggylegs_spieler enable row level security;
 alter table public.laggylegs_runde enable row level security;
 alter table public.laggylegs_platz enable row level security;
 alter table public.laggylegs_chat enable row level security;
-revoke all on public.laggylegs_spieler, public.laggylegs_runde, public.laggylegs_platz, public.laggylegs_chat from public, anon, authenticated;
+alter table public.laggylegs_gast enable row level security;
+revoke all on public.laggylegs_spieler, public.laggylegs_runde, public.laggylegs_platz, public.laggylegs_chat, public.laggylegs_gast from public, anon, authenticated;
 
 -- ---------- Hilfen (von aussen nicht aufrufbar) ----------
 create or replace function public.laggylegs_ms(t timestamptz) returns bigint
@@ -120,6 +137,7 @@ language sql volatile security definer set search_path = '' as $$
   delete from public.laggylegs_runde r where zeit < now() - case when live then interval '30 days' else interval '1 year' end
      or zeit < now() - interval '2 days' and (select count(*) from public.laggylegs_platz m where m.code = r.code) < case when live then 2 when r.zeit < now() - interval '90 days' then 2 else 1 end;
   delete from public.laggylegs_chat where zeit < now() - interval '30 days';
+  delete from public.laggylegs_gast where case when zeit is not null then zeit < now() - interval '90 days' when bei is not null then geholt < now() - interval '7 days' else angelegt < now() - interval '1 hour' end;
 $$;
 
 -- Mitspieler einer Runde in Platzreihenfolge; Wuerfe nur mit p_ev
@@ -392,10 +410,83 @@ begin
   return true;
 end $$;
 
+-- ---------- Zu zweit an einem Geraet: Gast mit eigenem Profil ----------
+-- Neuen Gastcode zeigen; ein frueherer, nicht eingeloester verfaellt. 'ok'; 'profil'; 'belegt'; 'format'
+create or replace function public.laggylegs_gast_zeigen(p_kennung text, p_code text) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung);
+begin
+  if i is null then return 'profil'; end if;
+  if p_code is null or p_code !~ '^[A-HJ-NP-Z2-9]{8}$' then return 'format'; end if;
+  perform 1 from public.laggylegs_spieler where id = i for update;
+  delete from public.laggylegs_gast where spieler = i and (bei is null or zeit is null and geholt < now() - interval '7 days' or zeit < now() - interval '90 days');
+  insert into public.laggylegs_gast (code, spieler) values (p_code, i) on conflict (code) do nothing;
+  return case when found then 'ok' else 'belegt' end;
+end $$;
+
+-- Gastcode einloesen (Geraet, an dem gespielt wird). {"name", "bild"} oder {"fehler": 'profil' | 'warte' | 'unbekannt' | 'alt' | 'selbst' | 'viele'}
+create or replace function public.laggylegs_gast_holen(p_kennung text, p_code text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung); s public.laggylegs_spieler; g public.laggylegs_gast;
+begin
+  if i is null then return '{"fehler":"profil"}'; end if;
+  select * into s from public.laggylegs_spieler where id = i for update;
+  if s.fehl >= 20 and s.fehl_seit > now() - interval '1 hour' then return '{"fehler":"warte"}'; end if;
+  select * into g from public.laggylegs_gast where code = p_code for update;
+  if not found or (g.bei is not null and g.bei <> i) then
+    update public.laggylegs_spieler set fehl = case when fehl_seit > now() - interval '1 hour' then fehl + 1 else 1 end,
+           fehl_seit = case when fehl_seit > now() - interval '1 hour' and fehl > 0 then fehl_seit else now() end where id = i;
+    return '{"fehler":"unbekannt"}';
+  end if;
+  if g.spieler = i then return '{"fehler":"selbst"}'; end if;
+  if g.angelegt < now() - interval '2 minutes' or g.zeit is not null then return '{"fehler":"alt"}'; end if;
+  if g.bei is null then
+    if (select count(*) from public.laggylegs_gast where bei = i and geholt > now() - interval '1 day') >= 60
+       or (select count(*) from public.laggylegs_gast where spieler = g.spieler and bei is not null) >= 200 then return '{"fehler":"viele"}'; end if;
+    update public.laggylegs_gast set bei = i, geholt = now() where code = p_code;
+  end if;
+  return (select jsonb_build_object('name', name, 'bild', bild) from public.laggylegs_spieler where id = g.spieler);
+end $$;
+
+-- Fertiges Spiel fuer den Gast hinterlegen, genau einmal und nur vom Geraet, das den Code eingeloest hat. 'ok'; 'schon'; 'profil'; 'unbekannt'; 'format'
+create or replace function public.laggylegs_gast_abgeben(p_kennung text, p_code text, p_punkte int, p_bo int, p_platz int, p_ev text) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung); z timestamptz;
+begin
+  if i is null then return 'profil'; end if;
+  if p_punkte is null or p_punkte not in (301, 501) or p_bo is null or p_bo not in (1, 3, 5) or p_platz is null or p_platz not in (0, 1)
+     or p_ev is null or octet_length(p_ev) > 12000 or p_ev !~ '^[sdtobc0-9.-]+$' then return 'format'; end if;
+  select zeit into z from public.laggylegs_gast where code = p_code and bei = i for update;
+  if not found then return 'unbekannt'; end if;
+  if z is not null then return 'schon'; end if;
+  update public.laggylegs_gast set punkte = p_punkte, bo = p_bo, platz = p_platz, ev = p_ev, zeit = now() where code = p_code;
+  return 'ok';
+end $$;
+
+-- Fuer den Gast: seine fertigen Spiele (Wuerfe nur, wenn das Geraet sie noch nicht hat) und wer den Code p_code eingeloest hat
+create or replace function public.laggylegs_gast_spiele(p_kennung text, p_code text default null, p_hat text[] default '{}') returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid := public.laggylegs_wer(p_kennung);
+begin
+  if i is null then return null; end if;
+  return jsonb_build_object('bei', (select s.name from public.laggylegs_gast g join public.laggylegs_spieler s on s.id = g.bei where g.code = p_code and g.spieler = i),
+    'spiele', (select coalesce(jsonb_agg(case when g.code = any (coalesce(p_hat, '{}')) then jsonb_build_object('code', g.code) else
+        jsonb_build_object('code', g.code, 'punkte', g.punkte, 'bo', g.bo, 'platz', g.platz, 'ev', g.ev, 'zeit', public.laggylegs_ms(g.zeit), 'name', s.name, 'bild', s.bild) end order by g.zeit desc), '[]')
+      from public.laggylegs_gast g join public.laggylegs_spieler s on s.id = g.bei where g.spieler = i and g.zeit is not null));
+end $$;
+
+-- Spiel aus der eigenen Liste nehmen
+create or replace function public.laggylegs_gast_weg(p_kennung text, p_code text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  delete from public.laggylegs_gast where code = p_code and zeit is not null and spieler = public.laggylegs_wer(p_kennung);
+  return found;
+end $$;
+
 -- ---------- Rechte: nur die Funktionen fuer die App sind von aussen aufrufbar ----------
 do $$
 declare f record; offen text[] := array['profil_holen', 'profil_sichern', 'profil_loeschen', 'runde_anlegen', 'runde_vorschau', 'runde_beitreten', 'runde_stand', 'runde_bereit', 'runde_melden',
-  'runde_abgeben', 'runde_senden', 'runde_raus', 'runde_chat', 'runden', 'runde_weg'];
+  'runde_abgeben', 'runde_senden', 'runde_raus', 'runde_chat', 'runden', 'runde_weg', 'gast_zeigen', 'gast_holen', 'gast_abgeben', 'gast_spiele', 'gast_weg'];
 begin
   for f in select p.oid::regprocedure as sig, p.proname from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'laggylegs\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);

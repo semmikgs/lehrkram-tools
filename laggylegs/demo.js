@@ -2,8 +2,8 @@
 window.Demoserver = (() => {
   const R = Regeln, ICH = 'ich', jetzt = () => Date.now(), zufall = l => l[Math.floor(Math.random() * l.length)];
   const BOTS = { kai: ['Kai', 52, 2500], mia: ['Mia', 44, 6000] }, SPRUCH = ['Läuft bei dir 😄', 'Heute check ich alles!', 'Mal sehen 🎯', 'Haha, ja!', 'Gut Wurf!', 'Meine Pfeile sind warm.'];
-  let runden = {}, nr = 1, ich = { name: 'Du', bild: null }; const geladen = Speicher.laden('demoserver', 'runden').then(x => { if (x) { runden = x.runden; nr = x.nr; } });
-  const sichern = () => Speicher.speichern('demoserver', 'runden', { runden, nr });
+  let runden = {}, nr = 1, gast = { code: '', auf: 0, alt: '', spiele: [] }, ich = { name: 'Du', bild: null }; const geladen = Speicher.laden('demoserver', 'runden').then(x => { if (x) { runden = x.runden; nr = x.nr; if (x.gast) gast = x.gast; } });
+  const sichern = () => Speicher.speichern('demoserver', 'runden', { runden, nr, gast });
   const platz = (id, name, x = {}) => ({ id, name, bild: null, bereit: false, leg: 0, ev: null, raus: false, da: jetzt(), seit: jetzt(), ...x });
   function beispiel() { if (!runden.DEMQ22) runden.DEMQ22 = { live: false, punkte: 501, bo: 3, gestartet: false, anzahl: null, ev: [], version: 1, zeit: jetzt(), chat: [], l: [platz('jonas', 'Jonas', { ev: R.evText(R.botAllein(48, 501, 3, R.zufall(8))) }), platz('kai', 'Kai', { seit: jetzt() - 9000 })] }; }
   const sag = (r, von, text) => r.chat.push({ id: nr++, von, text, zeit: jetzt() });
@@ -27,7 +27,7 @@ window.Demoserver = (() => {
   const f = {
     async profil_holen({ p_kennung }) { return Speicher.laden('demoserver', p_kennung); },
     async profil_sichern({ p_kennung, p_name, p_bild, p_stand }) { const zeit = jetzt(); ich = { name: p_name, bild: p_bild }; await Speicher.speichern('demoserver', p_kennung, { name: p_name, bild: p_bild, stand: p_stand, zeit }); return zeit; },
-    async profil_loeschen({ p_kennung }) { await Speicher.loeschen('demoserver', p_kennung); runden = {}; return true; },
+    async profil_loeschen({ p_kennung }) { await Speicher.loeschen('demoserver', p_kennung); runden = {}; gast = { code: '', auf: 0, alt: '', spiele: [] }; return true; },
     runde_anlegen({ p_code, p_live, p_punkte, p_bo }) { runden[p_code] = { live: p_live, punkte: p_punkte, bo: p_bo, gestartet: false, anzahl: null, ev: [], version: 0, zeit: jetzt(), auf: jetzt(), von: ICH, chat: [], l: [platz(ICH, '')] }; return 'ok'; },
     runde_vorschau({ p_code }) { beispiel(); const r = runden[p_code]; if (!r) return { fehler: 'unbekannt' }; lebe(r); return { ...kopf(r), spieler: leute(r), dabei: !!mein(r) }; },
     runde_beitreten({ p_code }) { const r = runden[p_code]; if (!r) return 'unbekannt'; if (!mein(r)) { r.l.push(platz(ICH, '')); r.version++; } return 'ok'; },
@@ -39,7 +39,16 @@ window.Demoserver = (() => {
     runde_raus() { return false; },
     runde_chat({ p_code, p_text }) { const r = runden[p_code]; sag(r, ICH, p_text); r.antwort = jetzt() + 2000; return 'ok'; },
     runden({ p_hat }) { return Object.entries(runden).filter(([, r]) => mein(r)).map(([code, r]) => { lebe(r); const n = r.l.filter(x => x.ev).length, gleich = p_hat[code] === n; return { ...kopf(r), code, zeit: r.zeit, mein: r.live || gleich ? null : mein(r).ev, spieler: leute(r, !r.live && mein(r).ev && !gleich) }; }); },
-    runde_weg({ p_code }) { delete runden[p_code]; return true; }
+    runde_weg({ p_code }) { delete runden[p_code]; return true; },
+    /* Gast am selben Gerät: Code GASTKAY2 ist Kai; zeigt man den eigenen Code, scannt ihn Kai nach 6 Sekunden und spielt sofort */
+    gast_zeigen({ p_code }) { gast.code = p_code; gast.auf = jetzt(); return 'ok'; },
+    gast_holen({ p_code }) { return p_code === 'GASTKAY2' ? { name: 'Kai', bild: Profil.zufall('Kai') } : { fehler: 'unbekannt' }; },
+    gast_abgeben() { return 'ok'; },
+    gast_spiele({ p_code, p_hat }) {
+      if (gast.code && jetzt() - gast.auf > 14000) { const s = R.neu({ punkte: 501, bo: 3, spieler: 2 }), ev = []; while (!s.ende) { const e = R.wurf(s, R.streuung(s.p ? 50 : 46), Math.random); R.wende(s, e); ev.push(e); } gast.spiele.push({ code: gast.code, punkte: 501, bo: 3, platz: 1, ev: R.evText(ev), zeit: jetzt(), name: 'Kai', bild: Profil.zufall('Kai') }); gast.alt = gast.code; gast.code = ''; }
+      return { bei: p_code && (p_code === gast.alt || p_code === gast.code && jetzt() - gast.auf > 6000) ? 'Kai' : null, spiele: gast.spiele.map(x => p_hat.includes(x.code) ? { code: x.code } : x) };
+    },
+    gast_weg({ p_code }) { gast.spiele = gast.spiele.filter(x => x.code !== p_code); return true; }
   };
   return async (fn, p) => { await geladen; const x = await f[fn](p); await sichern(); return JSON.parse(JSON.stringify(x)); };
 })();

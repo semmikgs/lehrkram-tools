@@ -7,5 +7,5 @@
   "sql": [
     "server/setup.sql"
   ],
-  "hinweis": "Duelle jetzt für 2 bis 6 Spieler mit Lobby, Bereitschaft und Textchat. Neue Tabellen laggylegs_runde, laggylegs_platz und laggylegs_chat; die bisherigen Duelle werden übernommen, danach werden die alten Tabellen laggylegs_duell und laggylegs_live gelöscht. Profile bleiben unverändert."
+  "hinweis": "Zu zweit an einem Gerät: Der Mitspieler zeigt auf seinem Handy einen QR-Code (gilt 2 Minuten, für ein Spiel), danach landet das Ergebnis auch in seinem Profil. Eine neue Tabelle laggylegs_gast und fünf neue Funktionen; Profile und Duelle bleiben unverändert."
 }

@@ -110,3 +110,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--gelb);margin:0}
 @media(min-width:820px) and (min-height:520px){.tafel.viele{grid-template-columns:repeat(6,1fr)}.tafel.n3{grid-template-columns:repeat(3,1fr)}.tafel.n4{grid-template-columns:repeat(4,1fr)}.tafel.n5{grid-template-columns:repeat(5,1fr)}.viele .seite .rest{font-size:56px}}
 @media(max-height:680px){.viele .seite .rest{font-size:28px}}
 .rang{list-style:none;margin:0;padding:0;display:grid;gap:10px}.rang li{display:flex;align-items:center;gap:12px;background:var(--tief);border-radius:12px;padding:10px 12px}.rang b{font-size:34px;width:24px;text-align:center;color:var(--gelb)}
+
+/* Zu zweit: QR-Code zeigen und scannen */
+.sucher{border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:52vh}.sucher[hidden],#gastneu[hidden]{display:none}.sucher video{width:100%;height:100%;object-fit:cover;display:block}
+.qr{display:grid;gap:12px;justify-items:center}.qr:empty{display:none}.qr svg{width:min(100%,320px,50vh);height:auto;display:block;border-radius:10px}.qr .code{font-size:30px;letter-spacing:.08em;padding:8px 18px}
+#gastcode{text-transform:uppercase}

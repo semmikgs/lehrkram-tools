@@ -155,7 +155,7 @@
     throw Error('Eingabe');
   }
   const evText = ev => ev.map(kurz).join('.');
-  /* Würfe einer Seite lesen und nachspielen; null, wenn sie kein vollständiges Spiel ergeben */
-  function evLesen(t, punkte, bo) { try { const ev = t.split('.').map(lang), st = spiele({ punkte, bo, spieler: 1 }, ev); return st && st.ende ? ev : null; } catch (e) { return null; } }
+  /* Würfe einer Seite (oder mit spieler = 2 eines Spiels an einem Gerät) lesen und nachspielen; null, wenn sie kein vollständiges Spiel ergeben */
+  function evLesen(t, punkte, bo, spieler = 1) { try { const ev = t.split('.').map(lang), st = spiele({ punkte, bo, spieler }, ev); return st && st.ende ? ev : null; } catch (e) { return null; } }
   g.Regeln = { FELDER, wert, name, zufall, weg, minDarts, summeOk, neu, wende, spiele, wurf, aufZiel, streuung, botAllein, zusammen, statistik, evText, evLesen, kurz, lang };
 })(typeof window === 'undefined' ? globalThis : window);

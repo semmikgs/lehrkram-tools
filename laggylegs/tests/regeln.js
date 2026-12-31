@@ -25,5 +25,6 @@ for (let n = 2; n <= 6; n++) for (let i = 0; i < 12; i++) { const c = { punkte: 
 { const s = R.spiele({ punkte: 501, bo: 3, spieler: 3 }, [{ s: 20, m: 3 }, { raus: 0 }]); A.equal(s.p, 1); A.equal(s.d.length, 0); A(R.wende(s, { raus: 2 })); A(s.ende && s.uebrig === 1); }
 // Gegen Computer endet
 for (let i = 0; i < 40; i++) { const s = R.neu({ punkte: 501, bo: 5, spieler: 2 }), q = R.zufall(i); let n = 0; while (!s.ende && n++ < 9000) R.wende(s, R.wurf(s, R.streuung(s.p ? 60 : 50), q)); A(s.ende); const y = R.zusammen([0, 1].map(p => s.legs.map(l => l.v[p])), 501, 5); A.deepEqual(y.stand, s.stand); }
+{ const s = R.neu({ punkte: 501, bo: 3, spieler: 2 }), q = R.zufall(4), ev = []; while (!s.ende) { const e = R.wurf(s, R.streuung(50), q); R.wende(s, e); ev.push(e); } const r = R.evLesen(R.evText(ev), 501, 3, 2); A(r); A.deepEqual(R.spiele({ punkte: 501, bo: 3, spieler: 2 }, r).stand, s.stand); A.equal(R.evLesen(R.evText(ev.slice(0, -1)), 501, 3, 2), null); }
 console.log('Regeln: alles ok');
 for (const r of [167, 121, 81, 61, 50, 36, 45]) console.log(r, w(r));
