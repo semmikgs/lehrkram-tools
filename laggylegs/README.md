@@ -3,7 +3,7 @@ Dart-Duelle für 2 bis 6 Freunde: **laggy** (jeder wirft, wann er will) oder **l
 
 - `regeln.js` Regeln, Checkouts, Computergegner, Leg-Wertung · `training.js` Trainingsmodi · `tag.js` Tageschallenge (alle ohne Anzeige)
 - `profil.js` Spielercode, Avatar · `netz.js` Aufrufe an den Server · `speicher.js` einziger Zugriff auf den Gerätespeicher
-- `stil.css` Grunddesign · `comic.css` zweites Design „Comic“ (umschaltbar auf der Startseite, je Gerät gespeichert), Schriften Bangers und Comic Neue in `schrift/` (SIL OFL)
+- `stil.css` Grunddesign · `comic.css` und `imperial.css` weitere Designs, umschaltbar auf der Startseite, je Gerät gespeichert. Schriften in `schrift/` (SIL OFL): Bangers, Baloo 2, Libre Baskerville, Libre Caslon Display. `bilder/teak.jpg` ist selbst berechnet
 - `scheibe.js` Dartscheibe · `app.js` Oberfläche und Abgleich · `sw.js` Start ohne Netz (bei neuen Dateien `DATEIEN` ergänzen, `VERSION` erhöhen)
 - `demo.js` nachgebauter Server mit simulierten Mitspielern, nur für die Demo, auf lehrkram.de nicht eingebunden
 - `server/setup.sql` vier Tabellen (Spieler, Runde, Platz, Chat), 15 Funktionen; übernimmt beim ersten Lauf die alten Tabellen `laggylegs_duell` und `laggylegs_live` und entfernt sie. **Kein Spielprogramm, kein WebSocket nötig.** CSP: nur `'self'` und Inline-Stile

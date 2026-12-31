@@ -8,7 +8,7 @@
   let duelle = {}, spiele = {}, werte = {}, offenesTraining = null, bilanz = {}, tag = Tag.leer();
   let uhr = 0, sicht = null; // laufende Ansicht (Spiel oder Re-Live)
 
-  const design = () => { document.documentElement.dataset.design = ich.design === 'comic' ? 'comic' : 'klassisch'; };
+  const design = () => { document.documentElement.dataset.design = ['comic', 'imperial'].includes(ich.design) ? ich.design : 'klassisch'; };
   const merkeIch = () => Speicher.speichern('geraet', 'ich', ich);
   const merke = o => Speicher.speichern(o.art, o.id, o);
   const kennung = () => { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = crypto.getRandomValues(new Uint8Array(6)); return [...a].map(x => z[x % 32]).join(''); };
@@ -153,7 +153,7 @@
       ${netzText ? `<p class="fehler" role="status">${esc(netzText)}</p>` : ''}${tagKarte()}<div class="start"><button data-a="neuzuzweit">Zu zweit vor Ort</button><button data-a="neucomputer">Gegen den Computer</button><button data-a="training">Training</button></div>
       ${offen ? `<article class="duell"><h3>Offenes Spiel: ${esc(offen.name)} gegen ${esc(offen.gegner)}</h3><div class="zeile"><button class="sisal" data-a="computerweiter" data-id="${offen.id}">Weiterspielen</button><button data-a="computerweg" data-id="${offen.id}">Verwerfen</button></div></article>` : ''}
       ${w ? `<section><h2>Deine Werte</h2><div class="werte leise"><div><b>${komma(w.avg)}</b>Average</div><div><b>${w.dv ? Math.round(w.dt / w.dv * 100) + ' %' : '–'}</b>Doppel</div><div><b>${w.check || '–'}</b>Finish</div><div><b>${w.h180}</b>180er</div></div></section>` : ''}
-      <div class="feld">Aussehen${wahl('design', [['klassisch', 'Klassisch'], ['comic', 'Comic']], ich.design || 'klassisch')}</div>
+      <div class="feld">Aussehen${wahl('design', [['klassisch', 'Klassisch'], ['comic', 'Comic'], ['imperial', 'Imperial']], ich.design || 'klassisch')}</div>
       <p class="leise">${Netz.online ? '<a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a>' : 'Demo ohne Server: Deine Mitspieler Kai und Mia sind simuliert. Probier auch den Code DEMQ22.'}</p></div>`;
     window.scrollTo(0, still === true ? oben : 0);
   }

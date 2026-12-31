@@ -21,14 +21,16 @@ window.Scheibe = (() => {
   }
   /* darts: [{ d, p, saat }] */
   const FARBEN = ['#ffd23f', '#58c4f0', '#ff7ab8', '#7be07b', '#ff9a3d', '#c9a2ff'];
-  /* Comic-Design: Lautmalerei über der Wurfzeile, nur bei besonderen Darts */
+  /* Zuruf über der Wurfzeile, nur bei besonderen Darts: comic laut, imperial vornehm. Reihenfolge: 180, ab 100, Bull, Triple, Doppel, daneben */
+  const ZURUF = { comic: ['180!!!', 'Krawumm!', 'Volltreffer!', 'Zack!', 'Bäm!', 'Wusch …'], imperial: ['One hundred and eighty!', 'Jolly good!', 'Bullseye, Sir!', 'Splendid!', 'Well played.', 'Oh dear.'] };
   function knall(darts) {
-    if (document.documentElement.dataset.design !== 'comic' || !darts.length) return;
+    const stil = document.documentElement.dataset.design, Z = ZURUF[stil]; if (!Z || !darts.length) return;
     const { d } = darts[darts.length - 1], t = darts.reduce((x, y) => x + y.d.s * y.d.m, 0);
-    const wort = t === 180 ? '180!!!' : darts.length === 3 && t >= 100 ? 'Krawumm!' : d.s === 25 ? 'Volltreffer!' : d.m === 3 ? 'Zack!' : d.m === 2 ? 'Bäm!' : !d.s ? 'Wusch …' : ''; if (!wort) return;
+    const wort = Z[t === 180 ? 0 : darts.length === 3 && t >= 100 ? 1 : d.s === 25 ? 2 : d.m === 3 ? 3 : d.m === 2 ? 4 : !d.s ? 5 : -1]; if (!wort) return;
     document.querySelectorAll('.knall').forEach(e => e.remove());
     const e = document.createElement('div'), r = document.getElementById('wurf').getBoundingClientRect(), n = 14, p = Array.from({ length: n * 2 }, (_, i) => { const w = i * Math.PI / n, a = i % 2 ? .7 : 1 - (i % 4) * .06; return (115 + Math.cos(w) * 110 * a).toFixed(0) + ',' + (85 + Math.sin(w) * 80 * a).toFixed(0); }).join(' ');
     e.className = 'knall'; e.setAttribute('aria-hidden', 'true'); e.style.left = r.left + r.width / 2 - 92 + 'px'; e.style.top = Math.max(4, r.top + r.height / 2 - 68) + 'px';
+    if (stil === 'imperial') { e.className = 'knall schild'; e.innerHTML = `<b>${wort}</b>`; document.body.append(e); setTimeout(() => e.remove(), 1100); return; }
     e.innerHTML = `<svg viewBox="0 0 230 170"><polygon points="${p}" transform="translate(5 5)" fill="#141414"/><polygon points="${p}" fill="#ffe600" stroke="#141414" stroke-width="4" stroke-linejoin="round"/></svg><b>${wort}</b>`;
     if (wort.length > 8) e.lastChild.style.fontSize = '27px'; document.body.append(e); setTimeout(() => e.remove(), 800);
   }

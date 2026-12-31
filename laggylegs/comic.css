@@ -1,8 +1,8 @@
 /* Laggy Legs, zweites Design „Comic“: Rasterpunkte, dicke Tusche, harte Schatten. Greift nur mit data-design="comic" am html-Element; Schriften liegen in schrift/ (SIL OFL). */
 @font-face{font-family:Bangers;src:url(schrift/bangers.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Comic Neue";src:url(schrift/comic-neue.woff2) format("woff2");font-weight:400 800;font-display:swap}
+@font-face{font-family:"Baloo 2";src:url(schrift/baloo.woff2) format("woff2");font-weight:400 800;font-display:swap}
 html[data-design=comic]{color-scheme:light;--gruen:#ffd91f;--tief:#fff;--hell:#3cc3f2;--sisal:#fff;--leise:#4b4636;--rot:#ee2737;--schwarz:#141414;--gelb:#ffe600;--blau:#3cc3f2;--zahl:Bangers,Impact,"Arial Narrow",sans-serif;--tusche:3px solid #141414;--schatten:4px 4px 0 #141414}
-[data-design=comic] body{color:var(--schwarz);font-family:"Comic Neue","Comic Sans MS","Chalkboard SE",sans-serif;font-weight:700;font-size:17px;background:radial-gradient(circle,#ffb400 26%,transparent 28%) 0 0/14px 14px,radial-gradient(circle,#ffb400 26%,transparent 28%) 7px 7px/14px 14px,#ffd91f;background-attachment:fixed}
+[data-design=comic] body{color:var(--schwarz);font-family:"Baloo 2","Trebuchet MS",sans-serif;font-weight:700;font-size:17px;line-height:1.35;background:radial-gradient(circle,#ffb400 26%,transparent 28%) 0 0/14px 14px,radial-gradient(circle,#ffb400 26%,transparent 28%) 7px 7px/14px 14px,#ffd91f;background-attachment:fixed}
 [data-design=comic] :is(h1,h2,h3){font-family:var(--zahl);font-weight:400;letter-spacing:.03em}
 [data-design=comic] :is(.duell h2,.kalender h2,section>h2){font-size:27px;line-height:1.1}[data-design=comic] .duell h3{font-size:24px}
 [data-design=comic] .zahl{font-weight:400;letter-spacing:.03em}
@@ -49,7 +49,7 @@ html[data-design=comic]{color-scheme:light;--gruen:#ffd91f;--tief:#fff;--hell:#3
 [data-design=comic] .verlauf i{border:2px solid #141414}[data-design=comic] .verlauf b{font-weight:400}
 [data-design=comic] .code{border:var(--tusche)}[data-design=comic] .kopf{border:2.5px solid #141414}[data-design=comic] .kopf.gross{border-width:5px}
 /* Tageschallenge */
-[data-design=comic] .datum{border:var(--tusche);transform:rotate(-5deg);background:var(--rot);color:#fff}[data-design=comic] .pfeilzahl{color:var(--rot)}[data-design=comic] .pfeilzahl small{font-family:inherit;font-family:"Comic Neue",sans-serif;font-weight:700}
+[data-design=comic] .datum{border:var(--tusche);transform:rotate(-5deg);background:var(--rot);color:#fff}[data-design=comic] .pfeilzahl{color:var(--rot)}[data-design=comic] .pfeilzahl small{font-family:"Baloo 2",sans-serif;font-weight:700}
 [data-design=comic] .zaehler b{font-size:130px;font-weight:400;color:var(--rot);-webkit-text-stroke:12px #141414;paint-order:stroke fill;line-height:1.05}
 [data-design=comic] .zaehler p{color:#141414}[data-design=comic] .lob{border:var(--tusche);box-shadow:var(--schatten);transform:rotate(-1.5deg);background:#fff;font:400 24px/1.2 var(--zahl);letter-spacing:.03em}
 [data-design=comic] .aufgaben b{border:2.5px solid #141414;color:#141414}[data-design=comic] .aufgaben .nein b{background:#e9e2c4}
