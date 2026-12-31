@@ -1,0 +1,63 @@
+/* Laggy Legs, zweites Design „Comic“: Rasterpunkte, dicke Tusche, harte Schatten. Greift nur mit data-design="comic" am html-Element; Schriften liegen in schrift/ (SIL OFL). */
+@font-face{font-family:Bangers;src:url(schrift/bangers.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Comic Neue";src:url(schrift/comic-neue.woff2) format("woff2");font-weight:400 800;font-display:swap}
+html[data-design=comic]{color-scheme:light;--gruen:#ffd91f;--tief:#fff;--hell:#3cc3f2;--sisal:#fff;--leise:#4b4636;--rot:#ee2737;--schwarz:#141414;--gelb:#ffe600;--blau:#3cc3f2;--zahl:Bangers,Impact,"Arial Narrow",sans-serif;--tusche:3px solid #141414;--schatten:4px 4px 0 #141414}
+[data-design=comic] body{color:var(--schwarz);font-family:"Comic Neue","Comic Sans MS","Chalkboard SE",sans-serif;font-weight:700;font-size:17px;background:radial-gradient(circle,#ffb400 26%,transparent 28%) 0 0/14px 14px,radial-gradient(circle,#ffb400 26%,transparent 28%) 7px 7px/14px 14px,#ffd91f;background-attachment:fixed}
+[data-design=comic] :is(h1,h2,h3){font-family:var(--zahl);font-weight:400;letter-spacing:.03em}
+[data-design=comic] :is(.duell h2,.kalender h2,section>h2){font-size:27px;line-height:1.1}[data-design=comic] .duell h3{font-size:24px}
+[data-design=comic] .zahl{font-weight:400;letter-spacing:.03em}
+[data-design=comic] :focus-visible{outline-color:#141414}
+/* Knöpfe: drücken sich in den Schatten */
+[data-design=comic] button{color:var(--schwarz);border:var(--tusche);border-radius:12px;box-shadow:var(--schatten);font-weight:700}
+[data-design=comic] button:not(:disabled):active{transform:translate(3px,3px);box-shadow:1px 1px 0 #141414;filter:none}
+[data-design=comic] button.rot{color:#fff;font:400 24px/1.1 var(--zahl);letter-spacing:.05em}
+[data-design=comic] button:disabled{opacity:1;background:#e9e2c4;color:#8b856c;box-shadow:none}
+[data-design=comic] button.still{border:0;box-shadow:none;background:none}
+[data-design=comic] :is(.wahl,.duell,.ichkarte,.seite,.legs div,.merkmale div){border:var(--tusche);background:#fff}
+[data-design=comic] :is(.duell,.ichkarte,.seite){box-shadow:var(--schatten);border-radius:14px}
+[data-design=comic] .duell .duell,[data-design=comic] .wahl button{box-shadow:none}
+[data-design=comic] .wahl button{border-color:transparent;border-radius:8px}[data-design=comic] .wahl [aria-pressed=true]{background:var(--gelb);border-color:#141414}
+[data-design=comic] :is(input[type=text],textarea){border:var(--tusche)}[data-design=comic] input[type=range]{accent-color:var(--rot)}
+[data-design=comic] .fehler:not(:empty){background:#fff;border:var(--tusche);border-radius:12px;color:#b3111f;padding:8px 12px}
+[data-design=comic] .merkmale button{box-shadow:none;border-width:0;background:var(--gelb);border-radius:7px}
+/* Kopfbild mit Strahlen */
+[data-design=comic] .held{border-bottom:5px solid #141414;background:repeating-conic-gradient(from 4deg at 78% 34%,#3cc3f2 0 9deg,#8fe0fb 9deg 18deg)}
+[data-design=comic] .held h1{font-weight:400;font-size:clamp(60px,18vw,112px);line-height:.88;transform:rotate(-5deg);transform-origin:0 100%;color:var(--gelb);-webkit-text-stroke:10px #141414;paint-order:stroke fill;filter:drop-shadow(5px 5px 0 #141414)}
+[data-design=comic] .held p{background:#fff;color:#141414;border:var(--tusche);box-shadow:var(--schatten);padding:6px 12px;align-self:flex-start;transform:rotate(-1.5deg);margin-top:16px}
+/* Scheibe in Druckfarben */
+[data-design=comic] .felder path,[data-design=comic] .felder circle[data-s]{stroke:#141414;stroke-width:2.4}
+[data-design=comic] .felder [fill="#efdfbb"]{fill:#fff}[data-design=comic] .felder [fill="#1d1a16"]{fill:#2b2b2b}[data-design=comic] .felder [fill="#12804a"]{fill:#3cc3f2}[data-design=comic] .felder [fill="#cf2436"]{fill:#ee2737}
+[data-design=comic] .felder text{font:400 27px var(--zahl);fill:#ffe600}
+/* Spiel */
+[data-design=comic] .seite{border-color:#141414}[data-design=comic] .seite.dran{background:var(--gelb);border-color:#141414}[data-design=comic] .seite.p1.dran{background:#8fe0fb}
+[data-design=comic] .seite .rest{font-weight:400;letter-spacing:.02em}
+[data-design=comic] .wurf span{border:var(--tusche);line-height:37px;font-weight:400;font-size:26px}[data-design=comic] .wurf span.leer{background:#fff8d6}[data-design=comic] .wurf span:last-child{color:var(--gelb)}
+[data-design=comic] .hinweis{font-size:18px}
+[data-design=comic] .tasten button{font-weight:400;font-size:27px;box-shadow:2px 3px 0 #141414;border-radius:9px}
+[data-design=comic] .tasten .m2[aria-pressed=true]{background:var(--gelb)}[data-design=comic] .tasten .m3[aria-pressed=true]{background:var(--rot);color:#fff}
+[data-design=comic] .summe{border:var(--tusche);line-height:48px;font-weight:400}
+[data-design=comic] .banner{border:var(--tusche);line-height:34px;font-weight:400;letter-spacing:.05em;transform:rotate(-1deg)}[data-design=comic] .banner.leer{border-color:transparent}
+[data-design=comic] :is(.fertig h2,.ergebnis strong,.gross .zeile button){font-weight:400!important}[data-design=comic] .fertig h2{font-size:54px}
+[data-design=comic] .ergebnis strong{font-size:46px;transform:rotate(-3deg)}[data-design=comic] .ergebnis.ok strong{color:var(--rot);-webkit-text-stroke:7px #fff;paint-order:stroke fill}
+[data-design=comic] .oben #livezeile{color:#b3111f}
+/* Ergebnis */
+[data-design=comic] .sieg{border-bottom:5px solid #141414;background:repeating-conic-gradient(from 0deg at 50% 45%,#ee2737 0 8deg,#ff5a55 8deg 16deg)}
+[data-design=comic] .sieg :is(h1,.stand){font-weight:400;-webkit-text-stroke:8px #141414;paint-order:stroke fill;letter-spacing:.04em}[data-design=comic] .sieg .stand{color:var(--gelb)}
+[data-design=comic] .sieg p{background:#fff;color:#141414;display:table;margin:6px auto 0;padding:2px 12px;border:var(--tusche)}
+[data-design=comic] .vergleich{background:#fff;border:var(--tusche);box-shadow:var(--schatten);border-radius:14px;padding:14px}[data-design=comic] .vergleich b{font-weight:400}[data-design=comic] .vergleich .plus,[data-design=comic] .werte b{color:var(--rot);font-weight:400}
+[data-design=comic] .werte{background:#fff;border:var(--tusche);box-shadow:var(--schatten);border-radius:14px;padding:12px}
+[data-design=comic] .verlauf i{border:2px solid #141414}[data-design=comic] .verlauf b{font-weight:400}
+[data-design=comic] .code{border:var(--tusche)}[data-design=comic] .kopf{border:2.5px solid #141414}[data-design=comic] .kopf.gross{border-width:5px}
+/* Tageschallenge */
+[data-design=comic] .datum{border:var(--tusche);transform:rotate(-5deg);background:var(--rot);color:#fff}[data-design=comic] .pfeilzahl{color:var(--rot)}[data-design=comic] .pfeilzahl small{font-family:inherit;font-family:"Comic Neue",sans-serif;font-weight:700}
+[data-design=comic] .zaehler b{font-size:130px;font-weight:400;color:var(--rot);-webkit-text-stroke:12px #141414;paint-order:stroke fill;line-height:1.05}
+[data-design=comic] .zaehler p{color:#141414}[data-design=comic] .lob{border:var(--tusche);box-shadow:var(--schatten);transform:rotate(-1.5deg);background:#fff;font:400 24px/1.2 var(--zahl);letter-spacing:.03em}
+[data-design=comic] .aufgaben b{border:2.5px solid #141414;color:#141414}[data-design=comic] .aufgaben .nein b{background:#e9e2c4}
+[data-design=comic] .kalender{background:#fff;border:var(--tusche);box-shadow:var(--schatten);border-radius:14px;padding:12px}
+[data-design=comic] .tage span:not(:empty){border:2px solid #141414;background:#fffbe6}[data-design=comic] .tage .erledigt:not(:empty){background:#3cc3f2}[data-design=comic] .tage .voll:not(:empty){background:var(--gelb)}[data-design=comic] .tage .rettung b{color:var(--rot)}[data-design=comic] .tage .heute{outline-color:var(--rot);outline-offset:0}
+[data-design=comic] .aufgabe h2{font-weight:400;font-size:36px}
+/* Lautmalerei beim Wurf */
+.knall{position:fixed;z-index:9;width:184px;height:136px;display:grid;place-items:center;pointer-events:none;animation:knall .8s ease-out both}
+.knall svg{position:absolute;inset:0;width:100%;height:100%}.knall b{position:relative;font:400 36px/1 Bangers,Impact,sans-serif;letter-spacing:.03em;color:#ee2737;-webkit-text-stroke:6px #fff;paint-order:stroke fill}
+@keyframes knall{0%{transform:rotate(-18deg) scale(.2)}25%{transform:rotate(-7deg) scale(1.12)}40%,75%{transform:rotate(-7deg) scale(1);opacity:1}100%{transform:rotate(-7deg) scale(1.05);opacity:0}}
+@media(max-height:680px){[data-design=comic] .wurf span{line-height:29px}[data-design=comic] .tasten button{font-size:23px}}

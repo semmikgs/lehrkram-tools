@@ -8,6 +8,7 @@
   let duelle = {}, spiele = {}, werte = {}, offenesTraining = null, bilanz = {}, tag = Tag.leer();
   let uhr = 0, sicht = null; // laufende Ansicht (Spiel oder Re-Live)
 
+  const design = () => { document.documentElement.dataset.design = ich.design === 'comic' ? 'comic' : 'klassisch'; };
   const merkeIch = () => Speicher.speichern('geraet', 'ich', ich);
   const merke = o => Speicher.speichern(o.art, o.id, o);
   const kennung = () => { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = crypto.getRandomValues(new Uint8Array(6)); return [...a].map(x => z[x % 32]).join(''); };
@@ -119,6 +120,7 @@
       ${offen ? `<article class="duell"><h3>Offenes Spiel: ${esc(offen.name)} gegen ${esc(offen.gegner)}</h3><div class="zeile"><button class="sisal" data-a="computerweiter" data-id="${offen.id}">Weiterspielen</button><button data-a="computerweg" data-id="${offen.id}">Verwerfen</button></div></article>` : ''}
       ${w ? `<section><h2>Deine Werte</h2><div class="werte leise"><div><b>${komma(w.avg)}</b>Average</div><div><b>${w.dv ? Math.round(w.dt / w.dv * 100) + ' %' : '–'}</b>Doppel</div><div><b>${w.check || '–'}</b>Finish</div><div><b>${w.h180}</b>180er</div></div></section>` : ''}
       <section><h2>Fernduelle</h2><div class="liste">${l.map(duellKarte).join('') || '<p class="leise">Noch keins. Starte eins und lade jemanden ein.</p>'}</div></section>
+      <div class="feld">Aussehen${wahl('design', [['klassisch', 'Klassisch'], ['comic', 'Comic']], ich.design || 'klassisch')}</div>
       <p class="leise">${Netz.online ? '<a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a>' : 'Demo ohne Server: Alles bleibt auf diesem Gerät. Mit Freunden tauschst du Spielpakete per Nachricht.'}</p></div>`;
     window.scrollTo(0, still === true ? oben : 0);
   }
@@ -336,7 +338,7 @@
   }
 
   /* ---------- Spiel ---------- */
-  function halt() { clearTimeout(uhr); clearTimeout(liveUhr); sicht = null; ort = ''; }
+  function halt() { document.querySelectorAll('.knall').forEach(e => e.remove()); clearTimeout(uhr); clearTimeout(liveUhr); sicht = null; ort = ''; }
   function spielAuf(o) {
     halt(); const allein = o.art !== 'computer', ev = o.art === 'duell' ? o[o.ich].ev : o.ev;
     const cfg = o.art === 'training' ? Training.MODI[o.modus].zaehler : { punkte: o.punkte, bo: o.bo, spieler: allein ? 1 : 2 };
@@ -632,6 +634,7 @@
       const f = b.dataset.f, w = b.dataset.w;
       if (f === 'eingabe') { ich.eingabe = w; merkeIch(); if (sicht.typ === 'tag') return tagZeichne(); sicht.tipp = ''; sicht.meldung = ''; return zeichne(); }
       if (f.startsWith('opt-')) { ich.tr = { ...ich.tr, [f.slice(4)]: w }; merkeIch(); return training(); }
+      if (f === 'design') { ich.design = w; merkeIch(); design(); return start(true); }
       if (f === 'gegner' || f === 'beginnt' || f === 'wann') form[f] = w; else { ich[f] = +w; merkeIch(); }
       b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); staerke();
     },
@@ -685,7 +688,7 @@
     Speicher.speichern('geraet', 'beispiele', 1);
   }
   (async () => {
-    Object.assign(ich, await Speicher.laden('geraet', 'ich') || {}); Object.assign(bilanz, await Speicher.laden('geraet', 'bilanz') || {}); if (ich.bild) ich.bild = Profil.sauber(ich.bild, ich.name);
+    Object.assign(ich, await Speicher.laden('geraet', 'ich') || {}); design(); Object.assign(bilanz, await Speicher.laden('geraet', 'bilanz') || {}); if (ich.bild) ich.bild = Profil.sauber(ich.bild, ich.name);
     const h = /^#([A-HJ-NP-Z2-9]{6})$/i.exec(location.hash); if (h && Netz.online) { einladung = h[1].toUpperCase(); history.replaceState(null, '', location.pathname); }
     for (const { id } of await Speicher.liste('duell')) { const d = await Speicher.laden('duell', id); if (d && d.a && d.b && partie(d, 'a') && partie(d, 'b')) duelle[id] = d; }
     for (const { id } of await Speicher.liste('computer')) { const s = await Speicher.laden('computer', id); if (s && Array.isArray(s.ev)) spiele[id] = s; }

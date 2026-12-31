@@ -20,7 +20,19 @@ window.Scheibe = (() => {
     w *= Math.PI / 180; return [Math.sin(w) * r, -Math.cos(w) * r];
   }
   /* darts: [{ d, p, saat }] */
+  /* Comic-Design: Lautmalerei über der Wurfzeile, nur bei besonderen Darts */
+  function knall(darts) {
+    if (document.documentElement.dataset.design !== 'comic' || !darts.length) return;
+    const { d } = darts[darts.length - 1], t = darts.reduce((x, y) => x + y.d.s * y.d.m, 0);
+    const wort = t === 180 ? '180!!!' : darts.length === 3 && t >= 100 ? 'Krawumm!' : d.s === 25 ? 'Volltreffer!' : d.m === 3 ? 'Zack!' : d.m === 2 ? 'Bäm!' : !d.s ? 'Wusch …' : ''; if (!wort) return;
+    document.querySelectorAll('.knall').forEach(e => e.remove());
+    const e = document.createElement('div'), r = document.getElementById('wurf').getBoundingClientRect(), n = 14, p = Array.from({ length: n * 2 }, (_, i) => { const w = i * Math.PI / n, a = i % 2 ? .7 : 1 - (i % 4) * .06; return (115 + Math.cos(w) * 110 * a).toFixed(0) + ',' + (85 + Math.sin(w) * 80 * a).toFixed(0); }).join(' ');
+    e.className = 'knall'; e.setAttribute('aria-hidden', 'true'); e.style.left = r.left + r.width / 2 - 92 + 'px'; e.style.top = Math.max(4, r.top + r.height / 2 - 68) + 'px';
+    e.innerHTML = `<svg viewBox="0 0 230 170"><polygon points="${p}" transform="translate(5 5)" fill="#141414"/><polygon points="${p}" fill="#ffe600" stroke="#141414" stroke-width="4" stroke-linejoin="round"/></svg><b>${wort}</b>`;
+    if (wort.length > 8) e.lastChild.style.fontSize = '27px'; document.body.append(e); setTimeout(() => e.remove(), 800);
+  }
   function pfeile(svgEl, darts, neu) {
+    if (neu) knall(darts);
     svgEl.querySelector('.pfeile').innerHTML = darts.map(({ d, p, saat }, i) => { const [x, y] = ort(d, saat), f = p ? '#58c4f0' : '#ffd23f';
       return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="${neu && i === darts.length - 1 ? 'flug' : ''}"><path d="M2 3L26 32" stroke="#000" stroke-opacity=".35" stroke-width="5"/><path d="M0 0L10 10" stroke="#e8e8e8" stroke-width="2"/><path d="M8 8L20 20" stroke="#6d7278" stroke-width="6" stroke-linecap="round"/><path d="M20 20L27 27" stroke="#222" stroke-width="3"/><path d="M23 23L27 38L38 42L42 38L38 27Z" fill="${f}" stroke="#1d1a16" stroke-width="1.5"/><path d="M25 25L40 40" stroke="#1d1a16" stroke-width="1.5"/></g></g>`; }).join('');
   }

@@ -3,6 +3,7 @@ Dart-Zähler mit versetzten Fernduellen: Jeder wirft, wann er will, danach gibt 
 
 - `regeln.js` Regeln, Checkouts, Computergegner, Leg-Wertung · `training.js` Trainingsmodi · `tag.js` Tageschallenge (alle ohne Anzeige)
 - `profil.js` Spielercode, Avatar · `netz.js` Aufrufe an den Server · `speicher.js` einziger Zugriff auf den Gerätespeicher
+- `stil.css` Grunddesign · `comic.css` zweites Design „Comic“ (umschaltbar auf der Startseite, je Gerät gespeichert), Schriften Bangers und Comic Neue in `schrift/` (SIL OFL)
 - `scheibe.js` Dartscheibe · `app.js` Oberfläche und Abgleich · `sw.js` Start ohne Netz (bei neuen Dateien `DATEIEN` ergänzen, `VERSION` erhöhen)
 - `server/setup.sql` drei Tabellen, zwölf Funktionen. **Kein Spielprogramm, kein WebSocket nötig.** CSP: nur `'self'` und Inline-Stile
 
