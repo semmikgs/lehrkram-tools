@@ -1,0 +1,45 @@
+@font-face{font-family:Grenze;src:url(schrift/grenze.woff2) format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:Alegreya;src:url(schrift/alegreya-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Alegreya;src:url(schrift/alegreya-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Alegreya;src:url(schrift/alegreya-500-italic.woff2) format('woff2');font-style:italic;font-display:swap}
+/* Pergament, Tinte, Siegelrot: feste Farben, weil die Seite eine historische Mappe darstellt (kein Hell/Dunkel). */
+:root{--pa:#ecd8aa;--pa2:#dfc48b;--ink:#2a190f;--red:#a92d1b;--sea:#2d6667;--gold:#e0a93a;--t:Grenze,"Old English Text MT",Georgia,serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding-top:12px}
+body{color-scheme:light;margin:0;background:var(--pa);color:var(--ink);font:400 19px/1.55 Alegreya,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--t);line-height:1.04;margin:0;font-weight:800;text-wrap:balance}
+h1{font-size:clamp(42px,11vw,68px)}h2{font-size:clamp(36px,8vw,50px)}h3{font-size:28px;margin-bottom:8px}
+p{margin:0 0 14px;max-width:62ch}a{color:var(--red)}svg{display:block;width:100%;height:auto}
+button,.btn{display:inline-block;font:700 18px/1.3 Alegreya,Georgia,serif;color:var(--ink);background:#f6e8c6;border:2px solid var(--ink);border-radius:3px;min-height:50px;padding:11px 16px;cursor:pointer;text-align:left;text-decoration:none}
+.haupt{background:var(--red);color:#fff}input{font:inherit;font-size:20px;width:100%;max-width:360px;min-height:50px;padding:8px 12px;border:2px solid var(--ink);border-radius:3px;background:#fff6de;color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.w{max-width:1120px;margin:0 auto;padding:30px 18px}footer.w{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:16px;border-top:3px solid var(--ink)}footer a{padding:8px 0}
+.reihe{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.klein{font-size:16px}.kursiv{font-style:italic}
+.dunkel{background:var(--pa2);border-block:3px solid var(--ink)}.meer{background:var(--sea);color:#fbeecb}
+/* Karte */
+.titel{background:var(--pa2);border-bottom:3px solid var(--ink)}.h{display:grid;max-width:1120px;margin:auto}.h .t{padding:22px 18px 14px}.h .t p{margin:8px 0 0}
+.map{border-block:3px solid var(--ink);overflow:hidden}.was{padding:14px 18px 20px}.was p{margin:0 0 12px}
+.seal{cursor:pointer}.half{transition:transform .7s}.open .l{transform:translate(-6px,2px) rotate(-14deg)}.open .r{transform:translate(6px,3px) rotate(14deg)}
+.seal:focus-visible{outline:none}.seal:focus-visible .ring{stroke:var(--gold);stroke-width:4}.dran .ring{stroke:var(--gold);stroke-width:4;animation:puls 1.8s infinite}@keyframes puls{50%{stroke-opacity:.15}}
+@media(min-width:820px){.h{grid-template-columns:minmax(0,1fr) minmax(0,560px);align-items:center}.map{grid-row:1/3;grid-column:2;border:0;border-inline:3px solid var(--ink)}.h .t{align-self:end}.was{align-self:start}}
+/* Schiffe */
+.ships{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:14px 8px;margin-top:16px}.ship{text-align:center;font-size:16px;line-height:1.15;font-weight:700}.ship svg{max-width:130px;margin:auto}
+.ship .x{stroke-dasharray:1;stroke-dashoffset:1}.out .x{stroke-dashoffset:0}.neu .x{animation:strich .9s .4s both}@keyframes strich{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.out span{text-decoration:line-through}
+/* Lesen */
+.lesen{max-width:720px}.pic{border:3px solid var(--ink);background:#d9c27f;margin:0 0 22px}.pic.hoch{max-width:420px}
+.cap::first-letter{font:800 92px/.74 var(--t);float:left;color:#f6e8c6;background:var(--red);padding:12px 12px 10px;margin:6px 12px 2px 0;border:3px double #f6e8c6}
+.cap+p{clear:left}
+.merk{background:#f6e8c6;border:2px solid var(--ink);padding:16px 18px;margin:0 0 18px}.merk p{margin:0 0 6px;font-weight:700}.merk .ab{text-decoration:line-through;opacity:.65}
+.balken{display:flex;gap:6px;margin:0 0 20px}.balken i{height:8px;flex:1;border:2px solid var(--ink);background:none}.balken i.an{background:var(--red)}
+.q{border-top:3px solid var(--ink);padding:22px 0 10px;margin-top:22px}.o{display:grid;gap:10px;margin:14px 0}.an{background:var(--gold)}.ok{background:var(--sea);color:#fff;padding:12px 16px;border-radius:3px;font-weight:700}.msg{font-weight:700;min-height:30px;margin-top:10px}
+.zu{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr);gap:8px 12px;align-items:center;margin:14px 0}.zu div{display:flex;flex-wrap:wrap;gap:6px}.zu button{padding:9px 12px}
+@media(max-width:600px){.zu.viel{grid-template-columns:minmax(0,1fr)}.zu.viel div{margin-bottom:10px}}
+.geheim{font:700 clamp(20px,6.4vw,34px)/1.3 ui-monospace,Menlo,Consolas,monospace;background:#f6e8c6;border:2px solid var(--ink);padding:16px 10px;text-align:center;margin:12px 0;overflow-wrap:anywhere}
+.marken{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:520px;margin:12px 0}.marken button{padding:6px}.wachs{width:110px;margin:6px 0}
+.wissen h4{font:800 25px/1.1 var(--t);color:var(--red);margin:0 0 4px}.wissen div{border-top:1.5px solid var(--ink);padding:14px 0 2px}
+.echt button{width:100%;max-width:62ch;display:flex;justify-content:space-between;gap:12px;margin-top:8px}.echt em{color:var(--red);flex:none}
+.buch{display:grid;gap:10px 44px}@media(min-width:820px){.buch{grid-template-columns:1fr 1fr}}
+.urkunde{background:#f6e8c6;border:6px double var(--ink);padding:28px 20px;text-align:center;max-width:720px}.urkunde p{margin-inline:auto}.urkunde svg{max-width:220px;margin:0 auto 10px}
+dt{font-weight:700;margin-top:18px}dd{margin:2px 0 0;max-width:62ch}dl{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.neu .x{stroke-dashoffset:0}}
+.urkunde .x{display:none}

@@ -31,3 +31,4 @@ Aufbau eines Tool-Ordners:
 | `pruefwerk/` | `/pruefwerk/` | schule (nur KGS, nicht gelistet) |
 | `kanonenbucht/` | `/kanonenbucht/` | schule (nicht gelistet, eigenes Spielprogramm, siehe `server/SERVER.md`) |
 | `laggylegs/` | `/laggylegs/` | schule (nicht gelistet) |
+| `luebeck-rallye/` | `/luebeck-rallye/` | schule (nicht gelistet) |
